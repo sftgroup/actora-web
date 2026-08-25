@@ -24,6 +24,7 @@ import { Loader2, Check, AlertCircle, ExternalLink, Zap, Wallet, ArrowRight } fr
 import { A2A_CREATE_TASK_ABI } from '@/abis/A2AProtocol'
 import type { OnChainApprovalPayload } from '@/hooks/useAgentChat'
 import { A2A_REGISTRY } from '@/lib/wagmi/config'
+import { SessionKeyAuthorizeCard } from '@/components/a2a/SessionKeyAuthorizeCard'
 import Link from 'next/link'
 
 // InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库充值调用。
@@ -44,6 +45,8 @@ type TaskStatus = {
   payment_amount_wei?: string
   payment_pay_to?: string
   payment_target_agent_id?: number
+  /** AItrader REQ-2：挂起时可用的付款选项（由 5s 轮询的 task-result 返回）。 */
+  payment_pay_options?: { prepay: boolean; sessionKey: boolean }
 }
 
 interface OnchainApprovalModalProps {
@@ -358,6 +361,19 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                     </button>
                   )}
                 </div>
+
+                {/* AItrader REQ-2：Session Key 自动扣费入口（能力启用时展示）。 */}
+                {gwStatus.payment_pay_options?.sessionKey && (
+                  <SessionKeyAuthorizeCard
+                    gatewayUrl={gatewayUrl}
+                    taskId={taskId ?? 0}
+                    payTo={String(gwStatus.payment_pay_to ?? '')}
+                    priceWei={String(gwStatus.payment_amount_wei ?? '0')}
+                    userAddress={address as `0x${string}` | undefined}
+                    onAuthorized={() => applyStatus({ status: 1 })}
+                  />
+                )}
+
                 <Link href={`/marketplace/agent/${gwStatus.payment_target_agent_id || approval.targetAgentId}`}
                   onClick={onClose}
                   className="flex items-center justify-center gap-1 text-xs text-accent-cyan hover:text-accent-cyan/80">
