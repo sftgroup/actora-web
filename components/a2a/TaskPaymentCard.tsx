@@ -1,0 +1,182 @@
+// ---------------------------------------------------------------------------
+// AgentX — TaskPaymentCard Component
+// ---------------------------------------------------------------------------
+// /a2a 页 awaiting_payment 任务的付款面板：显示应付金额/收款方，按 gateway
+// 下发的 payment_pay_options 提供「预存充值并恢复」与「Session Key 自动扣费」
+// （SessionKeyAuthorizeCard）两条付款路径。与聊天页 OnchainApprovalModal 的
+// 付款卡片同构（AItrader REQ-2）。
+// ---------------------------------------------------------------------------
+
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { useWalletClient } from 'wagmi'
+import { Loader2, Wallet, AlertCircle, ArrowRight } from 'lucide-react'
+import { SessionKeyAuthorizeCard } from '@/components/a2a/SessionKeyAuthorizeCard'
+
+// InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库充值调用。
+const ESCROW_DEPOSIT_ABI = [
+  {
+    name: 'deposit',
+    type: 'function',
+    stateMutability: 'payable',
+    inputs: [],
+    outputs: [],
+  },
+] as const
+
+interface Props {
+  gatewayUrl: string
+  taskId: number
+  payTo: string
+  priceWei: string
+  payOptions?: { prepay: boolean; sessionKey: boolean }
+  userAddress?: string
+  onResumed?: () => void
+}
+
+function weiToToken(wei: string): string {
+  const n = Number(wei || 0) / 1e18
+  return n >= 1000 ? n.toFixed(0) : n >= 1 ? n.toFixed(3) : n.toFixed(6)
+}
+
+export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOptions, userAddress, onResumed }: Props) {
+  const { data: walletClient } = useWalletClient()
+  const [chain, setChain] = useState('oxachain')
+  const [escrowAddress, setEscrowAddress] = useState<string | null>(null)
+  const [balance, setBalance] = useState('0')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [txHash, setTxHash] = useState<string | null>(null)
+
+  const requiredWei = BigInt(priceWei || '0')
+  const balanceBig = BigInt(balance || '0')
+  const missingWei = requiredWei > balanceBig ? requiredWei - balanceBig : BigInt(0)
+  const balanceSufficient = balanceBig >= requiredWei
+
+  // Load x402 rail info + user ledger balance.
+  useEffect(() => {
+    if (!userAddress) return
+    let cancelled = false
+    fetch(`${gatewayUrl}/api/v1/x402/info`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!d || cancelled) return
+        if (d.chain) setChain(d.chain)
+        if (d.escrowAddress) setEscrowAddress(d.escrowAddress)
+      })
+      .catch(() => {})
+    fetch(`${gatewayUrl}/api/v1/x402/balance?address=${userAddress}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.balanceWei && !cancelled) setBalance(d.balanceWei) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [gatewayUrl, userAddress])
+
+  const resumeTask = useCallback(async () => {
+    if (!userAddress) return
+    const r = await fetch(`${gatewayUrl}/api/v1/a2a/tasks/${taskId}/resume`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-End-User-Id': userAddress },
+    })
+    const d = await r.json()
+    if (!r.ok) throw new Error(d.error || 'Resume failed')
+    onResumed?.()
+  }, [gatewayUrl, taskId, userAddress, onResumed])
+
+  const topUpAndPay = useCallback(async () => {
+    if (!walletClient || !payTo || !userAddress) return
+    setBusy(true); setError(null); setTxHash(null)
+    try {
+      if (missingWei > BigInt(0)) {
+        // escrow 金库已配置 → 调 escrow.deposit()（verify 走金库判定入账）；
+        // 否则原生币直转 payTo（EOA）。
+        let hash: `0x${string}`
+        if (escrowAddress) {
+          hash = await walletClient.writeContract({
+            address: escrowAddress as `0x${string}`,
+            abi: ESCROW_DEPOSIT_ABI,
+            functionName: 'deposit',
+            value: missingWei,
+            account: walletClient.account!,
+          })
+        } else {
+          hash = await walletClient.sendTransaction({
+            to: payTo as `0x${string}`,
+            value: missingWei,
+            account: walletClient.account!,
+          })
+        }
+        setTxHash(hash)
+        const vRes = await fetch(`${gatewayUrl}/api/v1/x402/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ txHash: hash, chain }),
+        })
+        const vData = await vRes.json() as { error?: string }
+        if (!vRes.ok) throw new Error(vData.error || 'verify failed')
+      }
+      await resumeTask()
+    } catch (e: any) {
+      setError(e.message || '付款失败')
+    } finally {
+      setBusy(false)
+    }
+  }, [walletClient, payTo, userAddress, missingWei, escrowAddress, chain, gatewayUrl, resumeTask])
+
+  return (
+    <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-3 space-y-3 mt-2">
+      <div className="flex items-center gap-2 text-sm font-medium text-yellow-300">
+        <Wallet className="w-4 h-4" /> 需要付款才能继续
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className="rounded-lg bg-black/30 p-2">
+          <div className="text-text-muted">应付金额</div>
+          <div className="font-mono text-yellow-300 mt-0.5">{weiToToken(String(requiredWei))} OXA</div>
+        </div>
+        <div className="rounded-lg bg-black/30 p-2">
+          <div className="text-text-muted">当前余额</div>
+          <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{weiToToken(balance)} OXA</div>
+        </div>
+      </div>
+      <div className="text-[11px] text-text-muted break-all">
+        收款钱包：<span className="font-mono text-accent-cyan">{payTo}</span>
+      </div>
+
+      {error && (
+        <div className="rounded-lg bg-red-400/10 text-xs text-red-400 p-2 flex items-start gap-1.5">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {error}
+        </div>
+      )}
+      {txHash && (
+        <div className="rounded-lg bg-green-400/10 text-xs text-green-400 p-2">
+          充值成功：{txHash.slice(0, 10)}…（已入账，正在恢复任务）
+        </div>
+      )}
+
+      {payOptions?.prepay !== false && (
+        <button
+          onClick={balanceSufficient ? resumeTask : topUpAndPay}
+          disabled={busy || !walletClient || !userAddress}
+          className="btn-primary text-sm py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
+          {balanceSufficient
+            ? `直接付款 ${weiToToken(String(requiredWei))} OXA`
+            : `充值并付款（补 ${weiToToken(String(missingWei))} OXA）`}
+        </button>
+      )}
+
+      {payOptions?.sessionKey && (
+        <SessionKeyAuthorizeCard
+          gatewayUrl={gatewayUrl}
+          taskId={taskId}
+          payTo={payTo}
+          priceWei={String(requiredWei)}
+          userAddress={userAddress as `0x${string}` | undefined}
+          onAuthorized={() => onResumed?.()}
+        />
+      )}
+    </div>
+  )
+}

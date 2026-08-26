@@ -4,7 +4,7 @@
 import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAccount, useWriteContract } from 'wagmi'
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useMyAgentIds } from '@/hooks/user/useMyAgentIds'
 import {
   Cpu, Plus, RefreshCw, Loader2, AlertCircle, ArrowRight, Info, Zap,
@@ -70,11 +70,7 @@ export default function A2ATasksPage() {
       .catch(() => {})
   }, [])
 
-  // Filter to only agents the user owns or is subscribed to
-  const mySelectableAgents = useMemo(() =>
-    agents.filter(a => myAgentIds.has(a.id)),
-    [agents, myAgentIds]
-  )
+  // ── Create task panel now shows all agents (owned/subscribed 打标「免费」) ──
 
   // Poll Gateway for each active task's processing status
   useEffect(() => {
@@ -256,7 +252,8 @@ export default function A2ATasksPage() {
         {/* Create Task Panel */}
         {showCreate && (
           <CreateTaskPanel
-            agents={mySelectableAgents}
+            agents={agents}
+            subscribedIds={myAgentIds}
             creating={creating}
             createTxHash={createTxHash}
             createError={createError}
@@ -327,7 +324,8 @@ export default function A2ATasksPage() {
         ) : (
           <div className="space-y-3">
             {filtered.map(task => (
-              <TaskItem key={task.taskId} task={task} gw={gatewayStatuses[task.taskId]} isMine={isMyTask(task)} onOpenComplete={openComplete} />
+              <TaskItem key={task.taskId} task={task} gw={gatewayStatuses[task.taskId]} isMine={isMyTask(task)}
+                gatewayUrl={GATEWAY_URL} userAddress={address} onOpenComplete={openComplete} />
             ))}
           </div>
         )}

@@ -14,6 +14,8 @@ import { TASK_TYPE_PRESETS, type AgentOption } from '@/app/a2a/a2a-utils'
 
 interface CreateTaskPanelProps {
   agents: AgentOption[]
+  /** 拥有/已订阅的 agent id（打标「免费」），未订阅 agent 走按次付费 */
+  subscribedIds?: Set<number>
   creating: boolean
   createTxHash: string | null
   createError: string | null
@@ -21,7 +23,7 @@ interface CreateTaskPanelProps {
   onClose: () => void
 }
 
-export function CreateTaskPanel({ agents, creating, createTxHash, createError, onSubmit, onClose }: CreateTaskPanelProps) {
+export function CreateTaskPanel({ agents, subscribedIds, creating, createTxHash, createError, onSubmit, onClose }: CreateTaskPanelProps) {
   const { t } = useTranslation()
   const [agentSearch, setAgentSearch] = useState('')
   const [selectedAgent, setSelectedAgent] = useState<AgentOption | null>(null)
@@ -60,6 +62,11 @@ export function CreateTaskPanel({ agents, creating, createTxHash, createError, o
                   <div>
                     <span className="text-sm text-text-primary">{a.name}</span>
                     <span className="text-xs text-text-muted ml-2">#{a.id}</span>
+                    {subscribedIds?.has(a.id) ? (
+                      <span className="text-[10px] px-1.5 py-0.5 ml-1.5 rounded bg-green-400/10 text-green-400 align-middle">免费</span>
+                    ) : (
+                      <span className="text-[10px] px-1.5 py-0.5 ml-1.5 rounded bg-yellow-400/10 text-yellow-400 align-middle">按次付费</span>
+                    )}
                   </div>
                   <ArrowRight className="w-4 h-4 text-text-muted opacity-0 group-hover:opacity-100" />
                 </button>

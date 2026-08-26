@@ -10,15 +10,18 @@
 import { useTranslation } from 'react-i18next'
 import { Clock, RefreshCw, CheckCircle, AlertCircle, Loader2, Check } from 'lucide-react'
 import type { A2ATaskDisplay, GatewayTaskStatus } from '@/app/a2a/a2a-utils'
+import { TaskPaymentCard } from '@/components/a2a/TaskPaymentCard'
 
 interface TaskItemProps {
   task: A2ATaskDisplay
   gw?: GatewayTaskStatus
   isMine: boolean
+  gatewayUrl: string
+  userAddress?: string
   onOpenComplete: (task: A2ATaskDisplay) => void
 }
 
-export function TaskItem({ task, gw, isMine, onOpenComplete }: TaskItemProps) {
+export function TaskItem({ task, gw, isMine, gatewayUrl, userAddress, onOpenComplete }: TaskItemProps) {
   const { t } = useTranslation()
 
   const STATUS_CONFIG: Record<number, { label: string; icon: typeof Clock; color: string }> = {
@@ -85,6 +88,18 @@ export function TaskItem({ task, gw, isMine, onOpenComplete }: TaskItemProps) {
                 </span>
               )}
             </div>
+          )}
+
+          {/* AItrader REQ-2：awaiting_payment → 付款面板（预存 + Session Key 自动扣费） */}
+          {gw?.status === 4 && (
+            <TaskPaymentCard
+              gatewayUrl={gatewayUrl}
+              taskId={task.taskId}
+              payTo={String(gw.payment_pay_to ?? '')}
+              priceWei={String(gw.payment_amount_wei ?? '0')}
+              payOptions={gw.payment_pay_options}
+              userAddress={userAddress}
+            />
           )}
 
           {task.inputData && (

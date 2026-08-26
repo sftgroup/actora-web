@@ -34,6 +34,8 @@ export interface GatewayTaskStatus {
   payment_pay_to?: string
   payment_target_agent_id?: number
   payment_ref?: string
+  // AItrader REQ-2：挂起时可用的付款选项（预存 + Session Key 自动扣费）
+  payment_pay_options?: { prepay: boolean; sessionKey: boolean }
 }
 
 export interface AgentOption { id: number; name: string; description: string; owner?: string }
