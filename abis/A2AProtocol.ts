@@ -19,6 +19,7 @@ export const A2A_TASK_ABI = {
     { name: 'taskId', type: 'uint256' }, { name: 'agentId', type: 'uint256' }, { name: 'taskType', type: 'string' },
     { name: 'inputData', type: 'string' }, { name: 'outputData', type: 'string' }, { name: 'status', type: 'uint256' },
     { name: 'clientAddress', type: 'address' }, { name: 'createdAt', type: 'uint256' }, { name: 'completedAt', type: 'uint256' },
+    { name: 'taskHash', type: 'bytes32' },
   ], stateMutability: 'view', type: 'function',
 } as const
 
