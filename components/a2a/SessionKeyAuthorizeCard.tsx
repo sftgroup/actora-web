@@ -93,9 +93,10 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
 
   useEffect(() => { refresh() }, [refresh])
 
-  if (!info?.enabled) return null
-
   // 直接恢复：已有授权时无需再走授权流程。
+  // Hooks 必须在任何条件返回之前全部调用（Rules of Hooks）：
+  // 若把 useCallback 放到 `if (!info?.enabled) return null` 之后，会导致
+  // enabled 从 false→true 时 hook 数量变化，React 抛 #310 并触发 ErrorBoundary。
   const retryTask = useCallback(async () => {
     setBusy(true); setError(null); setStep('正在恢复任务…')
     try {
@@ -231,6 +232,9 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
       setBusy(false)
     }
   }, [walletClient, info, userAddress, budget, customBudget, payTo, priceWei, gatewayUrl, taskId, signTypedDataAsync, onAuthorized])
+
+  // 所有 hooks 均已调用，此处再做能力开关的条件返回（不违反 Rules of Hooks）。
+  if (!info?.enabled) return null
 
   return (
     <div className="rounded-lg border border-accent-cyan/20 bg-accent-cyan/5 p-2.5 space-y-2.5">
