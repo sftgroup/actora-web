@@ -44,6 +44,10 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
   const { data: walletClient } = useWalletClient()
   const [chain, setChain] = useState('oxachain')
   const [escrowAddress, setEscrowAddress] = useState<string | null>(null)
+  // AItrader REQ-1 共存修法：Session Key 授权合约目标固定为 EOA payTo（config.x402PayTo，
+  // 来自 /api/v1/x402/info 的 payTo），而非 task 的 payment_pay_to——配置 X402_ESCROW_ADDRESS
+  // 时该值指向金库地址，worker 侧 resolveUserX402PaySession 要求 session contracts 含 EOA。
+  const [railPayTo, setRailPayTo] = useState<string | null>(null)
   const [balance, setBalance] = useState('0')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -64,6 +68,9 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
         if (!d || cancelled) return
         if (d.chain) setChain(d.chain)
         if (d.escrowAddress) setEscrowAddress(d.escrowAddress)
+        // REQ-1 共存修法：Session Key 授权目标固定 EOA payTo（config.x402PayTo），
+        // 需与 worker 侧 resolveUserX402PaySession 的合约白名单一致。
+        if (d.payTo) setRailPayTo(d.payTo)
       })
       .catch(() => {})
     fetch(`${gatewayUrl}/api/v1/x402/balance?address=${userAddress}`)
@@ -171,7 +178,7 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
         <SessionKeyAuthorizeCard
           gatewayUrl={gatewayUrl}
           taskId={taskId}
-          payTo={payTo}
+          payTo={railPayTo || payTo}
           priceWei={String(requiredWei)}
           userAddress={userAddress as `0x${string}` | undefined}
           onAuthorized={() => onResumed?.()}
