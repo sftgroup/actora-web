@@ -74,6 +74,8 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
   const [step, setStep] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sessionAddress, setSessionAddress] = useState<string | null>(null)
+  // 仅在 create + fund + retry 全部成功后才视为完成（避免 sessionAddress 一赋值即误显成功）。
+  const [done, setDone] = useState(false)
 
   // 拉取引擎信息（能力开关）+ 当前授权状态（REQ-3）。
   const refresh = useCallback(async () => {
@@ -248,7 +250,7 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
         </div>
       )}
 
-      {sessionAddress && (
+      {done && sessionAddress && (
         <div className="rounded-lg bg-green-400/10 text-xs text-green-400 p-2 break-all">
           已授权并充值：<span className="font-mono">{sessionAddress.slice(0, 10)}…</span>（正在自动恢复任务）
         </div>
