@@ -64,13 +64,13 @@ function tokenToDisplay(wei: string): string {
 
 export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, userAddress, onAuthorized }: Props) {
   const { data: walletClient } = useWalletClient()
-  const { signTypedDataAsync, isPending: isSigning } = useSignTypedData()
 
   const [info, setInfo] = useState<SessionKeyInfo | null>(null)
   const [status, setStatus] = useState<SessionKeyStatus | null>(null)
   const [budget, setBudget] = useState<number>(10)
   const [customBudget, setCustomBudget] = useState<string>('')
   const [busy, setBusy] = useState(false)
+  const [signing, setSigning] = useState(false)
   const [step, setStep] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sessionAddress, setSessionAddress] = useState<string | null>(null)
@@ -139,30 +139,40 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
       if (!nonceRes.ok || !nonce) throw new Error(nonceData.data ? 'nonce 获取失败' : 'nonce 获取失败')
 
       // 3. EIP-712 签名 SessionAuth（域与引擎 eip712.ts 完全一致）。
+      // 用 walletClient.signTypedData 直调 viem（而非 wagmi useSignTypedData 钩子——
+      // 该钩子在部分版本下触发 viem「ambiguous primary types」歧义校验错误）。
       setStep('请在钱包中签名授权…')
       const validUntil = Math.floor(Date.now() / 1000) + VALID_DAYS * 86400
-      const signature = await signTypedDataAsync({
-        domain: { name: 'Session Key Engine', version: '1', chainId: info.chainId },
-        types: {
-          SessionAuth: [
-            { name: 'nonce', type: 'string' },
-            { name: 'sessionAddress', type: 'address' },
-            { name: 'contracts', type: 'string' },
-            { name: 'validUntil', type: 'uint256' },
-            { name: 'maxPerTx', type: 'uint256' },
-            { name: 'maxTotal', type: 'uint256' },
-          ],
-        },
-        primaryType: 'SessionAuth',
-        message: {
-          nonce,
-          sessionAddress: sessionAddressLocal as `0x${string}`,
-          contracts: JSON.stringify([payTo]),
-          validUntil: BigInt(validUntil),
-          maxPerTx: BigInt(1),                    // 引擎 R-1：uint256 整数；作单笔安全上限
-          maxTotal: BigInt(maxTotal),         // 累计限额（OXA 整数）
-        },
-      })
+      const acct = walletClient.account ?? userAddress
+      setSigning(true)
+      let signature: `0x${string}`
+      try {
+        signature = await walletClient.signTypedData({
+          account: acct,
+          domain: { name: 'Session Key Engine', version: '1', chainId: info.chainId },
+          types: {
+            SessionAuth: [
+              { name: 'nonce', type: 'string' },
+              { name: 'sessionAddress', type: 'address' },
+              { name: 'contracts', type: 'string' },
+              { name: 'validUntil', type: 'uint256' },
+              { name: 'maxPerTx', type: 'uint256' },
+              { name: 'maxTotal', type: 'uint256' },
+            ],
+          },
+          primaryType: 'SessionAuth',
+          message: {
+            nonce,
+            sessionAddress: sessionAddressLocal as `0x${string}`,
+            contracts: JSON.stringify([payTo]),
+            validUntil: BigInt(validUntil),
+            maxPerTx: BigInt(1),                    // 引擎 R-1：uint256 整数；作单笔安全上限
+            maxTotal: BigInt(maxTotal),         // 累计限额（OXA 整数）
+          },
+        })
+      } finally {
+        setSigning(false)
+      }
 
       // 4. 创建会话：经 Gateway 代理转发引擎（引擎 /sessions 需 Bearer token，
       //    token 不下发浏览器；引擎仍以 EIP-712 验签把关，会话私钥不经 Gateway）。
@@ -233,7 +243,7 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
     } finally {
       setBusy(false)
     }
-  }, [walletClient, info, userAddress, budget, customBudget, payTo, priceWei, gatewayUrl, taskId, signTypedDataAsync, onAuthorized])
+  }, [walletClient, info, userAddress, budget, customBudget, payTo, priceWei, gatewayUrl, taskId, onAuthorized])
 
   // 所有 hooks 均已调用，此处再做能力开关的条件返回（不违反 Rules of Hooks）。
   if (!info?.enabled) return null
@@ -296,10 +306,10 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
               className="w-24 px-2 py-1 rounded-lg text-xs bg-black/30 border border-white/10 focus:border-accent-cyan outline-none"
             />
           </div>
-          <button onClick={handleAuthorize} disabled={busy || isSigning || !walletClient || !userAddress}
+          <button onClick={handleAuthorize} disabled={busy || signing || !walletClient || !userAddress}
             className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">
-            {(busy || isSigning) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-            {busy || isSigning ? (step || '处理中…') : '授权 Session Key 并一次性充值'}
+            {(busy || signing) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+            {busy || signing ? (step || '处理中…') : '授权 Session Key 并一次性充值'}
           </button>
           <div className="text-[10px] text-text-muted leading-relaxed">
             一次性签名授权 + 充值预算（含手续费储备），有效期 {VALID_DAYS} 天；仅允许向 AgentX 收款钱包转账、限额定次、可随时撤销。
