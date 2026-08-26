@@ -119,7 +119,8 @@ export default function A2ATasksPage() {
                 address: A2A_REGISTRY, abi: [A2A_TASK_ABI], functionName: 'getTask', args: [BigInt(id)],
               }) as unknown as any[]
               consecutiveMisses = 0
-              if ((r[6] as string).toLowerCase() === address.toLowerCase()) {
+              const asObj = r as any
+              if (String(asObj.clientAddress ?? r[6] ?? '').toLowerCase() === address.toLowerCase()) {
                 taskIds.push(BigInt(id))
               }
             } catch { consecutiveMisses++ }
@@ -133,9 +134,9 @@ export default function A2ATasksPage() {
             address: A2A_REGISTRY, abi: [A2A_TASK_ABI], functionName: 'getTask', args: [id],
           }) as any
           results.push({
-            taskId: Number(r[0]), agentId: Number(r[1]), taskType: r[2] as string,
-            inputData: r[3] as string, outputData: r[4] as string, status: Number(r[5]),
-            clientAddress: r[6] as string, createdAt: Number(r[7]), completedAt: Number(r[8]),
+            taskId: Number(r.taskId ?? r[0]), agentId: Number(r.agentId ?? r[1]), taskType: r.taskType ?? r[2] as string,
+            inputData: r.inputData ?? r[3] as string, outputData: r.outputData ?? r[4] as string, status: Number(r.status ?? r[5]),
+            clientAddress: r.clientAddress ?? r[6] as string, createdAt: Number(r.createdAt ?? r[7]), completedAt: Number(r.completedAt ?? r[8]),
           })
         } catch { /* skip */ }
       }
