@@ -229,6 +229,7 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
 
       setSessionAddress(createdAddress)
       setStep(null)
+      setDone(true)
       onAuthorized()
     } catch (e: any) {
       const msg = String(e?.message || e)
