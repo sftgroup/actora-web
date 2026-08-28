@@ -47,6 +47,7 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
   // AItrader REQ-1 共存修法：Session Key 授权合约目标固定为 EOA payTo（config.x402PayTo，
   // 来自 /api/v1/x402/info 的 payTo），而非 task 的 payment_pay_to——配置 X402_ESCROW_ADDRESS
   // 时该值指向金库地址，worker 侧 resolveUserX402PaySession 要求 session contracts 含 EOA。
+  // （与下方 useEffect 中读取 /x402/info 的注释一致，此为核心约束，勿改。）
   const [railPayTo, setRailPayTo] = useState<string | null>(null)
   const [balance, setBalance] = useState('0')
   const [busy, setBusy] = useState(false)
@@ -68,8 +69,6 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
         if (!d || cancelled) return
         if (d.chain) setChain(d.chain)
         if (d.escrowAddress) setEscrowAddress(d.escrowAddress)
-        // REQ-1 共存修法：Session Key 授权目标固定 EOA payTo（config.x402PayTo），
-        // 需与 worker 侧 resolveUserX402PaySession 的合约白名单一致。
         if (d.payTo) setRailPayTo(d.payTo)
       })
       .catch(() => {})

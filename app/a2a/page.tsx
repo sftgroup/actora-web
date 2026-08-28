@@ -134,9 +134,9 @@ export default function A2ATasksPage() {
             address: A2A_REGISTRY, abi: [A2A_TASK_ABI], functionName: 'getTask', args: [id],
           }) as any
           results.push({
-            taskId: Number(r.taskId ?? r[0]), agentId: Number(r.agentId ?? r[1]), taskType: r.taskType ?? r[2] as string,
-            inputData: r.inputData ?? r[3] as string, outputData: r.outputData ?? r[4] as string, status: Number(r.status ?? r[5]),
-            clientAddress: r.clientAddress ?? r[6] as string, createdAt: Number(r.createdAt ?? r[7]), completedAt: Number(r.completedAt ?? r[8]),
+            taskId: Number(r.taskId), agentId: Number(r.agentId), taskType: r.taskType as string,
+            inputData: r.inputData as string, outputData: r.outputData as string, status: Number(r.status),
+            clientAddress: r.clientAddress as string, createdAt: Number(r.createdAt), completedAt: Number(r.completedAt),
           })
         } catch { /* skip */ }
       }

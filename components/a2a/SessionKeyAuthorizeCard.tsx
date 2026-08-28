@@ -175,7 +175,8 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
       }
 
       // 4. 创建会话：经 Gateway 代理转发引擎（引擎 /sessions 需 Bearer token，
-      //    token 不下发浏览器；引擎仍以 EIP-712 验签把关，会话私钥不经 Gateway）。
+      //    token 不下发浏览器；引擎仍以 EIP-712 验签把关，会话私钥经 Gateway
+      //    代理转发到引擎，不落库、不记录）。
       setStep('创建授权会话…')
       const createRes = await fetch(`${gatewayUrl}/api/v1/a2a/session-key/create`, {
         method: 'POST',
