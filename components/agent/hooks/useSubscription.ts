@@ -2,8 +2,9 @@
 // Keeps v1 surface API stable for existing callers while aligning to v2 contracts.
 'use client'
 
-import { useWriteContract, useAccount, useWaitForTransactionReceipt, usePublicClient, useWalletClient } from 'wagmi'
+import { useWriteContract, useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useContractTx } from '@/hooks/useContractTx'
 import { SubscriptionManager } from '@agentxv2/sdk'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 
@@ -112,7 +113,6 @@ export function useSubscription(): UseSubscriptionReturn {
   const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
   const [error, setError] = useState<Error|null>(null)
-  const [txHash, setTxHash] = useState<`0x${string}`|undefined>()
   const [subs, setSubs] = useState<Subscription[]>([])
   const [plans, setPlans] = useState<SubscriptionPlan[]>([])
   const [stats, setStats] = useState<SubscriptionStats|null>(null)
@@ -121,7 +121,8 @@ export function useSubscription(): UseSubscriptionReturn {
   const { writeContractAsync: cancelAsync, isPending: isCanceling, error: cancelErr } = useWriteContract()
   const { writeContractAsync: createAsync, isPending: isCreating } = useWriteContract()
   const { writeContractAsync: releaseAsync } = useWriteContract()
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: txHash })
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { transactionHash: txHash, setTransactionHash: setTxHash, isConfirming, isConfirmed } = useContractTx()
 
   // ── SDK SubscriptionManager (v0.8.0) ────────────────────────────────────
   // Replaces hand-rolled ABI calls with the SDK wrapper: correct struct decoding

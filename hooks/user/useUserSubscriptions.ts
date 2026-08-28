@@ -1,7 +1,7 @@
 // hooks/user/useUserSubscriptions.ts
 'use client'
 
-import { useAccount, usePublicClient, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
+import { useAccount, usePublicClient, useWriteContract } from 'wagmi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect, useCallback } from 'react'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'

@@ -5,12 +5,12 @@ import {
   useWriteContract, 
   useReadContract, 
   useAccount, 
-  useWaitForTransactionReceipt,
   usePublicClient 
 } from 'wagmi'
 import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { REPUTATION_REGISTRY_ABI } from '@/abis/ReputationRegistry'
+import { useContractTx } from '@/hooks/useContractTx'
 
 import { validateAddress } from './contract-address'
 
@@ -96,7 +96,6 @@ export function useReputation(): UseReputationReturn {
   const queryClient = useQueryClient()
   
   const [error, setError] = useState<Error | null>(null)
-  const [transactionHash, setTransactionHash] = useState<`0x${string}` | undefined>()
   const [currentAgentId, setCurrentAgentId] = useState<number | null>(null)
 
   // 实时数据状态
@@ -128,10 +127,8 @@ export function useReputation(): UseReputationReturn {
     reset: resetAppendResponse
   } = useWriteContract()
 
-  // 统一的交易确认状态
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
-    hash: transactionHash,
-  })
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
   // 错误处理
   const currentError = giveFeedbackError || revokeFeedbackError || appendResponseError

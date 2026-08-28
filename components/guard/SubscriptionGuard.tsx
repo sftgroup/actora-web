@@ -20,6 +20,7 @@ import { useAccount, usePublicClient } from 'wagmi'
 import { AlertCircle, Lock, Loader2, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
+import { SUBSCRIPTION_MANAGER_ADDRESS } from '@/lib/contract-addresses'
 
 // ── Context ────────────────────────────────────────────────────────────────
 
@@ -53,12 +54,7 @@ export interface SubscriptionGuardProps {
 }
 
 // ── Address helper ─────────────────────────────────────────────────────────
-
-function getSubscriptionManagerAddress(): `0x${string}` {
-  const addr = process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS
-  if (addr && /^0x[a-fA-F0-9]{40}$/.test(addr)) return addr as `0x${string}`
-  return '0xC15fE80b9d800abb72121F353a6ae6d6E9077E63'
-}
+// 合约地址统一来自 @/lib/contract-addresses（对齐 gateway 部署值）。
 
 // ── Component ──────────────────────────────────────────────────────────────
 
@@ -89,7 +85,7 @@ export function SubscriptionGuard({
 
     try {
       const result = await publicClient.readContract({
-        address: getSubscriptionManagerAddress(),
+        address: SUBSCRIPTION_MANAGER_ADDRESS,
         abi: SUBSCRIPTION_MANAGER_ABI,
         functionName: 'hasActiveSubscription',
         args: [subscriber, BigInt(agentId)],
@@ -193,7 +189,7 @@ export function useHasActiveSubscription(agentId: number) {
     setIsLoading(true)
     publicClient
       .readContract({
-        address: getSubscriptionManagerAddress(),
+        address: SUBSCRIPTION_MANAGER_ADDRESS,
         abi: SUBSCRIPTION_MANAGER_ABI,
         functionName: 'hasActiveSubscription',
         args: [address, BigInt(agentId)],

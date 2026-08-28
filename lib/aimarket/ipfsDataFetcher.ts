@@ -286,7 +286,7 @@ export class IPFSDataFetcher {
       metadata.pricing = {
         type: pricing.type === 'subscription' || pricing.type === 'pay_per_use' ? pricing.type : 'subscription',
         amount: typeof pricing.amount === 'string' ? pricing.amount : '0',
-        currency: typeof pricing.currency === 'string' ? pricing.currency : 'ETH',
+        currency: typeof pricing.currency === 'string' ? pricing.currency : 'OXA',
         period: typeof pricing.period === 'string' ? pricing.period : undefined
       };
     }

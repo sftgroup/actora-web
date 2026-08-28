@@ -105,7 +105,7 @@ export default function AgentDetailPage() {
               <p className="body text-text-secondary mb-4">{meta.description || t('agentDetail.noDescription')}</p>
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="flex items-center gap-1 text-yellow-400"><Star className="w-3.5 h-3.5 fill-current" /> {rating} ({count} {t('agentDetail.reviews')})</span>
-                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || 'ETH'}{price.type === 'subscription' ? '/mo' : '/use'}</span>}
+                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || 'OXA'}{price.type === 'subscription' ? '/mo' : '/use'}</span>}
                 {tags.slice(0, 5).map((t: string) => <span key={t} className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t}</span>)}
                 {hasActiveSub && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-400/10 text-green-400"><CheckCircle className="w-3 h-3" /> {t('agentDetail.subscribed')}</span>}
               </div>

@@ -35,3 +35,133 @@ export const A2A_USER_TASKS_ABI = {
   inputs: [{ name: 'user', type: 'address' }], name: 'getUserTasks',
   outputs: [{ name: '', type: 'uint256[]' }], stateMutability: 'view', type: 'function',
 } as const
+
+// ---------------------------------------------------------------------------
+// Agent card lifecycle + skill registry ABIs. Ported from the previous inline
+// ABI in useA2AProtocol.ts so @/abis/A2AProtocol is the single source of truth
+// for A2A ABI definitions.
+// ---------------------------------------------------------------------------
+
+export const A2A_CREATE_AGENT_CARD_ABI = {
+  name: 'createAgentCard',
+  type: 'function',
+  inputs: [
+    { name: 'agentId', type: 'uint256' },
+    { name: 'name', type: 'string' },
+    { name: 'description', type: 'string' },
+    { name: 'version', type: 'string' },
+    { name: 'capabilities', type: 'string[]' },
+    { name: 'supportedTasks', type: 'string[]' },
+    { name: 'communicationProtocol', type: 'string' },
+    { name: 'authenticationMethod', type: 'string' },
+    { name: 'cardURI', type: 'string' }
+  ],
+  outputs: [{ name: 'cardId', type: 'uint256' }],
+  stateMutability: 'nonpayable'
+} as const
+
+export const A2A_GET_AGENT_CARD_ABI = {
+  name: 'getAgentCard',
+  type: 'function',
+  inputs: [{ name: 'agentId', type: 'uint256' }],
+  outputs: [
+    {
+      name: '',
+      type: 'tuple',
+      components: [
+        { name: 'cardId', type: 'uint256' },
+        { name: 'agentId', type: 'uint256' },
+        { name: 'name', type: 'string' },
+        { name: 'description', type: 'string' },
+        { name: 'version', type: 'string' },
+        { name: 'capabilities', type: 'string[]' },
+        { name: 'supportedTasks', type: 'string[]' },
+        { name: 'communicationProtocol', type: 'string' },
+        { name: 'authenticationMethod', type: 'string' },
+        { name: 'cardURI', type: 'string' },
+        { name: 'isActive', type: 'bool' },
+        { name: 'createdAt', type: 'uint256' },
+        { name: 'updatedAt', type: 'uint256' },
+        { name: 'createdBy', type: 'address' }
+      ]
+    }
+  ],
+  stateMutability: 'view'
+} as const
+
+export const A2A_REGISTER_SKILL_ABI = {
+  name: 'registerSkill',
+  type: 'function',
+  inputs: [
+    { name: 'name', type: 'string' },
+    { name: 'description', type: 'string' },
+    { name: 'inputSchema', type: 'string' },
+    { name: 'outputSchema', type: 'string' },
+    { name: 'requiredCapabilities', type: 'string[]' },
+    { name: 'complexity', type: 'uint256' }
+  ],
+  outputs: [{ name: 'skillId', type: 'uint256' }],
+  stateMutability: 'nonpayable'
+} as const
+
+export const A2A_ADD_AGENT_SKILL_ABI = {
+  name: 'addAgentSkill',
+  type: 'function',
+  inputs: [
+    { name: 'agentId', type: 'uint256' },
+    { name: 'skillId', type: 'uint256' },
+    { name: 'skillEndpoint', type: 'string' },
+    { name: 'version', type: 'string' },
+    { name: 'price', type: 'uint256' },
+    { name: 'priceToken', type: 'address' }
+  ],
+  outputs: [],
+  stateMutability: 'nonpayable'
+} as const
+
+export const A2A_GET_AGENT_SKILLS_ABI = {
+  name: 'getAgentSkills',
+  type: 'function',
+  inputs: [{ name: 'agentId', type: 'uint256' }],
+  outputs: [
+    {
+      name: '',
+      type: 'tuple[]',
+      components: [
+        { name: 'agentId', type: 'uint256' },
+        { name: 'skillId', type: 'uint256' },
+        { name: 'skillEndpoint', type: 'string' },
+        { name: 'version', type: 'string' },
+        { name: 'price', type: 'uint256' },
+        { name: 'priceToken', type: 'address' },
+        { name: 'isActive', type: 'bool' },
+        { name: 'registeredAt', type: 'uint256' }
+      ]
+    }
+  ],
+  stateMutability: 'view'
+} as const
+
+export const A2A_GET_ALL_SKILLS_ABI = {
+  name: 'getAllSkills',
+  type: 'function',
+  inputs: [],
+  outputs: [
+    {
+      name: '',
+      type: 'tuple[]',
+      components: [
+        { name: 'skillId', type: 'uint256' },
+        { name: 'name', type: 'string' },
+        { name: 'description', type: 'string' },
+        { name: 'inputSchema', type: 'string' },
+        { name: 'outputSchema', type: 'string' },
+        { name: 'requiredCapabilities', type: 'string[]' },
+        { name: 'complexity', type: 'uint256' },
+        { name: 'isActive', type: 'bool' },
+        { name: 'createdAt', type: 'uint256' }
+      ]
+    }
+  ],
+  stateMutability: 'view'
+} as const

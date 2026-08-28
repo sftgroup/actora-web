@@ -5,10 +5,10 @@ import {
   useWriteContract, 
   useReadContract, 
   useAccount, 
-  useWaitForTransactionReceipt,
   usePublicClient 
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useContractTx } from '@/hooks/useContractTx'
 
 import { validateAddress } from './contract-address'
 
@@ -99,7 +99,6 @@ export function useConfiguration(): UseConfigurationReturn {
   const publicClient = usePublicClient()
   
   const [error, setError] = useState<Error | null>(null)
-  const [transactionHash, setTransactionHash] = useState<`0x${string}` | undefined>()
   const [currentAgentId, setCurrentAgentId] = useState<number | null>(null)
   const [agentConfigs, setAgentConfigs] = useState<ConfigEntry[]>([])
   const [configKeys, setConfigKeys] = useState<string[]>([])
@@ -127,10 +126,8 @@ export function useConfiguration(): UseConfigurationReturn {
     reset: resetRemoveConfig
   } = useWriteContract()
 
-  // 统一的交易确认状态
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
-    hash: transactionHash,
-  })
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
   // 修复：在交易确认后手动刷新数据，而不是依赖自动刷新
   useEffect(() => {

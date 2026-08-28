@@ -9,14 +9,11 @@
 
 import { gatewayFetch } from '@/lib/gateway'
 
+// ── ERC-4337 自动续订 · 链上地址与费率 ────────────────────────────────────
+// 链上地址统一来自 lib/contract-addresses.ts（唯一来源，env 可覆盖），
+// 与 gateway config.ts / relay 生产保持一致；此处仅 re-export 兼容旧引用。
 // ---------------------------------------------------------------------------
-// ERC-4337 自动续订 · 链上地址与费率（与 gateway config.ts / relay 生产一致）
-// 2026-08-19 生产实证：InfraXEscrow 0x8bf8ffee…、EntryPoint v0.7 0x97e4cddc…、
-// relay A-10 服务费预扣 ~0.00246 OXA/次（结算按实际退差）。
-// ---------------------------------------------------------------------------
-export const AA_ESCROW_ADDRESS = '0x8bf8ffee86f1d4a160f0953eb13bedcbf99eaf9e' as const
-export const AA_ENTRYPOINT_V07 = '0x97e4cddcffeaf4580bc6315fee512f2b2d82798a' as const
-export const AA_RELAY_SERVICE_FEE_WEI = BigInt('2460000000000000')
+export { AA_ESCROW_ADDRESS, AA_ENTRYPOINT_V07, AA_RELAY_SERVICE_FEE_WEI } from '@/lib/contract-addresses'
 
 export interface AutoRenewRow {
   agent_id: number

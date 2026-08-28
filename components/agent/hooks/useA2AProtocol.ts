@@ -3,7 +3,30 @@
 
 import { useWriteContract, useReadContract, useAccount } from 'wagmi'
 import { useState, useEffect } from 'react'
-import { ZERO_ADDRESS } from './contract-address'
+import { useContractTx } from '@/hooks/useContractTx'
+import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
+import {
+  A2A_CREATE_TASK_ABI,
+  A2A_COMPLETE_TASK_ABI,
+  A2A_CREATE_AGENT_CARD_ABI,
+  A2A_GET_AGENT_CARD_ABI,
+  A2A_REGISTER_SKILL_ABI,
+  A2A_ADD_AGENT_SKILL_ABI,
+  A2A_GET_AGENT_SKILLS_ABI,
+  A2A_GET_ALL_SKILLS_ABI,
+} from '@/abis/A2AProtocol'
+
+// 合并后的完整 ABI（读取/写入共用），函数定义统一来自 @/abis/A2AProtocol。
+const A2A_PROTOCOL_ABI = [
+  A2A_CREATE_AGENT_CARD_ABI,
+  A2A_GET_AGENT_CARD_ABI,
+  A2A_REGISTER_SKILL_ABI,
+  A2A_ADD_AGENT_SKILL_ABI,
+  A2A_GET_AGENT_SKILLS_ABI,
+  A2A_GET_ALL_SKILLS_ABI,
+  A2A_CREATE_TASK_ABI,
+  A2A_COMPLETE_TASK_ABI,
+] as const
 
 // 导出类型定义
 export interface AgentCard {
@@ -46,151 +69,6 @@ export interface A2ASkill {
   createdAt: bigint
 }
 
-// 确保地址是有效的 0x 格式
-const A2A_PROTOCOL_ADDRESS = (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || ZERO_ADDRESS) as `0x${string}`
-const A2A_PROTOCOL_ABI = [
-  {
-    name: 'createAgentCard',
-    type: 'function',
-    inputs: [
-      { name: 'agentId', type: 'uint256' },
-      { name: 'name', type: 'string' },
-      { name: 'description', type: 'string' },
-      { name: 'version', type: 'string' },
-      { name: 'capabilities', type: 'string[]' },
-      { name: 'supportedTasks', type: 'string[]' },
-      { name: 'communicationProtocol', type: 'string' },
-      { name: 'authenticationMethod', type: 'string' },
-      { name: 'cardURI', type: 'string' }
-    ],
-    outputs: [{ name: 'cardId', type: 'uint256' }],
-    stateMutability: 'nonpayable'
-  },
-  {
-    name: 'getAgentCard',
-    type: 'function',
-    inputs: [{ name: 'agentId', type: 'uint256' }],
-    outputs: [
-      {
-        name: '',
-        type: 'tuple',
-        components: [
-          { name: 'cardId', type: 'uint256' },
-          { name: 'agentId', type: 'uint256' },
-          { name: 'name', type: 'string' },
-          { name: 'description', type: 'string' },
-          { name: 'version', type: 'string' },
-          { name: 'capabilities', type: 'string[]' },
-          { name: 'supportedTasks', type: 'string[]' },
-          { name: 'communicationProtocol', type: 'string' },
-          { name: 'authenticationMethod', type: 'string' },
-          { name: 'cardURI', type: 'string' },
-          { name: 'isActive', type: 'bool' },
-          { name: 'createdAt', type: 'uint256' },
-          { name: 'updatedAt', type: 'uint256' },
-          { name: 'createdBy', type: 'address' }
-        ]
-      }
-    ],
-    stateMutability: 'view'
-  },
-  {
-    name: 'registerSkill',
-    type: 'function',
-    inputs: [
-      { name: 'name', type: 'string' },
-      { name: 'description', type: 'string' },
-      { name: 'inputSchema', type: 'string' },
-      { name: 'outputSchema', type: 'string' },
-      { name: 'requiredCapabilities', type: 'string[]' },
-      { name: 'complexity', type: 'uint256' }
-    ],
-    outputs: [{ name: 'skillId', type: 'uint256' }],
-    stateMutability: 'nonpayable'
-  },
-  {
-    name: 'addAgentSkill',
-    type: 'function',
-    inputs: [
-      { name: 'agentId', type: 'uint256' },
-      { name: 'skillId', type: 'uint256' },
-      { name: 'skillEndpoint', type: 'string' },
-      { name: 'version', type: 'string' },
-      { name: 'price', type: 'uint256' },
-      { name: 'priceToken', type: 'address' }
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable'
-  },
-  {
-    name: 'getAgentSkills',
-    type: 'function',
-    inputs: [{ name: 'agentId', type: 'uint256' }],
-    outputs: [
-      {
-        name: '',
-        type: 'tuple[]',
-        components: [
-          { name: 'agentId', type: 'uint256' },
-          { name: 'skillId', type: 'uint256' },
-          { name: 'skillEndpoint', type: 'string' },
-          { name: 'version', type: 'string' },
-          { name: 'price', type: 'uint256' },
-          { name: 'priceToken', type: 'address' },
-          { name: 'isActive', type: 'bool' },
-          { name: 'registeredAt', type: 'uint256' }
-        ]
-      }
-    ],
-    stateMutability: 'view'
-  },
-  {
-    name: 'getAllSkills',
-    type: 'function',
-    inputs: [],
-    outputs: [
-      {
-        name: '',
-        type: 'tuple[]',
-        components: [
-          { name: 'skillId', type: 'uint256' },
-          { name: 'name', type: 'string' },
-          { name: 'description', type: 'string' },
-          { name: 'inputSchema', type: 'string' },
-          { name: 'outputSchema', type: 'string' },
-          { name: 'requiredCapabilities', type: 'string[]' },
-          { name: 'complexity', type: 'uint256' },
-          { name: 'isActive', type: 'bool' },
-          { name: 'createdAt', type: 'uint256' }
-        ]
-      }
-    ],
-    stateMutability: 'view'
-  },
-  {
-    name: 'createTask',
-    type: 'function',
-    inputs: [
-      { name: 'agentId', type: 'uint256' },
-      { name: 'taskType', type: 'string' },
-      { name: 'inputData', type: 'string' }
-    ],
-    outputs: [{ name: 'taskId', type: 'uint256' }],
-    stateMutability: 'nonpayable'
-  },
-  {
-    name: 'completeTask',
-    type: 'function',
-    inputs: [
-      { name: 'taskId', type: 'uint256' },
-      { name: 'outputData', type: 'string' },
-      { name: 'status', type: 'uint256' }
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable'
-  }
-] as const
-
 export function useA2AProtocol() {
   const { address } = useAccount()
   const [currentAgentId, setCurrentAgentId] = useState<bigint | null>(null)
@@ -198,43 +76,49 @@ export function useA2AProtocol() {
   const [agentSkills, setAgentSkills] = useState<AgentSkill[]>([])
   const [allSkills, setAllSkills] = useState<A2ASkill[]>([])
 
+  // 待刷新卡片所属的 Agent（交易确认后触发 getAgentCard，替代原 setTimeout 轮询）
+  const [pendingCardAgentId, setPendingCardAgentId] = useState<number | null>(null)
+
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { setTransactionHash, isConfirmed } = useContractTx()
+
   // 创建Agent卡片
-  const { 
-    writeContract: createAgentCardWrite,
+  const {
+    writeContractAsync: createAgentCardWrite,
     isPending: isCreatingCard,
     error: createCardError
   } = useWriteContract()
 
   // 注册技能
-  const { 
+  const {
     writeContract: registerSkillWrite,
     isPending: isRegisteringSkill,
     error: registerSkillError
   } = useWriteContract()
 
   // 添加Agent技能
-  const { 
+  const {
     writeContract: addAgentSkillWrite,
     isPending: isAddingSkill,
     error: addSkillError
   } = useWriteContract()
 
   // 创建任务
-  const { 
+  const {
     writeContract: createTaskWrite,
     isPending: isCreatingTask,
     error: createTaskError
   } = useWriteContract()
 
   // 完成任务
-  const { 
+  const {
     writeContract: completeTaskWrite,
     isPending: isCompletingTask,
     error: completeTaskError
   } = useWriteContract()
 
   // 获取Agent卡片 - 修复：使用 useReadContract 正确获取数据
-  const { 
+  const {
     data: agentCardData,
     refetch: refetchAgentCard,
     isPending: isLoadingCard
@@ -249,7 +133,7 @@ export function useA2AProtocol() {
   })
 
   // 获取Agent技能 - 修复：使用 useReadContract 正确获取数据
-  const { 
+  const {
     data: agentSkillsData,
     refetch: refetchAgentSkills,
     isPending: isLoadingSkills
@@ -264,7 +148,7 @@ export function useA2AProtocol() {
   })
 
   // 获取所有技能 - 修复：使用 useReadContract 正确获取数据
-  const { 
+  const {
     data: allSkillsData,
     refetch: refetchAllSkills,
     isPending: isLoadingAllSkills
@@ -311,9 +195,8 @@ export function useA2AProtocol() {
     cardURI: string
   ) => {
     if (!address) throw new Error('请先连接钱包')
-    
-    // 修复：移除返回值检查，直接调用函数
-    await createAgentCardWrite({
+
+    const hash = await createAgentCardWrite({
       address: A2A_PROTOCOL_ADDRESS,
       abi: A2A_PROTOCOL_ABI,
       functionName: 'createAgentCard',
@@ -330,10 +213,9 @@ export function useA2AProtocol() {
       ]
     })
 
-    // 修复：创建成功后立即刷新卡片数据（不检查返回值）
-    setTimeout(() => {
-      getAgentCard(agentId)
-    }, 2000) // 等待2秒让链上确认
+    // 交易确认后自动刷新卡片数据（见下方 isConfirmed effect），不再依赖 setTimeout
+    setTransactionHash(hash)
+    setPendingCardAgentId(agentId)
   }
 
   const registerSkill = async (
@@ -345,7 +227,7 @@ export function useA2AProtocol() {
     complexity: number
   ) => {
     if (!address) throw new Error('请先连接钱包')
-    
+
     return await registerSkillWrite({
       address: A2A_PROTOCOL_ADDRESS,
       abi: A2A_PROTOCOL_ABI,
@@ -370,7 +252,7 @@ export function useA2AProtocol() {
     priceToken: string
   ) => {
     if (!address) throw new Error('请先连接钱包')
-    
+
     return await addAgentSkillWrite({
       address: A2A_PROTOCOL_ADDRESS,
       abi: A2A_PROTOCOL_ABI,
@@ -392,7 +274,7 @@ export function useA2AProtocol() {
     inputData: string
   ) => {
     if (!address) throw new Error('请先连接钱包')
-    
+
     return await createTaskWrite({
       address: A2A_PROTOCOL_ADDRESS,
       abi: A2A_PROTOCOL_ABI,
@@ -411,7 +293,7 @@ export function useA2AProtocol() {
     status: number
   ) => {
     if (!address) throw new Error('请先连接钱包')
-    
+
     return await completeTaskWrite({
       address: A2A_PROTOCOL_ADDRESS,
       abi: A2A_PROTOCOL_ABI,
@@ -435,6 +317,14 @@ export function useA2AProtocol() {
       return null
     }
   }
+
+  // 卡片创建交易确认后刷新卡片数据（替代原 setTimeout(2s) 硬等待）
+  useEffect(() => {
+    if (isConfirmed && pendingCardAgentId !== null) {
+      getAgentCard(pendingCardAgentId)
+      setPendingCardAgentId(null)
+    }
+  }, [isConfirmed, pendingCardAgentId])
 
   // 修复：简化 getAgentSkills 函数
   const getAgentSkills = async (agentId: number): Promise<AgentSkill[]> => {

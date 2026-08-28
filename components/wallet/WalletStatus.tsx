@@ -9,7 +9,7 @@ export function WalletStatus() {
 
   const getChainName = (id: number) => {
     const chains: Record<number, string> = {
-      1: 'ETH', 11155111: 'Sepolia', 300: 'zkSync', 80001: 'Polygon', 84531: 'Base',
+      19505: 'OxaChain',
     }
     return chains[id] || `Chain ${id}`
   }

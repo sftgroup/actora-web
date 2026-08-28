@@ -5,9 +5,9 @@
 import {
   useWriteContract,
   useAccount,
-  useWaitForTransactionReceipt,
 } from 'wagmi'
 import { useState, useCallback } from 'react'
+import { useContractTx } from '@/hooks/useContractTx'
 
 import { PAYMENT_GATEWAY_ADDRESS } from './payment-gateway-types'
 import { PAYMENT_GATEWAY_ABI } from '@/abis/PaymentGateway'
@@ -66,8 +66,6 @@ export interface PaymentGatewayWrites {
  */
 export function usePaymentGatewayWrites(onError: (e: Error | null) => void): PaymentGatewayWrites {
   const { address, isConnected } = useAccount()
-
-  const [transactionHash, setTransactionHash] = useState<Hash | undefined>()
 
   // 创建支付
   const {
@@ -131,13 +129,8 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
     reset: resetSetEscrowPeriod,
   } = useWriteContract()
 
-  // 统一的交易确认状态
-  const {
-    isLoading: isConfirming,
-    isSuccess: isConfirmed,
-  } = useWaitForTransactionReceipt({
-    hash: transactionHash,
-  })
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
   const guard = useCallback((): void => {
     if (!isConnected || !address) {

@@ -5,11 +5,11 @@ import {
   useWriteContract, 
   useReadContract, 
   useAccount, 
-  useWaitForTransactionReceipt,
   usePublicClient,
   useBlockNumber
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useContractTx } from '@/hooks/useContractTx'
 
 // R7 拆分：类型、常量与合约地址移入独立模块
 import { AGENT_FACTORY_ADDRESS } from './agent-factory-types'
@@ -31,7 +31,6 @@ export function useAgentFactory(): UseAgentFactoryReturn {
   const [totalTemplates, setTotalTemplates] = useState<number>(0)
   const [agentTemplates, setAgentTemplates] = useState<Record<number, number[]>>({})
   const [error, setError] = useState<Error | null>(null)
-  const [transactionHash, setTransactionHash] = useState<`0x${string}` | undefined>()
   const [forceRefresh, setForceRefresh] = useState<number>(0)
 
   // 创建模板交易
@@ -74,14 +73,8 @@ export function useAgentFactory(): UseAgentFactoryReturn {
     reset: resetCreateAgents
   } = useWriteContract()
 
-  // 统一的交易确认状态
-  const { 
-    isLoading: isConfirming, 
-    isSuccess: isConfirmed,
-    data: receipt
-  } = useWaitForTransactionReceipt({
-    hash: transactionHash,
-  })
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { transactionHash, setTransactionHash, isConfirming, isConfirmed, receipt } = useContractTx()
 
   // 获取所有模板 - 使用 useReadContract 从合约读取真实模板数据
   const { 

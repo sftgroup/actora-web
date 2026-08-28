@@ -68,7 +68,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         authenticationMethod: 'ecdsa',
         pricing: {
           type: form.pricingType === 'subscription' ? 'subscription' as const : 'pay_per_use' as const,
-          currency: 'ETH',
+          currency: 'OXA',
           amount: form.price || '0',
         },
         skills: form.skills.map(s => ({

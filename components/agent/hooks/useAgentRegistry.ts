@@ -8,10 +8,10 @@ import {
   useWriteContract,
   useReadContract,
   useAccount,
-  useWaitForTransactionReceipt,
   usePublicClient,
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useContractTx } from '@/hooks/useContractTx'
 
 import { validateAddress } from './contract-address'
 
@@ -57,7 +57,6 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
   const [userAgents, setUserAgents] = useState<number[]>([])
   const [currentAgentId, setCurrentAgentId] = useState<number>(0)
   const [error, setError] = useState<Error | null>(null)
-  const [transactionHash, setTransactionHash] = useState<`0x${string}` | undefined>()
 
   // 注册交易 - 无参数版本
   const {
@@ -91,13 +90,8 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
     reset: resetSetMetadata
   } = useWriteContract()
 
-  // 统一的交易确认状态
-  const {
-    isLoading: isConfirming,
-    isSuccess: isConfirmed,
-  } = useWaitForTransactionReceipt({
-    hash: transactionHash,
-  })
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
   // 获取用户拥有的 Agents（refetchInterval 替代原按区块强制刷新）
   const {

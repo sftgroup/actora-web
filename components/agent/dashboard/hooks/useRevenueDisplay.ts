@@ -312,7 +312,7 @@ export function useRevenueDisplay() {
     ])
     const subscriptionData = filteredSubscriptions.map(subscription => [
       '订阅', subscription.subscriptionId.toString(), subscription.agentId.toString(),
-      (Number(subscription.totalPaid || 0) / 1e18).toString(), 'ETH',
+      (Number(subscription.totalPaid || 0) / 1e18).toString(), 'OXA',
       getSubscriptionStatusDisplay(subscription.status).text, formatDate(BigInt(subscription.createdAt)),
       subscription.subscriber.slice(0, 8) + '...', `订阅 #${subscription.subscriptionId}`
     ])

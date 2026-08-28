@@ -1,5 +1,6 @@
 import { createConfig, http } from 'wagmi'
 import { injected, metaMask, walletConnect } from 'wagmi/connectors'
+import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
 
 // 全链路统一取值：env 可覆盖，fallback 为生产默认值（链配置唯一来源）。
 const RPC_URL = process.env.NEXT_PUBLIC_OXACHAIN_RPC_URL || 'https://rpc-oxa.0xainet.top'
@@ -33,11 +34,11 @@ export const supportedChains = [oxaChain] as const
 // A2AProtocolRegistry — env 可覆盖，fallback 为生产 OxaChain 部署地址。
 export const A2A_REGISTRY = (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x7F42a7dC4A0F3C107664C3750bE1B5B6fa6BEb86') as `0x${string}`
 
-// 已知 ERC20 token 元数据（平台费 / 订阅展示共用）。
+// 已知 token 元数据（平台费 / 订阅展示共用）。OxaChain 订阅仅接受 whitelist
+// 代币；native OXA（address(0)）为默认结算资产。此前硬编码的以太坊主网
+// USDC/DAI 地址在 OxaChain 上不存在，已移除（避免订阅选择无效 token）。
 export const KNOWN_TOKEN_META: Record<string, { symbol: string; decimals: number }> = {
-  '0x0000000000000000000000000000000000000000': { symbol: 'ETH', decimals: 18 },
-  '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48': { symbol: 'USDC', decimals: 6 },
-  '0x6B175474E89094C44Da98b954EedeAC495271d0F': { symbol: 'DAI', decimals: 18 },
+  '0x0000000000000000000000000000000000000000': { symbol: 'OXA', decimals: 18 },
 }
 
 export const config = createConfig({

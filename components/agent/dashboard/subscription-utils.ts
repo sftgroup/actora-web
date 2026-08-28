@@ -54,7 +54,7 @@ export const formatPrice = (price: bigint, tokenAddress: string): string => {
   const tokenConfig = TOKENS.find(t => t.value === tokenAddress)
   const decimals = tokenConfig?.decimals || 18
   const formattedPrice = Number(price) / Math.pow(10, decimals)
-  const symbol = tokenConfig?.label || 'ETH'
+  const symbol = tokenConfig?.label || 'OXA'
   return `${formattedPrice.toFixed(4)} ${symbol}`
 }
 

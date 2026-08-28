@@ -5,11 +5,11 @@ import {
   useWriteContract, 
   useReadContract, 
   useAccount, 
-  useWaitForTransactionReceipt,
   useBlockNumber,
   usePublicClient 
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useContractTx } from '@/hooks/useContractTx'
 
 // R7 拆分：类型、常量与纯工具函数移入独立模块
 import { MULTI_ENDPOINT_ADDRESS, tupleToEndpointStats } from './multi-endpoint-types'
@@ -27,7 +27,6 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
   const publicClient = usePublicClient()
   
   const [error, setError] = useState<Error | null>(null)
-  const [transactionHash, setTransactionHash] = useState<`0x${string}` | undefined>()
   const [currentAgentId, setCurrentAgentId] = useState<number | null>(null)
   const [currentProtocol, setCurrentProtocol] = useState<string | null>(null)
   const [searchParams, setSearchParams] = useState<{endpointType: string, protocol: string} | null>(null)
@@ -64,10 +63,8 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
     reset: resetAddProtocolSupport
   } = useWriteContract()
 
-  // 统一的交易确认状态
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
-    hash: transactionHash,
-  })
+  // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
+  const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
   // 修复：使用 publicClient 替代 useReadContract 以避免 ABI 参数不匹配问题
   const [agentEndpoints, setAgentEndpoints] = useState<Endpoint[]>([])
