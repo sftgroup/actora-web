@@ -2,13 +2,15 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import enTranslation from './en.json'
 import zhHantTranslation from './zh-Hant.json'
+import zhCNTranslation from './zh-CN.json'
 
 const resources = {
   en: { translation: enTranslation },
   'zh-Hant': { translation: zhHantTranslation },
+  'zh-CN': { translation: zhCNTranslation },
 }
 
-export const SUPPORTED_LANGS = ['en', 'zh-Hant'] as const
+export const SUPPORTED_LANGS = ['en', 'zh-Hant', 'zh-CN'] as const
 export type SupportedLang = (typeof SUPPORTED_LANGS)[number]
 
 const STORAGE_KEY = 'i18nextLng'

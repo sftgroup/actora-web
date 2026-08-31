@@ -1,9 +1,8 @@
 // hooks/aimarket/useAgentRegistry.ts
-// v3 — Gateway API-backed agent registry (no direct contract calls)
+// v4 — Gateway API-backed agent registry with server-side pagination
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { useState, useEffect } from 'react'
 import { GATEWAY_URL } from '@/lib/gateway'
 
 export interface AgentInfo {
@@ -67,37 +66,56 @@ function mapAgent(row: any): AgentInfo {
   }
 }
 
-export function useAgentRegistry(batchSize: number = 12): UseAgentRegistryReturn {
-  const [localAgents, setLocalAgents] = useState<AgentInfo[]>([])
+// Backend caps pageSize at 100; batch sizes above that require paging through.
+const MAX_PAGE_SIZE = 100
+
+export function useAgentRegistry(batchSize: number = 12, page: number = 1): UseAgentRegistryReturn {
+  // Legacy callers pass a large batchSize (e.g. 200) to load as many agents as
+  // possible; the marketplace passes (pageSize, page) for server-side paging.
+  const loadAll = batchSize > MAX_PAGE_SIZE
 
   const { data, isLoading, isError, error, refetch: refetchQuery } = useQuery({
-    queryKey: ['agents', 'gateway'],
-    queryFn: async (): Promise<AgentInfo[]> => {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/agents`)
-      if (!res.ok) throw new Error(`Gateway returned ${res.status}`)
-      const json = await res.json()
-      return (json.agents || []).map(mapAgent)
+    queryKey: ['agents', 'gateway', page, batchSize],
+    queryFn: async () => {
+      const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(batchSize)))
+      const collected: any[] = []
+      let total = 0
+      let currentPage = loadAll ? 1 : Math.max(1, Math.floor(page))
+
+      for (;;) {
+        const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) })
+        const res = await fetch(`${GATEWAY_URL}/api/v1/agents?${params.toString()}`)
+        if (!res.ok) throw new Error(`Gateway returned ${res.status}`)
+        const json = await res.json()
+        const rows: any[] = json.agents || []
+        total = Number(json.total || 0)
+        collected.push(...rows)
+        if (!loadAll) break
+        if (rows.length < pageSize || collected.length >= batchSize) break
+        currentPage += 1
+      }
+
+      return { agents: collected.map(mapAgent), total }
     },
     staleTime: 60_000,
     retry: 2,
   })
 
-  useEffect(() => {
-    if (data?.length) setLocalAgents(data)
-  }, [data])
+  const agents = data?.agents || []
+  const totalAgents = data?.total || 0
 
   const handleFetchMore = async (_count: number) => {
-    // Gateway returns all agents at once, no pagination needed
+    // Server-side pagination is handled via the page/pageSize params.
   }
 
   return {
-    agents: localAgents,
+    agents,
     isLoading,
     isError,
     error: error as Error | null,
-    totalAgents: localAgents.length,
-    loadedCount: localAgents.filter(a => a.isLoaded).length,
-    errorCount: localAgents.filter(a => a.hasError).length,
+    totalAgents,
+    loadedCount: agents.filter(a => a.isLoaded).length,
+    errorCount: agents.filter(a => a.hasError).length,
     refetch: () => refetchQuery(),
     fetchMore: handleFetchMore,
   }

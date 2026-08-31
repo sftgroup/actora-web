@@ -6,9 +6,11 @@ import { useParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 import { useAgentReputation, useReputation } from '@/components/agent/hooks/useReputation'
+import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
 import { useSubscription, BillingPeriod } from '@/components/agent/hooks/useSubscription'
 import { useHasActiveSubscription } from '@/components/guard/SubscriptionGuard'
 import { useAccount } from 'wagmi'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Brain, Star, Zap, MessageSquare, ExternalLink, ArrowLeft, Sparkles,
   CheckCircle, Loader2, AlertCircle, Terminal, Code2, ThumbsUp, Send
@@ -21,11 +23,13 @@ export default function AgentDetailPage() {
   const params = useParams()
   const agentId = Number(params.id)
   const { address, isConnected } = useAccount()
+  const queryClient = useQueryClient()
 
   const starLabels = t('agentDetail.starLabels', { returnObjects: true }) as unknown as string[]
 
   const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId)
   const { data: reputationData } = useAgentReputation(agentId)
+  const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(agentId)
   const { giveFeedback, isGivingFeedback } = useReputation()
   const { getAgentPlans, agentPlans, subscribe, isSubscribing, isConfirming, getUserSubscriptions } = useSubscription()
   const { isValid: hasActiveSub, isLoading: isCheckingSub } = useHasActiveSubscription(agentId)
@@ -62,10 +66,16 @@ export default function AgentDetailPage() {
     if (reviewRating < 1) return
     setReviewSubmitting(true)
     try {
-      await giveFeedback(agentId, reviewRating, 'quality', 'utility', '', '', '')
+      const hash = await giveFeedback(agentId, reviewRating, 'quality', 'utility', '', '', '')
+      if (hash) queryClient.invalidateQueries({ queryKey: ['agentReviews', agentId] })
       setReviewDone(true)
     } catch (e: any) { /* */ }
     finally { setReviewSubmitting(false) }
+  }
+
+  const shortenAddress = (addr: string) => {
+    if (!addr || addr.length < 10) return addr || ''
+    return `${addr.slice(0, 6)}...${addr.slice(-4)}`
   }
 
   if (isLoadingAgent) return <AppLayout><div className="flex items-center justify-center py-32"><Brain className="w-8 h-8 text-text-muted animate-spin" /></div></AppLayout>
@@ -240,6 +250,49 @@ export default function AgentDetailPage() {
               <div className="text-sm text-text-muted">{count ? `${count} total reviews` : t('agentDetail.noReviews')}</div>
               {!hasActiveSub && count === 0 && (
                 <p className="text-xs text-text-muted mt-3">{t('agentDetail.subToReview')}</p>
+              )}
+            </div>
+
+            {/* Review list (逐条评价) */}
+            <div className="glass-card p-6">
+              <h3 className="font-semibold mb-4 flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-accent-cyan" /> {t('agentDetail.allReviews')}
+              </h3>
+              {reviewsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 text-text-muted animate-spin" />
+                </div>
+              ) : reviews && reviews.length > 0 ? (
+                <div className="space-y-3">
+                  {reviews.map(r => (
+                    <div key={`${r.client}-${r.index}`} className={`p-4 rounded-xl bg-white/3 border border-white/5 ${r.isRevoked ? 'opacity-60' : ''}`}>
+                      <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <div className="flex gap-0.5">
+                            {[1,2,3,4,5].map(n => (
+                              <Star key={n} className={`w-4 h-4 ${n <= Math.round((r.score / 100) * 5) ? 'text-yellow-400 fill-yellow-400' : 'text-text-muted/30'}`} />
+                            ))}
+                          </div>
+                          <span className="text-xs text-text-muted">{r.score}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {r.isRevoked && (
+                            <span className="px-2 py-0.5 rounded-full bg-red-400/10 text-red-400 text-xs">{t('agentDetail.revoked')}</span>
+                          )}
+                          <span className="text-xs font-mono text-text-muted">{shortenAddress(r.client)}</span>
+                        </div>
+                      </div>
+                      {(r.tag1 || r.tag2) && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {r.tag1 && <span className="px-2 py-0.5 rounded-full bg-accent-purple/10 text-accent-purple text-xs">{r.tag1}</span>}
+                          {r.tag2 && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan text-xs">{r.tag2}</span>}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-text-muted">{t('agentDetail.noReviews')}</p>
               )}
             </div>
           </div>

@@ -3,6 +3,7 @@ import './globals.css'
 import { CustomWagmiProvider } from '@/components/providers/WagmiProvider'
 import { I18nProvider } from '@/components/providers/I18nProvider'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { PwaRegister } from '@/components/PwaRegister'
 
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_APP_NAME || 'AgentX — Decentralized AI Agent Platform',
@@ -10,6 +11,10 @@ export const metadata: Metadata = {
   keywords: ['AI Agent', 'blockchain', 'decentralized', 'E2E encryption', 'AgentX', 'Web3', 'subscription'],
   authors: [{ name: 'AgentX Team' }],
   robots: { index: true, follow: true },
+  manifest: '/manifest.webmanifest',
+  icons: {
+    apple: [{ url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+  },
   openGraph: {
     title: 'AgentX — Decentralized AI Agent Platform',
     description: 'Mint, trade, and use AI Agents on-chain. E2E encrypted.',
@@ -38,6 +43,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="font-sans antialiased">
+        <PwaRegister />
         <I18nProvider>
           <CustomWagmiProvider>
             <ErrorBoundary>

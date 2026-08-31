@@ -7,6 +7,7 @@ import { setLanguage, type SupportedLang } from '@/lib/i18n'
 const LANGUAGES = [
   { code: 'en', label: 'English' },
   { code: 'zh-Hant', label: '繁體中文' },
+  { code: 'zh-CN', label: '简体中文' },
 ]
 
 export function LanguageSwitcher() {

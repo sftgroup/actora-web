@@ -4,9 +4,10 @@
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useAgentSearch } from '@/hooks/aimarket/useAgentSearch'
+import { useAgentRatings } from '@/hooks/aimarket/useAgentRatings'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Brain, Search, Sparkles, Tag, ArrowRight, Star, Filter, X, ChevronDown, Wrench } from 'lucide-react'
+import { Brain, Search, Sparkles, Tag, ArrowRight, Star, Filter, X, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import Link from 'next/link'
 
 export default function MarketplacePage() {
@@ -14,8 +15,10 @@ export default function MarketplacePage() {
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 12
 
-  const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(pageSize * currentPage)
+  const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(pageSize, currentPage)
   const { filteredAgents, availableTags, availableCategories, filters, setQuery, setTags, setCategory, setSortBy, resetFilters, hasActiveFilters, resultStats } = useAgentSearch(agents)
+  const { ratings } = useAgentRatings(filteredAgents.map(a => a.id))
+  const totalPages = Math.max(1, Math.ceil(totalAgents / pageSize))
 
   const [searchText, setSearchText] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
@@ -98,6 +101,22 @@ export default function MarketplacePage() {
           </div>
         )}
 
+        {/* Sort */}
+        <div className="flex items-center justify-center">
+          <label className="flex items-center gap-2 text-xs text-text-muted">
+            <span>{t('marketplace.sortBy')}</span>
+            <select
+              value={filters.sortBy}
+              onChange={e => setSortBy(e.target.value as 'newest' | 'oldest' | 'name' | 'name_desc')}
+              className="bg-white/5 border border-white/10 rounded-lg text-sm text-text-secondary px-3 py-1.5 focus:outline-none focus:border-accent-purple/40 cursor-pointer">
+              <option value="newest">最新</option>
+              <option value="oldest">最旧</option>
+              <option value="name">名称 A-Z</option>
+              <option value="name_desc">名称 Z-A</option>
+            </select>
+          </label>
+        </div>
+
         {/* Agent grid */}
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -152,7 +171,7 @@ export default function MarketplacePage() {
                   ))}
                 </div>
                 <div className="flex items-center justify-between text-xs text-text-muted pt-3 border-t border-white/5">
-                  <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-400/70" /> 4.8</span>
+                  <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-400/70" /> {ratings[agent.id]?.rating ?? '—'}</span>
                   <span className="flex items-center gap-1">
                     {agent.metadata?.pricing?.amount ? `${agent.metadata.pricing.amount} ETH` : t('common.free')}
                     <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -160,6 +179,29 @@ export default function MarketplacePage() {
                 </div>
               </Link>
             ))}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalAgents > 0 && !isLoading && (
+          <div className="flex items-center justify-center gap-4 pt-2">
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage <= 1}
+              className="btn-secondary text-sm px-4 py-2 flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
+              <ChevronLeft className="w-4 h-4" /> 上一页
+            </button>
+            <span className="text-xs text-text-muted">
+              第 <span className="text-text-secondary font-semibold">{currentPage}</span> / {totalPages} 页
+              <span className="mx-1.5 text-white/15">·</span>
+              共 {totalAgents} 个
+            </span>
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages}
+              className="btn-secondary text-sm px-4 py-2 flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
+              下一页 <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         )}
       </div>
