@@ -17,6 +17,16 @@
     "subscription": "訂閱制",
     "payPerUse": "按次付費"
   },
+  "pocketx": {
+    "login": "PocketX 郵箱錢包",
+    "title": "PocketX 錢包",
+    "email": "郵箱",
+    "sendCode": "發送驗證碼",
+    "resendCode": "重新發送",
+    "code": "驗證碼",
+    "connect": "連接",
+    "smartAccount": "智能賬戶"
+  },
   "header": {
     "home": "首頁",
     "marketplace": "市集",

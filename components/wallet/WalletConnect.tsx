@@ -5,6 +5,8 @@ import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } fro
 import { Wallet, LogOut, ChevronDown, CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { oxaChain } from '@/lib/wagmi/config'
+import { usePocketxWallet } from '@/hooks/usePocketxWallet'
+import { PocketxWalletBadge, PocketxWalletConnect } from '@/components/wallet/PocketxWalletConnect'
 
 const OXACHAIN_ID = oxaChain.id
 
@@ -17,6 +19,7 @@ export function WalletConnect() {
   const { disconnect } = useDisconnect()
   const chainId = useChainId()
   const { switchChain } = useSwitchChain()
+  const pocketx = usePocketxWallet()
 
   const isCorrectChain = chainId === OXACHAIN_ID
 
@@ -61,6 +64,11 @@ export function WalletConnect() {
     )
   }
 
+  // PocketX MPC 邮箱钱包已连接（无 wagmi 钱包）→ 显示 MPC 会话徽标
+  if (pocketx.isConnected) {
+    return <PocketxWalletBadge />
+  }
+
   return (
     <div className="relative">
       <button
@@ -95,6 +103,9 @@ export function WalletConnect() {
           {error && (
             <div className="mt-2 p-2 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400">{error.message}</div>
           )}
+          <div className="mt-1 pt-1 border-t border-white/5">
+            <PocketxWalletConnect />
+          </div>
         </div>
       )}
       {showConnectors && <div className="fixed inset-0 z-40" onClick={() => setShowConnectors(false)} />}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { CustomWagmiProvider } from '@/components/providers/WagmiProvider'
 import { I18nProvider } from '@/components/providers/I18nProvider'
+import { PocketxWalletProvider } from '@/hooks/usePocketxWallet'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { PwaRegister } from '@/components/PwaRegister'
 
@@ -46,9 +47,11 @@ export default function RootLayout({
         <PwaRegister />
         <I18nProvider>
           <CustomWagmiProvider>
-            <ErrorBoundary>
-              {children}
-            </ErrorBoundary>
+            <PocketxWalletProvider>
+              <ErrorBoundary>
+                {children}
+              </ErrorBoundary>
+            </PocketxWalletProvider>
           </CustomWagmiProvider>
         </I18nProvider>
       </body>

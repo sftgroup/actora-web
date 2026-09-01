@@ -17,6 +17,16 @@
     "subscription": "Subscription",
     "payPerUse": "Pay-per-use"
   },
+  "pocketx": {
+    "login": "PocketX Email Wallet",
+    "title": "PocketX Wallet",
+    "email": "Email",
+    "sendCode": "Send Code",
+    "resendCode": "Resend Code",
+    "code": "Verification Code",
+    "connect": "Connect",
+    "smartAccount": "Smart Account"
+  },
   "header": {
     "home": "Home",
     "marketplace": "Marketplace",

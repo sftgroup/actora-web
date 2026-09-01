@@ -2,6 +2,9 @@
 // AgentX — useGatewayAuth Hook
 // ---------------------------------------------------------------------------
 // EIP-191 wallet auth → Gateway JWT.
+// 支持两类签名来源：
+//   1) wagmi 钱包（EOA，MetaMask 等浏览器钱包）—— 原有路径
+//   2) 外部签名器（PocketX MPC 邮箱钱包）—— 第三个参数 externalSigner 传入
 // Auto-requests challenge, signs, fetches token, handles renewal.
 // ---------------------------------------------------------------------------
 
@@ -9,6 +12,13 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useWalletClient, useAccount } from 'wagmi'
+import { useOptionalPocketxWallet } from '@/hooks/usePocketxWallet'
+
+/** 外部签名器契约（PocketX MPC 钱包等非 wagmi 签名来源） */
+export interface ExternalSigner {
+  address: string | null
+  signMessage: ((message: string) => Promise<string>) | null
+}
 
 interface GatewayAuthState {
   accessToken: string | null
@@ -55,9 +65,35 @@ export interface GatewayContext {
   }
 }
 
-export function useGatewayAuth(gatewayUrl?: string, opts?: { lazy?: boolean }) {
-  const { address, isConnected } = useAccount()
+export function useGatewayAuth(
+  gatewayUrl?: string,
+  opts?: { lazy?: boolean },
+  externalSigner?: ExternalSigner
+) {
+  const { address: wagmiAddress, isConnected: wagmiConnected } = useAccount()
   const { data: walletClient } = useWalletClient()
+  // PocketX MPC 会话（Provider 可选，未挂载时返回 null）
+  const pocketx = useOptionalPocketxWallet()
+  const pocketxSigner = pocketx?.signer ?? null
+
+  // 签名来源优先级：显式 externalSigner > wagmi（已连接）> PocketX MPC
+  const hasExternal = !!(externalSigner && externalSigner.address)
+  const hasWagmi = wagmiConnected && !!wagmiAddress
+  const hasPocketx = !!pocketxSigner?.address
+  const useExternal = hasExternal || (!hasWagmi && hasPocketx)
+  const useWagmi = !hasExternal && hasWagmi
+
+  const signerAddress = hasExternal
+    ? externalSigner!.address
+    : useWagmi
+      ? wagmiAddress
+      : (pocketxSigner?.address ?? null)
+  const signMessage =
+    hasExternal
+      ? externalSigner!.signMessage
+      : (hasPocketx ? pocketxSigner!.signMessage : null)
+  const signerConnected = useExternal ? !!signerAddress : wagmiConnected
+
   const [state, setState] = useState<GatewayAuthState>({
     accessToken: null,
     isLoading: false,
@@ -70,7 +106,8 @@ export function useGatewayAuth(gatewayUrl?: string, opts?: { lazy?: boolean }) {
   const authInFlightRef = useRef(false)
 
   const authenticate = useCallback(async () => {
-    if (!gatewayUrl || !isConnected || !address || !walletClient) {
+    // wagmi 路径需要 walletClient；外部签名器路径需要 signMessage
+    if (!gatewayUrl || !signerConnected || !signerAddress || (useExternal ? !signMessage : !walletClient)) {
       setState({ accessToken: null, isLoading: false, error: null, isAuthenticated: false })
       setContext(null)
       return
@@ -88,19 +125,21 @@ export function useGatewayAuth(gatewayUrl?: string, opts?: { lazy?: boolean }) {
     setState(prev => ({ ...prev, isLoading: true, error: null }))
 
     try {
-      const challengeRes = await fetch(`${gatewayUrl}/api/v1/auth/challenge?address=${address}`)
+      const challengeRes = await fetch(`${gatewayUrl}/api/v1/auth/challenge?address=${signerAddress}`)
       const { challenge, timestamp } = await challengeRes.json() as { challenge: string; timestamp: number }
 
-      const signature = await walletClient.signMessage({
-        account: walletClient.account!,
-        message: challenge,
-      })
+      const signature = useExternal
+        ? await signMessage!(challenge)
+        : await walletClient!.signMessage({
+            account: walletClient!.account!,
+            message: challenge,
+          })
 
       const verifyRes = await fetch(`${gatewayUrl}/api/v1/auth/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          wallet_address: address,
+          wallet_address: signerAddress,
           signature,
           timestamp,
           nonce: challenge.split(':').pop(),
@@ -144,7 +183,7 @@ export function useGatewayAuth(gatewayUrl?: string, opts?: { lazy?: boolean }) {
     } finally {
       authInFlightRef.current = false
     }
-  }, [gatewayUrl, isConnected, address, walletClient])
+  }, [gatewayUrl, signerConnected, signerAddress, signMessage, useExternal, walletClient])
 
   useEffect(() => {
     if (!opts?.lazy) authenticate()
