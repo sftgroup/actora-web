@@ -25,7 +25,17 @@
     "resendCode": "Resend Code",
     "code": "Verification Code",
     "connect": "Connect",
-    "smartAccount": "Smart Account"
+    "smartAccount": "Smart Account",
+    "balance": "Balance",
+    "send": "Send",
+    "sendTitle": "Smart Account Transfer",
+    "recipient": "Recipient Address",
+    "amount": "Amount (OXA)",
+    "sending": "Processing…",
+    "txSuccess": "Transfer succeeded",
+    "txFailed": "Transfer failed",
+    "txBroadcast": "Transaction broadcast, waiting for confirmation…",
+    "insufficientBalance": "Insufficient balance"
   },
   "header": {
     "home": "Home",

@@ -25,7 +25,17 @@
     "resendCode": "重新發送",
     "code": "驗證碼",
     "connect": "連接",
-    "smartAccount": "智能賬戶"
+    "smartAccount": "智能賬戶",
+    "balance": "餘額",
+    "send": "轉賬",
+    "sendTitle": "智能賬戶轉賬",
+    "recipient": "收款地址",
+    "amount": "金額 (OXA)",
+    "sending": "處理中…",
+    "txSuccess": "轉賬成功",
+    "txFailed": "轉賬失敗",
+    "txBroadcast": "交易已廣播，等待確認…",
+    "insufficientBalance": "餘額不足"
   },
   "header": {
     "home": "首頁",

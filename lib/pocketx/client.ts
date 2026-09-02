@@ -12,7 +12,20 @@
 // ---------------------------------------------------------------------------
 
 import { createPocketX, getChainConfig } from '@pocketx/sdk'
-import { MpcSigner } from '@0xinfrax/aa-sdk'
+import {
+  MpcSigner,
+  BundlerClient,
+  createAAClient,
+  createKernelAccount,
+  buildUserOp,
+  signUserOp,
+  estimateFeesPerGas,
+  entryPointAbi,
+  rootNonceKey,
+  FALLBACK_GAS,
+  DEFAULT_GAS_PRICE,
+} from '@0xinfrax/aa-sdk'
+import { encodeFunctionData } from 'viem'
 import type { Signer } from '@0xinfrax/aa-sdk'
 import { MPC_SERVICE_URL } from './config'
 
@@ -64,4 +77,171 @@ export async function predictSmartAccount(
   if (!px.wallet) return null
   const address = await px.wallet.predictAddress({ owner: signer, salt: salt ?? BigInt(0) })
   return address
+}
+
+// ---------------------------------------------------------------------------
+// A-3 智能账户余额查询（Native OXA / ERC-20）
+// ---------------------------------------------------------------------------
+
+/** ERC-20 balanceOf ABI */
+const ERC20_BALANCE_ABI = [
+  {
+    type: 'function',
+    name: 'balanceOf',
+    inputs: [{ name: 'account', type: 'address' }],
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+] as const
+
+/** 查询智能账户 Native OXA 余额（wei） */
+export async function getSmartAccountBalance(smartAccount: string): Promise<bigint> {
+  const chainConfig = getChainConfig('oxachain')
+  const client = createAAClient(chainConfig)
+  return client.getBalance({ address: smartAccount as `0x${string}` })
+}
+
+/** 查询智能账户指定 ERC-20 代币余额（原生单位，非十进制） */
+export async function getSmartAccountErc20Balance(
+  smartAccount: string,
+  token: `0x${string}`
+): Promise<bigint> {
+  const chainConfig = getChainConfig('oxachain')
+  const client = createAAClient(chainConfig)
+  return client.readContract({
+    address: token,
+    abi: ERC20_BALANCE_ABI,
+    functionName: 'balanceOf',
+    args: [smartAccount as `0x${string}`],
+  })
+}
+
+// ---------------------------------------------------------------------------
+// A-4 智能账户转账（Native OXA / ERC-20，UserOp 签名上链）
+// ---------------------------------------------------------------------------
+
+/** ERC-20 transfer ABI（需 return bool，兼容 USDT/OXA 等标准代币） */
+const ERC20_TRANSFER_ABI = [
+  {
+    type: 'function',
+    name: 'transfer',
+    inputs: [
+      { name: 'to', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    outputs: [{ name: '', type: 'bool' }],
+    stateMutability: 'nonpayable',
+  },
+] as const
+
+export interface SmartAccountTransferResult {
+  /** 智能账户地址 */
+  smartAccount: string
+  /** 本次是否触发懒部署 */
+  deployed: boolean
+  /** ERC-4337 userOpHash */
+  userOpHash: string
+  /** 交易 hash（bundler 收据） */
+  txHash?: string
+  /** 实际广播的 bundler 端点 */
+  bundlerUrl: string
+  /** 收据状态：success / failed / pending（无收据时） */
+  receiptStatus?: 'success' | 'failed'
+}
+
+export interface SmartAccountTransferParams {
+  /** MPC 签名器（owner EOA） */
+  signer: Signer
+  /** 收款地址 */
+  to: `0x${string}`
+  /** Native 转账金额（wei）；若传 token 则忽略 */
+  valueWei?: bigint
+  /** ERC-20 代币地址；提供则执行 transfer(to, valueWei)，缺省 Native OXA */
+  token?: `0x${string}`
+  /** 部署 salt（缺省 0，与登录时 predictSmartAccount 一致） */
+  salt?: bigint
+  /** 等待收据超时（ms），缺省 120s */
+  waitTimeoutMs?: number
+  /** 阶段回调（UI 子状态：sign / broadcast / confirmed） */
+  onStage?: (stage: 'sign' | 'broadcast' | 'confirmed') => void
+}
+
+/**
+ * 智能账户转账：地址/部署 → nonce → build UserOp → gas/fee 估算 →
+ * MPC 签名 → bundler 广播 → 轮询收据。
+ * 铁律：签名由 MPC 服务完成，不接触任何私钥。
+ */
+export async function transferFromSmartAccount(
+  params: SmartAccountTransferParams
+): Promise<SmartAccountTransferResult> {
+  const { signer, to, valueWei = BigInt(0), token, salt, waitTimeoutMs, onStage } = params
+  const chainConfig = getChainConfig('oxachain')
+  const client = createAAClient(chainConfig)
+
+  // ① 地址预测 + 部署状态 + factory（counterfactual，无需上链）
+  const account = await createKernelAccount({ owner: signer, chainConfig, salt: salt ?? BigInt(0) })
+  const { address, factory, factoryData } = account
+
+  // ② nonce（EntryPoint 常规序列 key=0，即 ROOT validator nonce key）
+  const nonce = await client.readContract({
+    address: chainConfig.entryPoint as `0x${string}`,
+    abi: entryPointAbi,
+    functionName: 'getNonce',
+    args: [address, rootNonceKey],
+  })
+
+  // ③ 组装 call：ERC-20 → transfer(to, amount)；Native → 原生转账
+  const call = token
+    ? {
+        target: token,
+        value: BigInt(0),
+        data: encodeFunctionData({
+          abi: ERC20_TRANSFER_ABI,
+          functionName: 'transfer',
+          args: [to, valueWei],
+        }),
+      }
+    : { target: to, value: valueWei, data: '0x' as const }
+
+  // ④ 构建未签名 UserOp（未部署时携带 factory/factoryData 顺带部署）
+  let op = buildUserOp({
+    sender: address,
+    nonce,
+    call,
+    factory: account.isDeployed ? undefined : factory,
+    factoryData: account.isDeployed ? undefined : factoryData,
+  })
+
+  // ⑤ gas + fee 估算（失败用保守兜底，不阻断转账）
+  const bundler = new BundlerClient(chainConfig)
+  try {
+    op = { ...op, ...(await bundler.estimateUserOperationGas(op)) }
+  } catch {
+    op = { ...op, ...FALLBACK_GAS }
+  }
+  try {
+    op = { ...op, ...(await estimateFeesPerGas(chainConfig)) }
+  } catch {
+    op = { ...op, maxFeePerGas: DEFAULT_GAS_PRICE, maxPriorityFeePerGas: DEFAULT_GAS_PRICE }
+  }
+
+  // ⑥ MPC 签名（owner 对 EIP-712 userOpHash 签名；MPC 服务 TSS 完成，客户端无私钥）
+  op = await signUserOp(op, chainConfig.entryPoint as `0x${string}`, chainConfig.chainId, signer)
+  onStage?.('sign')
+
+  // ⑦ 广播 + 轮询收据（内置多端点容灾）
+  const result = await bundler.sendUserOperation(op, {
+    waitTimeoutMs: waitTimeoutMs ?? 120_000,
+    onBroadcast: () => onStage?.('broadcast'),
+  })
+  onStage?.('confirmed')
+
+  return {
+    smartAccount: address,
+    deployed: !account.isDeployed,
+    userOpHash: result.userOpHash,
+    txHash: result.receipt?.txHash,
+    bundlerUrl: result.bundlerUrl,
+    receiptStatus: result.receipt ? (result.receipt.success ? 'success' : 'failed') : undefined,
+  }
 }
