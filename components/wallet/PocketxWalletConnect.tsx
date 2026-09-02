@@ -9,18 +9,20 @@
 'use client'
 
 import { useState } from 'react'
-import { Mail, LogOut, Wallet, Loader2, X, Smartphone, ArrowUpRight, CheckCircle, XCircle } from 'lucide-react'
+import { Mail, LogOut, Wallet, Loader2, X, Smartphone, ArrowUpRight, Bot, CheckCircle, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { usePocketxWallet } from '@/hooks/usePocketxWallet'
+import { PocketxChatModal } from '@/components/wallet/PocketxChatModal'
 import { formatUnits, isAddress } from 'viem'
 
 const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
-/** 已连接徽标（owner + 余额 + 智能账户地址 + 转账 + 断开） */
+/** 已连接徽标（owner + 余额 + 智能账户地址 + 对话 + 转账 + 断开） */
 export function PocketxWalletBadge() {
   const px = usePocketxWallet()
   const { t } = useTranslation()
   const [transferOpen, setTransferOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
 
   if (!px.isConnected) return null
 
@@ -32,6 +34,13 @@ export function PocketxWalletBadge() {
       <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
         <Smartphone className="w-3.5 h-3.5 text-accent-purple" />
         <span className="text-sm font-medium text-text-primary">{short(px.address!)}</span>
+        <button
+          onClick={() => setChatOpen(true)}
+          className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
+          title={t('pocketx.chatTitle')}
+        >
+          <Bot className="w-3.5 h-3.5" />
+        </button>
         <button
           onClick={() => setTransferOpen(true)}
           className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
@@ -55,6 +64,7 @@ export function PocketxWalletBadge() {
         </>
       )}
       {transferOpen && <PocketxTransferModal onClose={() => setTransferOpen(false)} />}
+      {chatOpen && <PocketxChatModal onClose={() => setChatOpen(false)} />}
     </div>
   )
 }

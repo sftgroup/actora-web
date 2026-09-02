@@ -14,8 +14,9 @@
     "search": "按名称、描述或标签搜寻代理...",
     "loading": "载入中...",
     "free": "免费",
-    "subscription": "订阅制",
-    "payPerUse": "按次付费"
+    "subscription": "订阅",
+    "payPerUse": "按次付费",
+    "stop": "停止"
   },
   "pocketx": {
     "login": "PocketX 邮箱钱包",
@@ -35,7 +36,21 @@
     "txSuccess": "转账成功",
     "txFailed": "转账失败",
     "txBroadcast": "交易已广播，等待确认…",
-    "insufficientBalance": "余额不足"
+    "insufficientBalance": "余额不足",
+    "chatTitle": "钱包对话",
+    "chatChooseAgent": "选择 Agent",
+    "chatNoAgent": "请先选择要对话的 Agent",
+    "chatNoAgents": "暂无可用 Agent",
+    "chatEmpty": "选择上方 Agent 后开始对话",
+    "chatHint": "例如：查询余额、转账，或向 Agent 提问",
+    "chatThinking": "思考中…",
+    "chatClarify": "需要澄清",
+    "chatClarifyPlaceholder": "输入你的回答…",
+    "chatAnswer": "回答",
+    "chatPlaceholder": "输入你的需求…",
+    "chatClear": "清空对话",
+    "chatAuthing": "正在连接 AgentX…",
+    "chatNotAuthed": "需要 AgentX 登录后才能对话"
   },
   "header": {
     "home": "首页",

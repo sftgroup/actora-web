@@ -15,7 +15,8 @@
     "loading": "Loading...",
     "free": "Free",
     "subscription": "Subscription",
-    "payPerUse": "Pay-per-use"
+    "payPerUse": "Pay-per-use",
+    "stop": "Stop"
   },
   "pocketx": {
     "login": "PocketX Email Wallet",
@@ -35,7 +36,21 @@
     "txSuccess": "Transfer succeeded",
     "txFailed": "Transfer failed",
     "txBroadcast": "Transaction broadcast, waiting for confirmation…",
-    "insufficientBalance": "Insufficient balance"
+    "insufficientBalance": "Insufficient balance",
+    "chatTitle": "Wallet Chat",
+    "chatChooseAgent": "Select an Agent",
+    "chatNoAgent": "Select an Agent to chat with first",
+    "chatNoAgents": "No agents available",
+    "chatEmpty": "Select an agent above to start chatting",
+    "chatHint": "e.g. check my balance, send tokens, or ask the agent anything",
+    "chatThinking": "Thinking…",
+    "chatClarify": "Clarification needed",
+    "chatClarifyPlaceholder": "Type your answer…",
+    "chatAnswer": "Answer",
+    "chatPlaceholder": "Type your request…",
+    "chatClear": "Clear conversation",
+    "chatAuthing": "Connecting to AgentX…",
+    "chatNotAuthed": "Sign in to AgentX to chat"
   },
   "header": {
     "home": "Home",
