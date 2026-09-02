@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { createPocketX, getChainConfig } from '@pocketx/sdk'
+import type { ChainAAConfig } from '@0xinfrax/aa-sdk'
 import {
   MpcSigner,
   BundlerClient,
@@ -36,6 +37,39 @@ export const AGENTX_BRAND = {
   primaryColor: '#8b5cf6',
 } as const
 
+/** 默认链（OxaChain 19505 生产链） */
+export const DEFAULT_CHAIN_ALIAS = 'oxachain'
+
+/** 钱包可切换链（B-2 多链）：OxaChain（默认）+ Base Sepolia（aa-sdk 内置模板） */
+export interface WalletChainOption {
+  id: string
+  /** 链 ID（数字，getChainConfig 解析） */
+  chainId: number
+  /** 展示名 */
+  label: string
+}
+
+/** 返回钱包支持的链列表（chainId 由 getChainConfig 解析；未配置 env 的链优雅跳过） */
+export function getWalletChains(): WalletChainOption[] {
+  const chains: WalletChainOption[] = []
+  for (const c of [
+    { id: 'oxachain', label: 'OxaChain' },
+    { id: 'base-sepolia', label: 'Base Sepolia' },
+  ] as const) {
+    try {
+      chains.push({ id: c.id, label: c.label, chainId: getChainConfig(c.id).chainId })
+    } catch {
+      // 该链 RPC env 未配置（如 AA_BASE_SEPOLIA_RPC_URL），跳过不展示
+    }
+  }
+  return chains
+}
+
+/** 按别名解析链配置（'oxachain' 内置生产模板；其余委托 aa-sdk，env 注入） */
+export function resolveChainConfig(alias: string = DEFAULT_CHAIN_ALIAS): ChainAAConfig {
+  return getChainConfig(alias)
+}
+
 export type { Signer } from '@0xinfrax/aa-sdk'
 
 /**
@@ -57,23 +91,25 @@ export async function signChallenge(signer: Signer, message: string): Promise<st
   return signer.signMessage(message as `0x${string}`)
 }
 
-/** 创建 AgentX 白标 PocketX 客户端（内置 OxaChain 19505 生产链配置，零硬编码） */
-export function createAgentxPocketX() {
+/** 创建 AgentX 白标 PocketX 客户端（缺省 OxaChain 19505 生产链配置，零硬编码） */
+export function createAgentxPocketX(chainConfig: ChainAAConfig = resolveChainConfig()) {
   return createPocketX({
     brand: AGENTX_BRAND,
-    chainConfig: getChainConfig('oxachain'),
+    chainConfig,
   })
 }
 
 /**
  * 预计算 Kernel 智能账户地址（counterfactual，无需部署）。
  * owner = MPC 签名器 → 智能账户由 MPC owner 派生，同一邮箱登录地址恒定。
+ * 注意：地址绑定 chainId（Kernel immutable），不同链地址不同。
  */
 export async function predictSmartAccount(
   signer: Signer,
-  salt?: bigint
+  salt?: bigint,
+  chainConfig: ChainAAConfig = resolveChainConfig()
 ): Promise<string | null> {
-  const px = createAgentxPocketX()
+  const px = createAgentxPocketX(chainConfig)
   if (!px.wallet) return null
   const address = await px.wallet.predictAddress({ owner: signer, salt: salt ?? BigInt(0) })
   return address
@@ -94,9 +130,11 @@ const ERC20_BALANCE_ABI = [
   },
 ] as const
 
-/** 查询智能账户 Native OXA 余额（wei） */
-export async function getSmartAccountBalance(smartAccount: string): Promise<bigint> {
-  const chainConfig = getChainConfig('oxachain')
+/** 查询智能账户 Native 余额（wei） */
+export async function getSmartAccountBalance(
+  smartAccount: string,
+  chainConfig: ChainAAConfig = resolveChainConfig()
+): Promise<bigint> {
   const client = createAAClient(chainConfig)
   return client.getBalance({ address: smartAccount as `0x${string}` })
 }
@@ -104,9 +142,9 @@ export async function getSmartAccountBalance(smartAccount: string): Promise<bigi
 /** 查询智能账户指定 ERC-20 代币余额（原生单位，非十进制） */
 export async function getSmartAccountErc20Balance(
   smartAccount: string,
-  token: `0x${string}`
+  token: `0x${string}`,
+  chainConfig: ChainAAConfig = resolveChainConfig()
 ): Promise<bigint> {
-  const chainConfig = getChainConfig('oxachain')
   const client = createAAClient(chainConfig)
   return client.readContract({
     address: token,
@@ -156,7 +194,7 @@ export interface SmartAccountTransferParams {
   to: `0x${string}`
   /** Native 转账金额（wei）；若传 token 则忽略 */
   valueWei?: bigint
-  /** ERC-20 代币地址；提供则执行 transfer(to, valueWei)，缺省 Native OXA */
+  /** ERC-20 代币地址；提供则执行 transfer(to, valueWei)，缺省 Native */
   token?: `0x${string}`
   /** 部署 salt（缺省 0，与登录时 predictSmartAccount 一致） */
   salt?: bigint
@@ -164,6 +202,8 @@ export interface SmartAccountTransferParams {
   waitTimeoutMs?: number
   /** 阶段回调（UI 子状态：sign / broadcast / confirmed） */
   onStage?: (stage: 'sign' | 'broadcast' | 'confirmed') => void
+  /** 目标链配置（B-2 多链；缺省当前默认链） */
+  chainConfig?: ChainAAConfig
 }
 
 /**
@@ -174,17 +214,17 @@ export interface SmartAccountTransferParams {
 export async function transferFromSmartAccount(
   params: SmartAccountTransferParams
 ): Promise<SmartAccountTransferResult> {
-  const { signer, to, valueWei = BigInt(0), token, salt, waitTimeoutMs, onStage } = params
-  const chainConfig = getChainConfig('oxachain')
-  const client = createAAClient(chainConfig)
+  const { signer, to, valueWei = BigInt(0), token, salt, waitTimeoutMs, onStage, chainConfig } = params
+  const cfg = chainConfig ?? resolveChainConfig()
+  const client = createAAClient(cfg)
 
   // ① 地址预测 + 部署状态 + factory（counterfactual，无需上链）
-  const account = await createKernelAccount({ owner: signer, chainConfig, salt: salt ?? BigInt(0) })
+  const account = await createKernelAccount({ owner: signer, chainConfig: cfg, salt: salt ?? BigInt(0) })
   const { address, factory, factoryData } = account
 
   // ② nonce（EntryPoint 常规序列 key=0，即 ROOT validator nonce key）
   const nonce = await client.readContract({
-    address: chainConfig.entryPoint as `0x${string}`,
+    address: cfg.entryPoint as `0x${string}`,
     abi: entryPointAbi,
     functionName: 'getNonce',
     args: [address, rootNonceKey],
@@ -213,20 +253,20 @@ export async function transferFromSmartAccount(
   })
 
   // ⑤ gas + fee 估算（失败用保守兜底，不阻断转账）
-  const bundler = new BundlerClient(chainConfig)
+  const bundler = new BundlerClient(cfg)
   try {
     op = { ...op, ...(await bundler.estimateUserOperationGas(op)) }
   } catch {
     op = { ...op, ...FALLBACK_GAS }
   }
   try {
-    op = { ...op, ...(await estimateFeesPerGas(chainConfig)) }
+    op = { ...op, ...(await estimateFeesPerGas(cfg)) }
   } catch {
     op = { ...op, maxFeePerGas: DEFAULT_GAS_PRICE, maxPriorityFeePerGas: DEFAULT_GAS_PRICE }
   }
 
   // ⑥ MPC 签名（owner 对 EIP-712 userOpHash 签名；MPC 服务 TSS 完成，客户端无私钥）
-  op = await signUserOp(op, chainConfig.entryPoint as `0x${string}`, chainConfig.chainId, signer)
+  op = await signUserOp(op, cfg.entryPoint as `0x${string}`, cfg.chainId, signer)
   onStage?.('sign')
 
   // ⑦ 广播 + 轮询收据（内置多端点容灾）

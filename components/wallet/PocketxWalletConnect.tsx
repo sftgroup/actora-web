@@ -9,22 +9,31 @@
 'use client'
 
 import { useState } from 'react'
-import { Mail, LogOut, Wallet, Loader2, X, Smartphone, ArrowUpRight, Bot, CheckCircle, XCircle } from 'lucide-react'
+import { Mail, LogOut, Wallet, Loader2, X, Smartphone, ArrowUpRight, Bot, CheckCircle, XCircle, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { usePocketxWallet } from '@/hooks/usePocketxWallet'
 import { PocketxChatModal } from '@/components/wallet/PocketxChatModal'
+import { PocketxSessionModal } from '@/components/wallet/PocketxSessionModal'
+import { ChainSwitcher } from '@/components/wallet/ChainSwitcher'
 import { formatUnits, isAddress } from 'viem'
 
 const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
-/** 已连接徽标（owner + 余额 + 智能账户地址 + 对话 + 转账 + 断开） */
+/** 已连接徽标（owner + 余额 + 智能账户地址 + 功能入口 + 链切换 + 断开） */
 export function PocketxWalletBadge() {
   const px = usePocketxWallet()
   const { t } = useTranslation()
   const [transferOpen, setTransferOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [sessionOpen, setSessionOpen] = useState(false)
 
   if (!px.isConnected) return null
+
+  const f = px.features
+  const showChat = f.isEnabled('chat')
+  const showTransfer = f.isEnabled('transfer')
+  const showSessionKey = f.isEnabled('sessionKey')
+  const showMultiChain = f.isEnabled('multiChain')
 
   const balanceText =
     px.balanceWei !== null ? Number(formatUnits(px.balanceWei, 18)).toLocaleString(undefined, { maximumFractionDigits: 4 }) : '—'
@@ -34,28 +43,46 @@ export function PocketxWalletBadge() {
       <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
         <Smartphone className="w-3.5 h-3.5 text-accent-purple" />
         <span className="text-sm font-medium text-text-primary">{short(px.address!)}</span>
-        <button
-          onClick={() => setChatOpen(true)}
-          className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
-          title={t('pocketx.chatTitle')}
-        >
-          <Bot className="w-3.5 h-3.5" />
-        </button>
-        <button
-          onClick={() => setTransferOpen(true)}
-          className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
-          title={t('pocketx.send')}
-        >
-          <ArrowUpRight className="w-3.5 h-3.5" />
-        </button>
+        {showSessionKey && (
+          <button
+            onClick={() => setSessionOpen(true)}
+            className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
+            title={t('pocketx.sessionTitle')}
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+          </button>
+        )}
+        {showChat && (
+          <button
+            onClick={() => setChatOpen(true)}
+            className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
+            title={t('pocketx.chatTitle')}
+          >
+            <Bot className="w-3.5 h-3.5" />
+          </button>
+        )}
+        {showTransfer && (
+          <button
+            onClick={() => setTransferOpen(true)}
+            className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
+            title={t('pocketx.send')}
+          >
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        )}
         <button onClick={px.disconnect} className="p-1 text-text-muted hover:text-red-400 transition-colors rounded-lg hover:bg-red-500/10" title={t('common.disconnect')}>
           <LogOut className="w-3.5 h-3.5" />
         </button>
       </div>
+      {showMultiChain && (
+        <div className="flex items-center gap-1">
+          <ChainSwitcher compact />
+        </div>
+      )}
       {px.smartAccount && (
         <>
           <span className="text-[10px] text-text-muted flex items-center gap-1">
-            {t('pocketx.balance')}: <span className="text-accent-purple">{balanceText} OXA</span>
+            {t('pocketx.balance')}: <span className="text-accent-purple">{balanceText} {px.chainAlias === 'oxachain' ? 'OXA' : px.chains.find(c => c.id === px.chainAlias)?.label}</span>
             {px.isBalanceLoading && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
           </span>
           <span className="text-[10px] text-text-muted" title={px.smartAccount}>
@@ -65,6 +92,7 @@ export function PocketxWalletBadge() {
       )}
       {transferOpen && <PocketxTransferModal onClose={() => setTransferOpen(false)} />}
       {chatOpen && <PocketxChatModal onClose={() => setChatOpen(false)} />}
+      {sessionOpen && <PocketxSessionModal onClose={() => setSessionOpen(false)} />}
     </div>
   )
 }
@@ -195,14 +223,15 @@ function PocketxLoginModal({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** 智能账户转账弹窗（A-4：Native OXA） */
+/** 智能账户转账弹窗（A-4 + B-3 交易确认 UI：pending/success/失败 步骤指示器） */
 function PocketxTransferModal({ onClose }: { onClose: () => void }) {
   const px = usePocketxWallet()
   const { t } = useTranslation()
   const [to, setTo] = useState('')
   const [amount, setAmount] = useState('')
   const [sending, setSending] = useState(false)
-  const [stage, setStage] = useState<string | null>(null)
+  const [stage, setStage] = useState<'sign' | 'broadcast' | 'confirmed' | null>(null)
+  const [finalStatus, setFinalStatus] = useState<'success' | 'failed' | null>(null)
   const [result, setResult] = useState<{ txHash?: string; userOpHash: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -215,31 +244,31 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
     setSending(true)
     setError(null)
     setResult(null)
+    setFinalStatus(null)
+    setStage('sign')
     try {
       const r = await px.transfer({
         to: to as `0x${string}`,
         valueWei: amountWei,
         onStage: s => setStage(s),
       })
-      if (r.receiptStatus === 'success') {
-        setResult({ txHash: r.txHash, userOpHash: r.userOpHash })
-      } else if (r.txHash) {
-        setResult({ txHash: r.txHash, userOpHash: r.userOpHash })
-      }
+      setResult({ txHash: r.txHash, userOpHash: r.userOpHash })
+      setFinalStatus(r.receiptStatus === 'success' ? 'success' : r.txHash ? 'success' : 'failed')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      setFinalStatus('failed')
     } finally {
       setSending(false)
-      setStage(null)
     }
   }
 
-  const statusLabel =
-    stage === 'sign' || stage === 'broadcast'
-      ? t('pocketx.txBroadcast')
-      : stage === 'confirmed'
-        ? t('pocketx.txSuccess')
-        : null
+  // B-3 步骤指示器：MPC 签名 → 广播 → 确认上链
+  const steps: { key: string; label: string }[] = [
+    { key: 'sign', label: t('pocketx.stepSign') },
+    { key: 'broadcast', label: t('pocketx.stepBroadcast') },
+    { key: 'confirmed', label: t('pocketx.stepConfirmed') },
+  ]
+  const activeIdx = stage ? steps.findIndex(s => s.key === stage) : -1
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
@@ -253,6 +282,7 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
             <ArrowUpRight className="w-4 h-4 text-white" />
           </div>
           <h3 className="font-semibold text-text-primary">{t('pocketx.sendTitle')}</h3>
+          <span className="ml-auto text-[10px] text-text-muted">{px.chains.find(c => c.id === px.chainAlias)?.label}</span>
         </div>
 
         <div className="space-y-3">
@@ -263,7 +293,8 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
               value={to}
               onChange={e => setTo(e.target.value)}
               placeholder="0x..."
-              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 font-mono"
+              disabled={sending}
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 font-mono disabled:opacity-50"
             />
           </div>
           <div>
@@ -275,7 +306,8 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
               value={amount}
               onChange={e => setAmount(e.target.value)}
               placeholder="0.0"
-              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50"
+              disabled={sending}
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 disabled:opacity-50"
             />
           </div>
 
@@ -285,13 +317,30 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
           {error && (
             <div className="p-2 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400 break-words">{error}</div>
           )}
-          {statusLabel && (
-            <div className="flex items-center gap-2 p-2 bg-accent-purple/10 border border-accent-purple/20 rounded-lg text-xs text-accent-purple">
-              {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
-              {statusLabel}
+
+          {/* B-3 交易确认步骤指示器 */}
+          {sending && (
+            <div className="space-y-2 p-3 bg-accent-purple/10 border border-accent-purple/20 rounded-lg">
+              {steps.map((s, i) => {
+                const done = activeIdx > i || finalStatus === 'success'
+                const active = i === activeIdx && finalStatus === null
+                return (
+                  <div key={s.key} className="flex items-center gap-2 text-xs">
+                    {done ? (
+                      <CheckCircle className="w-3.5 h-3.5 text-green-400 shrink-0" />
+                    ) : active ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-accent-purple shrink-0" />
+                    ) : (
+                      <span className="w-3.5 h-3.5 rounded-full border border-white/20 shrink-0" />
+                    )}
+                    <span className={done ? 'text-green-400' : active ? 'text-accent-purple' : 'text-text-muted'}>{s.label}</span>
+                  </div>
+                )
+              })}
             </div>
           )}
-          {result?.txHash && (
+
+          {finalStatus === 'success' && result?.txHash && (
             <div className="flex items-center gap-2 p-2 bg-green-500/10 border border-green-500/20 rounded-lg text-xs text-green-400 break-all">
               <CheckCircle className="w-3.5 h-3.5 shrink-0" />
               <span>
@@ -299,7 +348,16 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
               </span>
             </div>
           )}
-          {result && !result.txHash && (
+          {finalStatus === 'failed' && (
+            <div className="flex items-center gap-2 p-2 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400 break-all">
+              <XCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {t('pocketx.txFailed')}
+                {result?.userOpHash ? ` (userOpHash: ${short(result.userOpHash)})` : ''}
+              </span>
+            </div>
+          )}
+          {finalStatus === 'success' && result && !result.txHash && (
             <div className="flex items-center gap-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-xs text-yellow-400 break-all">
               <XCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{t('pocketx.txFailed')} (userOpHash: {short(result.userOpHash)})</span>
@@ -312,7 +370,7 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
             className="w-full btn-primary text-sm py-2 flex items-center justify-center gap-2"
           >
             {sending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {t('pocketx.send')}
+            {sending ? t('pocketx.txPending') : t('pocketx.send')}
           </button>
         </div>
       </div>
