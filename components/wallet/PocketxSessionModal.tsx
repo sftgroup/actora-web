@@ -98,7 +98,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
           <X className="w-4 h-4" />
         </button>
         <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-primary to-brand-primary/60 flex items-center justify-center">
             <KeyRound className="w-4 h-4 text-white" />
           </div>
           <h3 className="font-semibold text-text-primary">{t('pocketx.sessionTitle')}</h3>
@@ -116,7 +116,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                 onChange={e => setValueLimit(e.target.value)}
                 placeholder="0.1"
                 disabled={working}
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 disabled:opacity-50"
+                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50 disabled:opacity-50"
               />
             </div>
             <div>
@@ -127,7 +127,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                 onChange={e => setDailyLimit(e.target.value)}
                 placeholder="1.0"
                 disabled={working}
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 disabled:opacity-50"
+                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50 disabled:opacity-50"
               />
             </div>
           </div>
@@ -138,7 +138,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                 value={validDays}
                 onChange={e => setValidDays(e.target.value)}
                 disabled={working}
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary focus:outline-none focus:border-accent-purple/50 disabled:opacity-50"
+                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 disabled:opacity-50"
               >
                 <option value="1">1</option>
                 <option value="7">7</option>
@@ -154,7 +154,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                 onChange={e => setTarget(e.target.value)}
                 placeholder={t('pocketx.sessionTargetAny')}
                 disabled={working}
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 font-mono disabled:opacity-50"
+                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50 font-mono disabled:opacity-50"
               />
             </div>
           </div>
@@ -169,7 +169,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
 
           {/* 授权步骤指示器 */}
           {working && (
-            <div className="space-y-2 p-3 bg-accent-purple/10 border border-accent-purple/20 rounded-lg">
+            <div className="space-y-2 p-3 bg-brand-primary/10 border border-brand-primary/20 rounded-lg">
               {steps.map((s, i) => {
                 const done = activeIdx > i
                 const active = i === activeIdx
@@ -178,11 +178,11 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                     {done ? (
                       <CheckCircle className="w-3.5 h-3.5 text-green-400 shrink-0" />
                     ) : active ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-accent-purple shrink-0" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-primary shrink-0" />
                     ) : (
                       <span className="w-3.5 h-3.5 rounded-full border border-white/20 shrink-0" />
                     )}
-                    <span className={done ? 'text-green-400' : active ? 'text-accent-purple' : 'text-text-muted'}>{s.label}</span>
+                    <span className={done ? 'text-green-400' : active ? 'text-brand-primary' : 'text-text-muted'}>{s.label}</span>
                   </div>
                 )
               })}
@@ -198,7 +198,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
               <div className="flex items-center gap-2 text-text-secondary">
                 <span className="text-text-muted">Session ID:</span>
                 <span className="font-mono">{shortId(lastResult.sessionId)}</span>
-                <button onClick={() => copy(lastResult.sessionId, `id-${lastResult.sessionId}`)} className="text-text-muted hover:text-accent-purple">
+                <button onClick={() => copy(lastResult.sessionId, `id-${lastResult.sessionId}`)} className="text-text-muted hover:text-brand-primary">
                   {copied === `id-${lastResult.sessionId}` ? <CheckCircle className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                 </button>
               </div>
@@ -209,10 +209,10 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
               <div className="rounded-lg bg-black/20 border border-white/10 p-2">
                 <div className="flex items-center gap-2 text-text-muted mb-1">
                   <span>{t('pocketx.sessionSecretKey')}</span>
-                  <button onClick={() => setShowSecret(v => !v)} className="text-text-muted hover:text-accent-purple">
+                  <button onClick={() => setShowSecret(v => !v)} className="text-text-muted hover:text-brand-primary">
                     {showSecret ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                   </button>
-                  <button onClick={() => copy(lastResult.privateKey, 'sk')} className="text-text-muted hover:text-accent-purple">
+                  <button onClick={() => copy(lastResult.privateKey, 'sk')} className="text-text-muted hover:text-brand-primary">
                     {copied === 'sk' ? <CheckCircle className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                   </button>
                 </div>
@@ -254,7 +254,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                       <button
                         onClick={() => copy(s.privateKey, `sk-${s.sessionId}`)}
                         title={t('pocketx.sessionCopySecret')}
-                        className="p-1 text-text-muted hover:text-accent-purple rounded"
+                        className="p-1 text-text-muted hover:text-brand-primary rounded"
                       >
                         {copied === `sk-${s.sessionId}` ? <CheckCircle className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                       </button>

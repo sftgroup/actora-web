@@ -15,6 +15,7 @@ import { usePocketxWallet } from '@/hooks/usePocketxWallet'
 import { PocketxChatModal } from '@/components/wallet/PocketxChatModal'
 import { PocketxSessionModal } from '@/components/wallet/PocketxSessionModal'
 import { ChainSwitcher } from '@/components/wallet/ChainSwitcher'
+import { brandCssVars } from '@/lib/pocketx/brand'
 import { formatUnits, isAddress } from 'viem'
 
 const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
@@ -39,14 +40,14 @@ export function PocketxWalletBadge() {
     px.balanceWei !== null ? Number(formatUnits(px.balanceWei, 18)).toLocaleString(undefined, { maximumFractionDigits: 4 }) : '—'
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-end gap-1" style={brandCssVars(px.brand)}>
       <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
-        <Smartphone className="w-3.5 h-3.5 text-accent-purple" />
-        <span className="text-sm font-medium text-text-primary">{short(px.address!)}</span>
+        <Smartphone className="w-3.5 h-3.5 text-brand-primary" />
+        <span className="text-sm font-medium text-text-primary">{px.brand.name} {short(px.address!)}</span>
         {showSessionKey && (
           <button
             onClick={() => setSessionOpen(true)}
-            className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
+            className="p-1 text-text-muted hover:text-brand-primary transition-colors rounded-lg hover:bg-brand-primary/10"
             title={t('pocketx.sessionTitle')}
           >
             <KeyRound className="w-3.5 h-3.5" />
@@ -55,7 +56,7 @@ export function PocketxWalletBadge() {
         {showChat && (
           <button
             onClick={() => setChatOpen(true)}
-            className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
+            className="p-1 text-text-muted hover:text-brand-primary transition-colors rounded-lg hover:bg-brand-primary/10"
             title={t('pocketx.chatTitle')}
           >
             <Bot className="w-3.5 h-3.5" />
@@ -64,7 +65,7 @@ export function PocketxWalletBadge() {
         {showTransfer && (
           <button
             onClick={() => setTransferOpen(true)}
-            className="p-1 text-text-muted hover:text-accent-purple transition-colors rounded-lg hover:bg-accent-purple/10"
+            className="p-1 text-text-muted hover:text-brand-primary transition-colors rounded-lg hover:bg-brand-primary/10"
             title={t('pocketx.send')}
           >
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -82,7 +83,7 @@ export function PocketxWalletBadge() {
       {px.smartAccount && (
         <>
           <span className="text-[10px] text-text-muted flex items-center gap-1">
-            {t('pocketx.balance')}: <span className="text-accent-purple">{balanceText} {px.chainAlias === 'oxachain' ? 'OXA' : px.chains.find(c => c.id === px.chainAlias)?.label}</span>
+            {t('pocketx.balance')}: <span className="text-brand-primary">{balanceText} {px.chainAlias === 'oxachain' ? 'OXA' : px.chains.find(c => c.id === px.chainAlias)?.label}</span>
             {px.isBalanceLoading && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
           </span>
           <span className="text-[10px] text-text-muted" title={px.smartAccount}>
@@ -104,7 +105,7 @@ export function PocketxWalletConnect() {
   const [open, setOpen] = useState(false)
 
   return (
-    <>
+    <span style={brandCssVars(px.brand)} className="contents">
       <button
         onClick={() => setOpen(true)}
         disabled={px.isLoading}
@@ -116,10 +117,10 @@ export function PocketxWalletConnect() {
           </div>
           <span className="text-sm font-medium text-text-primary">{t('pocketx.login')}</span>
         </div>
-        {px.isLoading && <div className="w-1.5 h-1.5 bg-accent-purple rounded-full animate-pulse" />}
+        {px.isLoading && <div className="w-1.5 h-1.5 bg-brand-primary rounded-full animate-pulse" />}
       </button>
       {open && <PocketxLoginModal onClose={() => setOpen(false)} />}
-    </>
+    </span>
   )
 }
 
@@ -163,7 +164,7 @@ function PocketxLoginModal({ onClose }: { onClose: () => void }) {
           <X className="w-4 h-4" />
         </button>
         <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-primary to-brand-primary/60 flex items-center justify-center">
             <Wallet className="w-4 h-4 text-white" />
           </div>
           <h3 className="font-semibold text-text-primary">{t('pocketx.title')}</h3>
@@ -177,7 +178,7 @@ function PocketxLoginModal({ onClose }: { onClose: () => void }) {
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50"
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50"
             />
           </div>
 
@@ -198,7 +199,7 @@ function PocketxLoginModal({ onClose }: { onClose: () => void }) {
                 onChange={e => setCode(e.target.value)}
                 placeholder="6-digit"
                 inputMode="numeric"
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50"
+                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50"
               />
             </div>
           )}
@@ -278,7 +279,7 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
           <X className="w-4 h-4" />
         </button>
         <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-primary to-brand-primary/60 flex items-center justify-center">
             <ArrowUpRight className="w-4 h-4 text-white" />
           </div>
           <h3 className="font-semibold text-text-primary">{t('pocketx.sendTitle')}</h3>
@@ -294,7 +295,7 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
               onChange={e => setTo(e.target.value)}
               placeholder="0x..."
               disabled={sending}
-              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 font-mono disabled:opacity-50"
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50 font-mono disabled:opacity-50"
             />
           </div>
           <div>
@@ -307,7 +308,7 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
               onChange={e => setAmount(e.target.value)}
               placeholder="0.0"
               disabled={sending}
-              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50 disabled:opacity-50"
+              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50 disabled:opacity-50"
             />
           </div>
 
@@ -320,7 +321,7 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
 
           {/* B-3 交易确认步骤指示器 */}
           {sending && (
-            <div className="space-y-2 p-3 bg-accent-purple/10 border border-accent-purple/20 rounded-lg">
+            <div className="space-y-2 p-3 bg-brand-primary/10 border border-brand-primary/20 rounded-lg">
               {steps.map((s, i) => {
                 const done = activeIdx > i || finalStatus === 'success'
                 const active = i === activeIdx && finalStatus === null
@@ -329,11 +330,11 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
                     {done ? (
                       <CheckCircle className="w-3.5 h-3.5 text-green-400 shrink-0" />
                     ) : active ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-accent-purple shrink-0" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-primary shrink-0" />
                     ) : (
                       <span className="w-3.5 h-3.5 rounded-full border border-white/20 shrink-0" />
                     )}
-                    <span className={done ? 'text-green-400' : active ? 'text-accent-purple' : 'text-text-muted'}>{s.label}</span>
+                    <span className={done ? 'text-green-400' : active ? 'text-brand-primary' : 'text-text-muted'}>{s.label}</span>
                   </div>
                 )
               })}

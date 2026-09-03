@@ -142,7 +142,7 @@ export function PocketxChatModal({ onClose }: { onClose: () => void }) {
           <X className="w-4 h-4" />
         </button>
         <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-primary to-brand-primary/60 flex items-center justify-center">
             <Bot className="w-4 h-4 text-white" />
           </div>
           <h3 className="font-semibold text-text-primary">{t('pocketx.chatTitle')}</h3>
@@ -152,10 +152,10 @@ export function PocketxChatModal({ onClose }: { onClose: () => void }) {
         <div className="relative mb-3">
           <button
             onClick={() => setSelectorOpen(o => !o)}
-            className="w-full flex items-center justify-between px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary focus:outline-none focus:border-accent-purple/50"
+            className="w-full flex items-center justify-between px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary/50"
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Bot className="w-3.5 h-3.5 text-accent-purple shrink-0" />
+              <Bot className="w-3.5 h-3.5 text-brand-primary shrink-0" />
               <span className="truncate">{selectedAgent?.name || t('pocketx.chatChooseAgent')}</span>
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-text-muted shrink-0" />
@@ -173,7 +173,7 @@ export function PocketxChatModal({ onClose }: { onClose: () => void }) {
                   <button
                     key={a.id}
                     onClick={() => { setAgentId(a.id); setSelectorOpen(false); setError(null) }}
-                    className={`w-full text-left px-3 py-2 rounded-md text-sm hover:bg-white/5 transition-colors ${a.id === agentId ? 'bg-accent-purple/10 text-accent-purple' : 'text-text-primary'}`}
+                    className={`w-full text-left px-3 py-2 rounded-md text-sm hover:bg-white/5 transition-colors ${a.id === agentId ? 'bg-brand-primary/10 text-brand-primary' : 'text-text-primary'}`}
                   >
                     <span className="block truncate">{a.name}</span>
                     <span className="block text-[11px] text-text-muted truncate">#{a.id}{a.description ? ` · ${a.description}` : ''}</span>
@@ -191,8 +191,8 @@ export function PocketxChatModal({ onClose }: { onClose: () => void }) {
         <div className="flex-1 overflow-y-auto space-y-3 min-h-[200px]">
           {messages.length === 0 ? (
             <div className="text-center py-10">
-              <div className="w-12 h-12 rounded-xl bg-accent-purple/10 flex items-center justify-center mx-auto mb-3">
-                <Bot className="w-6 h-6 text-accent-purple" />
+              <div className="w-12 h-12 rounded-xl bg-brand-primary/10 flex items-center justify-center mx-auto mb-3">
+                <Bot className="w-6 h-6 text-brand-primary" />
               </div>
               <p className="text-sm text-text-secondary">{t('pocketx.chatEmpty')}</p>
               <p className="text-xs text-text-muted mt-1">{t('pocketx.chatHint')}</p>
@@ -250,7 +250,7 @@ export function PocketxChatModal({ onClose }: { onClose: () => void }) {
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSend()}
               placeholder={t('pocketx.chatPlaceholder')}
-              className="flex-1 px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50"
+              className="flex-1 px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary/50"
             />
             {isStreaming ? (
               <button onClick={stopStreaming}
@@ -260,7 +260,7 @@ export function PocketxChatModal({ onClose }: { onClose: () => void }) {
               </button>
             ) : (
               <button onClick={handleSend} disabled={!input.trim() || !agentId || !auth.accessToken}
-                className="px-4 py-2.5 bg-accent-purple hover:bg-accent-purple/90 disabled:opacity-30 text-white rounded-lg transition-colors">
+                className="px-4 py-2.5 bg-brand-primary hover:bg-brand-primary/90 disabled:opacity-30 text-white rounded-lg transition-colors">
                 <Send className="w-4 h-4" />
               </button>
             )}

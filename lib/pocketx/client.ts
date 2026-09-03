@@ -29,13 +29,7 @@ import {
 import { encodeFunctionData } from 'viem'
 import type { Signer } from '@0xinfrax/aa-sdk'
 import { MPC_SERVICE_URL } from './config'
-
-/** AgentX 白标品牌（PocketX 默认品牌为 PocketX，这里注入 AgentX 品牌） */
-export const AGENTX_BRAND = {
-  name: 'AgentX',
-  shortName: 'AX',
-  primaryColor: '#8b5cf6',
-} as const
+import { AGENTX_BRAND } from './brand'
 
 /** 默认链（OxaChain 19505 生产链） */
 export const DEFAULT_CHAIN_ALIAS = 'oxachain'

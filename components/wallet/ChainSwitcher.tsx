@@ -49,7 +49,7 @@ export function ChainSwitcher({ compact = true }: { compact?: boolean }) {
                 key={c.id}
                 onClick={() => handleSelect(c.id)}
                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors ${
-                  c.id === chainAlias ? 'bg-accent-purple/10 text-accent-purple' : 'text-text-primary hover:bg-white/5'
+                  c.id === chainAlias ? 'bg-brand-primary/10 text-brand-primary' : 'text-text-primary hover:bg-white/5'
                 }`}
               >
                 <span>{c.label}</span>

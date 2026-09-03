@@ -11,8 +11,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ChainAAConfig } from '@0xinfrax/aa-sdk'
-import type { FeatureSet } from '@pocketx/sdk'
+import type { FeatureSet, Brand } from '@pocketx/sdk'
 import type { Signer } from '@/lib/pocketx/client'
+import { AGENTX_BRAND } from '@/lib/pocketx/brand'
 import {
   createMpcSigner,
   predictSmartAccount,
@@ -80,6 +81,8 @@ interface PocketxWalletState {
   chains: WalletChainOption[]
   /** 功能开关集合（B-4：chat/transfer/sessionKey/multiChain） */
   features: FeatureSet
+  /** 白标品牌（C-3：name/primaryColor 驱动钱包 UI 主题） */
+  brand: Brand
   /** 已授权 SessionKey 会话（B-1，localStorage 持久化） */
   sessions: WalletSessionRecord[]
   isConnected: boolean
@@ -344,6 +347,7 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
     chainConfig,
     chains,
     features,
+    brand: AGENTX_BRAND,
     sessions,
     isConnected: !!address,
     isLoading,

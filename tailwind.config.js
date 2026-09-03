@@ -13,6 +13,7 @@ module.exports = {
         border: { DEFAULT: 'rgba(255,255,255,0.06)', glow: 'rgba(255,255,255,0.10)' },
         text: { primary: '#FFFFFF', secondary: '#A1A1AA', muted: '#71717A' },
         accent: { purple: '#A855F7', blue: '#3B82F6', cyan: '#06B6D4', pink: '#EC4899' },
+        brand: { primary: 'var(--brand-primary)' },
       },
       backdropBlur: { glass: '24px' },
       boxShadow: {
