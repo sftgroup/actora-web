@@ -26,6 +26,7 @@ export function Header() {
             </Link>
             <nav className="hidden md:flex items-center gap-6 ml-4">
               <Link href="/marketplace" className="text-text-secondary hover:text-text-primary font-medium text-sm transition-colors">{t('header.marketplace')}</Link>
+              <Link href="/agent" className="text-text-secondary hover:text-text-primary font-medium text-sm transition-colors">{t('header.agentPanel')}</Link>
               <Link href="/studio" className="text-text-secondary hover:text-text-primary font-medium text-sm transition-colors">
                 {t('header.studio')} <Sparkles className="w-3 h-3 inline ml-1 text-accent-purple" />
               </Link>

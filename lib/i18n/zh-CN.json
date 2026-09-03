@@ -76,6 +76,7 @@
   "header": {
     "home": "首页",
     "marketplace": "市集",
+    "agentPanel": "Agent 面板",
     "studio": "工作室",
     "dashboard": "仪表板",
     "a2aTasks": "A2A 任务",
@@ -372,7 +373,9 @@
     "chat": "我的对话",
     "chatDesc": "与您的代理对话",
     "a2a": "A2A 任务",
-    "a2aDesc": "代理协作"
+    "a2aDesc": "代理协作",
+    "agentWallets": "Agent 钱包",
+    "agentWalletsDesc": "Agent 自动代付钱包"
   },
   "b": {
     "backHome": "返回首页",

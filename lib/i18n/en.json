@@ -76,6 +76,7 @@
   "header": {
     "home": "Home",
     "marketplace": "Marketplace",
+    "agentPanel": "Agent Panel",
     "studio": "Studio",
     "dashboard": "Dashboard",
     "a2aTasks": "A2A Tasks",
@@ -372,7 +373,9 @@
     "chat": "My Chats",
     "chatDesc": "Chat with your agents",
     "a2a": "A2A Tasks",
-    "a2aDesc": "Agent collaboration"
+    "a2aDesc": "Agent collaboration",
+    "agentWallets": "Agent Wallets",
+    "agentWalletsDesc": "Agent auto-pay wallets"
   },
   "b": {
     "backHome": "Back to home",

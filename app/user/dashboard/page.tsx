@@ -94,6 +94,7 @@ export default function UserDashboard() {
             <p className="body text-text-secondary mt-1">Your agent ecosystem at a glance</p>
           </div>
           <div className="flex gap-3">
+            <Link href="/user/agent-wallets" className="btn-secondary text-sm py-2"><Wallet className="w-4 h-4" /> Agent Wallets</Link>
             <Link href="/user/plans" className="btn-secondary text-sm py-2"><CreditCard className="w-4 h-4" /> Plans</Link>
             <Link href="/user/schedules" className="btn-secondary text-sm py-2"><CalendarClock className="w-4 h-4" /> Schedules</Link>
             <Link href="/user/settings" className="btn-secondary text-sm py-2"><Settings className="w-4 h-4" /> Settings</Link>
