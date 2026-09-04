@@ -13,6 +13,7 @@ import type { Address, WalletClient } from 'viem'
 import { AlertTriangle, ArrowDownToLine, Check, Loader2, Wallet, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GATEWAY_URL } from '@/lib/gateway'
+import { formatOxa } from '@/lib/format'
 
 interface X402Info {
   enabled: boolean
@@ -34,11 +35,6 @@ const ESCROW_DEPOSIT_ABI = [
     outputs: [],
   },
 ] as const
-
-function weiToToken(wei: string): string {
-  const n = Number(wei || 0) / 1e18
-  return n >= 1000 ? n.toFixed(0) : n >= 1 ? n.toFixed(3) : n.toFixed(6)
-}
 
 export function X402WalletCard({ address, walletClient }: {
   address: string
@@ -115,7 +111,7 @@ export function X402WalletCard({ address, walletClient }: {
     }
   }
 
-  const priceToken = info ? weiToToken(info.priceWei) : '0'
+  const priceToken = info ? formatOxa(info.priceWei) : '0'
   const priceCents = info && Number(info.priceWei) > 0 ? (Number(info.priceWei) / 1e18) * 100 : null
 
   return (
@@ -139,7 +135,7 @@ export function X402WalletCard({ address, walletClient }: {
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-white/5 p-4">
               <div className="text-[11px] text-text-muted uppercase tracking-wider">{t('billing.balance')}</div>
-              <div className="font-mono text-lg text-accent-cyan mt-1">{weiToToken(balance)}</div>
+              <div className="font-mono text-lg text-accent-cyan mt-1">{formatOxa(balance)}</div>
               <div className="text-[11px] text-text-muted mt-0.5">{t('billing.nativeToken')}</div>
             </div>
             <div className="rounded-xl bg-white/5 p-4">

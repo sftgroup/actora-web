@@ -15,6 +15,7 @@ import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useMyAgentIds } from '@/hooks/user/useMyAgentIds'
 import { useAgentWallets } from '@/hooks/user/useAgentWallets'
+import { formatOxa } from '@/lib/format'
 import ApplyWalletModal from '@/components/agent-wallets/ApplyWalletModal'
 import UnlockModal from '@/components/agent-wallets/UnlockModal'
 import { AgentWalletSessionKeyCard } from '@/components/agent-wallets/AgentWalletSessionKeyCard'
@@ -45,13 +46,6 @@ function saveAppliedWallet(email: string, address: string): void {
   } catch {
     /* storage may be unavailable */
   }
-}
-
-/** 金额展示：wei → OXA（最多 6 位小数）。 */
-const weiToOxa = (wei: string | null | undefined) => {
-  if (!wei) return '0'
-  const n = Number(wei) / 1e18
-  return n >= 1000 ? n.toFixed(0) : n >= 1 ? n.toFixed(3) : n.toFixed(6)
 }
 
 export default function AgentWalletsPage() {
@@ -231,7 +225,7 @@ export default function AgentWalletsPage() {
                       <tr key={`${p.ref_id}-${i}`} className="border-b border-white/5 last:border-0">
                         <td className="py-2.5 pr-4 text-text-secondary whitespace-nowrap">{new Date(p.created_at).toLocaleString()}</td>
                         <td className="py-2.5 pr-4">{p.agent_name || `Agent #${p.agent_id}`}</td>
-                        <td className="py-2.5 pr-4 font-mono text-text-primary">{weiToOxa(p.amount_wei)}</td>
+                        <td className="py-2.5 pr-4 font-mono text-text-primary">{formatOxa(p.amount_wei)}</td>
                         <td className="py-2.5 pr-4">
                           <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-text-secondary">
                             {p.rail === 'mpc' ? 'MPC 钱包' : p.rail === 'sessionKey' ? 'Session Key' : p.rail || 'x402'}

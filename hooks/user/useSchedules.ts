@@ -20,6 +20,11 @@ export interface ScheduleRow {
   run_at: string | null
   interval_seconds: number | null
   enabled: boolean
+  /** /api/v1/schedules 列表附带的管理字段（运行历史统计等）。 */
+  timezone?: string | null
+  created_at?: string | null
+  run_count?: number
+  failed_count?: number
 }
 
 export function useSchedules(accessToken: string | null) {

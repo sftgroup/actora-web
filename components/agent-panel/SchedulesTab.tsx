@@ -7,12 +7,13 @@
 // 创建、启停、删除定时任务，无需跳转独立页面。
 // ---------------------------------------------------------------------------
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CalendarClock, Loader2, Plus, Play, Pause, Trash2, X } from 'lucide-react'
 import type { ScheduleRow } from '@/hooks/user/useSchedules'
 import type { AgentInfo } from '@/hooks/aimarket/useAgentRegistry'
 import { fmtDate, type AgentNameFn } from './shared'
+import ScheduleForm, { type ScheduleSubmitParams } from './ScheduleForm'
 
 const fmtInterval = (sec: number | null) => {
   if (!sec) return '—'
@@ -41,31 +42,12 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
   const [showForm, setShowForm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [form, setForm] = useState({
-    agentId: '', title: '', message: '', scheduleType: 'one_time' as 'one_time' | 'interval',
-    runAt: '', intervalSeconds: '3600',
-  })
 
-  const agentOptions = useMemo(
-    () => agents.map(a => ({ id: a.id, name: a.metadata?.name || a.name || `Agent #${a.id}` })),
-    [agents],
-  )
-
-  const handleCreate = async () => {
-    const agentId = Number(form.agentId)
-    if (!agentId || !form.message.trim()) { setActionError('请选择 Agent 并填写任务消息'); return }
+  const handleCreate = async (params: ScheduleSubmitParams) => {
     setBusy(true); setActionError(null)
     try {
-      await create({
-        agentId,
-        title: form.title || null,
-        message: form.message.trim(),
-        scheduleType: form.scheduleType,
-        runAt: form.scheduleType === 'one_time' ? new Date(form.runAt).toISOString() : undefined,
-        intervalSeconds: form.scheduleType === 'interval' ? Number(form.intervalSeconds) : undefined,
-      })
+      await create(params)
       setShowForm(false)
-      setForm({ agentId: '', title: '', message: '', scheduleType: 'one_time', runAt: '', intervalSeconds: '3600' })
     } catch (e: any) { setActionError(e.message || '创建失败') }
     finally { setBusy(false) }
   }
@@ -108,57 +90,12 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
       )}
 
       {showForm && (
-        <div className="glass-card p-5 space-y-4">
-          <h2 className="font-semibold text-sm">新建定时任务</h2>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <label className="text-xs text-text-muted">Agent（必填）
-              <select
-                value={form.agentId}
-                onChange={e => setForm({ ...form, agentId: e.target.value })}
-                className="input"
-              >
-                <option value="">选择一个 Agent</option>
-                {agentOptions.map(a => <option key={a.id} value={a.id}>{a.name} (#{a.id})</option>)}
-              </select>
-            </label>
-            <label className="text-xs text-text-muted">标题
-              <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="可选" className="input" />
-            </label>
-            <label className="text-xs text-text-muted sm:col-span-2">任务消息（必填，到点后作为任务内容执行）
-              <textarea
-                value={form.message}
-                onChange={e => setForm({ ...form, message: e.target.value })}
-                placeholder="例如：请生成今日市场行情摘要"
-                className="input min-h-[70px]"
-              />
-            </label>
-            <label className="text-xs text-text-muted">类型
-              <select
-                value={form.scheduleType}
-                onChange={e => setForm({ ...form, scheduleType: e.target.value as 'one_time' | 'interval' })}
-                className="input"
-              >
-                <option value="one_time">一次性</option>
-                <option value="interval">周期（间隔）</option>
-              </select>
-            </label>
-            {form.scheduleType === 'one_time' ? (
-              <label className="text-xs text-text-muted">执行时间
-                <input type="datetime-local" value={form.runAt} onChange={e => setForm({ ...form, runAt: e.target.value })} className="input" />
-              </label>
-            ) : (
-              <label className="text-xs text-text-muted">间隔（秒，≥60）
-                <input type="number" value={form.intervalSeconds} onChange={e => setForm({ ...form, intervalSeconds: e.target.value })} className="input" />
-              </label>
-            )}
-          </div>
-          <div className="flex justify-end gap-2">
-            <button onClick={() => setShowForm(false)} className="btn-secondary text-sm py-2">取消</button>
-            <button onClick={handleCreate} disabled={busy} className="btn-primary text-sm py-2 flex items-center gap-1.5">
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} 创建
-            </button>
-          </div>
-        </div>
+        <ScheduleForm
+          agents={agents}
+          busy={busy}
+          onSubmit={handleCreate}
+          onCancel={() => setShowForm(false)}
+        />
       )}
 
       {schedules.length === 0 ? (

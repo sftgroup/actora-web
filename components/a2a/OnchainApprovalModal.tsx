@@ -25,6 +25,7 @@ import { A2A_CREATE_TASK_ABI } from '@/abis/A2AProtocol'
 import type { OnChainApprovalPayload } from '@/hooks/useAgentChat'
 import { A2A_REGISTRY } from '@/lib/wagmi/config'
 import { SessionKeyAuthorizeCard } from '@/components/a2a/SessionKeyAuthorizeCard'
+import { formatOxa } from '@/lib/format'
 import Link from 'next/link'
 
 // InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库充值调用。
@@ -57,11 +58,6 @@ interface OnchainApprovalModalProps {
 
 const STATUS_LABEL: Record<number, string> = {
   0: 'pending', 1: 'processing', 2: 'completed', 3: 'failed', 4: 'awaiting_payment',
-}
-
-function weiToToken(wei: string): string {
-  const n = Number(wei || 0) / 1e18
-  return n >= 1000 ? n.toFixed(0) : n >= 1 ? n.toFixed(3) : n.toFixed(6)
 }
 
 export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainApprovalModalProps) {
@@ -324,11 +320,11 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-lg bg-black/30 p-2">
                     <div className="text-text-muted">应付金额</div>
-                    <div className="font-mono text-yellow-300 mt-0.5">{weiToToken(String(requiredWei))} OXA</div>
+                    <div className="font-mono text-yellow-300 mt-0.5">{formatOxa(String(requiredWei))} OXA</div>
                   </div>
                   <div className="rounded-lg bg-black/30 p-2">
                     <div className="text-text-muted">当前余额</div>
-                    <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{weiToToken(balance)} OXA</div>
+                    <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{formatOxa(balance)} OXA</div>
                   </div>
                 </div>
                 <div className="text-[11px] text-text-muted break-all">
@@ -351,13 +347,13 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                     <button onClick={resumeTask} disabled={payBusy}
                       className="btn-primary text-sm py-2 flex-1 flex items-center justify-center gap-2 disabled:opacity-50">
                       {payBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                      直接付款 {weiToToken(String(requiredWei))} OXA
+                      直接付款 {formatOxa(String(requiredWei))} OXA
                     </button>
                   ) : (
                     <button onClick={topUpAndPay} disabled={payBusy || !walletClient}
                       className="btn-primary text-sm py-2 flex-1 flex items-center justify-center gap-2 disabled:opacity-50">
                       {payBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                      充值并付款（补 {weiToToken(String(missingWei))} OXA）
+                      充值并付款（补 {formatOxa(String(missingWei))} OXA）
                     </button>
                   )}
                 </div>

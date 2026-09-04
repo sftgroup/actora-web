@@ -77,7 +77,8 @@ export function useAgentWallets(accessToken: string | null) {
     const data = await res.json() as { error?: string; bound?: boolean; unlockRequired?: boolean }
     if (!res.ok) {
       const err = new Error(data.error || 'Bind failed') as Error & { bound?: boolean; unlockRequired?: boolean }
-      if (data.bound) { (err as any).bound = true; (err as any).unlockRequired = data.unlockRequired }
+      err.bound = data.bound
+      err.unlockRequired = data.unlockRequired
       throw err
     }
     await load()

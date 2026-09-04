@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useWalletClient } from 'wagmi'
 import { Loader2, Wallet, AlertCircle, ArrowRight } from 'lucide-react'
 import { SessionKeyAuthorizeCard } from '@/components/a2a/SessionKeyAuthorizeCard'
+import { formatOxa } from '@/lib/format'
 
 // InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库充值调用。
 const ESCROW_DEPOSIT_ABI = [
@@ -33,11 +34,6 @@ interface Props {
   payOptions?: { prepay: boolean; sessionKey: boolean }
   userAddress?: string
   onResumed?: () => void
-}
-
-function weiToToken(wei: string): string {
-  const n = Number(wei || 0) / 1e18
-  return n >= 1000 ? n.toFixed(0) : n >= 1 ? n.toFixed(3) : n.toFixed(6)
 }
 
 export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOptions, userAddress, onResumed }: Props) {
@@ -138,11 +134,11 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-lg bg-black/30 p-2">
           <div className="text-text-muted">应付金额</div>
-          <div className="font-mono text-yellow-300 mt-0.5">{weiToToken(String(requiredWei))} OXA</div>
+          <div className="font-mono text-yellow-300 mt-0.5">{formatOxa(String(requiredWei))} OXA</div>
         </div>
         <div className="rounded-lg bg-black/30 p-2">
           <div className="text-text-muted">当前余额</div>
-          <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{weiToToken(balance)} OXA</div>
+          <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{formatOxa(balance)} OXA</div>
         </div>
       </div>
       <div className="text-[11px] text-text-muted break-all">
@@ -168,8 +164,8 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
           {balanceSufficient
-            ? `直接付款 ${weiToToken(String(requiredWei))} OXA`
-            : `充值并付款（补 ${weiToToken(String(missingWei))} OXA）`}
+            ? `直接付款 ${formatOxa(String(requiredWei))} OXA`
+            : `充值并付款（补 ${formatOxa(String(missingWei))} OXA）`}
         </button>
       )}
 

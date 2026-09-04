@@ -12,8 +12,7 @@ import Link from 'next/link'
 import { ArrowRight, CreditCard, Loader2, MessageSquare, RefreshCw, XCircle, Wallet } from 'lucide-react'
 import type { Subscription } from '@/hooks/user/useUserSubscriptions'
 import type { AgentNameFn } from './shared'
-
-const fmtOxa = (wei: string | bigint | number) => (Number(wei) / 1e18).toFixed(4)
+import { formatOxa } from '@/lib/format'
 
 export default function SubscriptionsTab({ subscriptions, loading, agentName, walletConnected, processPayment, cancelSubscription, refetch }: {
   subscriptions: Subscription[] | null | undefined
@@ -95,7 +94,7 @@ export default function SubscriptionsTab({ subscriptions, loading, agentName, wa
                   <div className="min-w-0">
                     <div className="font-medium text-sm truncate">{agentName(Number(sub.agentId))}</div>
                     <div className="text-xs text-text-muted mt-0.5">
-                      {Number(sub.totalPaid) > 0 ? `已付 ${fmtOxa(sub.totalPaid)} OXA` : '订阅'} · 到期 {new Date(Number(sub.endDate) * 1000).toLocaleDateString()}
+                      {Number(sub.totalPaid) > 0 ? `已付 ${formatOxa(sub.totalPaid)} OXA` : '订阅'} · 到期 {new Date(Number(sub.endDate) * 1000).toLocaleDateString()}
                     </div>
                   </div>
                 </div>
