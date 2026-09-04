@@ -1,8 +1,8 @@
 // app/user/agent-wallets/page.tsx — Agent MPC 支付钱包管理（C-4）
 // ---------------------------------------------------------------------------
-// 定位：纯 Agent 管理 —— 申请 MPC 钱包 → 绑定多个自有 agent → 解锁付款会话
-// → agent 委派时自动代付。页面不展示余额/转账/智能账户等传统 Web3 功能，
-// 钱包仅作为底层支付基础设施。
+// 定位：纯 Agent 管理 —— 申请 MPC 钱包 → 绑定多个自有 agent（绑定即解锁）→
+// 查看代付流水 / Session Key 免确认授权 → agent 委派时自动代付。页面不展示
+// 余额/转账/智能账户等传统 Web3 功能，钱包仅作为底层支付基础设施。
 // ---------------------------------------------------------------------------
 'use client'
 
@@ -17,9 +17,11 @@ import { useMyAgentIds } from '@/hooks/user/useMyAgentIds'
 import { useAgentWallets } from '@/hooks/user/useAgentWallets'
 import ApplyWalletModal from '@/components/agent-wallets/ApplyWalletModal'
 import UnlockModal from '@/components/agent-wallets/UnlockModal'
+import { AgentWalletSessionKeyCard } from '@/components/agent-wallets/AgentWalletSessionKeyCard'
 import {
   Brain, Wallet, KeyRound, Mail, Loader2, ShieldCheck,
   ShieldAlert, AlertCircle, RefreshCw, Unplug, Link2, Lock, Unlock,
+  Receipt,
 } from 'lucide-react'
 
 const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
@@ -45,17 +47,29 @@ function saveAppliedWallet(email: string, address: string): void {
   }
 }
 
+/** 金额展示：wei → OXA（最多 6 位小数）。 */
+const weiToOxa = (wei: string | null | undefined) => {
+  if (!wei) return '0'
+  const n = Number(wei) / 1e18
+  return n >= 1000 ? n.toFixed(0) : n >= 1 ? n.toFixed(3) : n.toFixed(6)
+}
+
 export default function AgentWalletsPage() {
-  const { isConnected } = useAccount()
+  const { isConnected, address: userAddress } = useAccount()
   const { context } = usePartnerGatewayAuth({ intent: 'user' })
   const accessToken = context?.accessToken ?? null
   const { agents: allAgents, isLoading: loadingAgents } = useAgentRegistry(200)
   const { myAgentIds } = useMyAgentIds()
-  const { wallets, loading: loadingWallets, bind, unlock, unbind, reload } = useAgentWallets(accessToken)
+  const {
+    wallets, loading: loadingWallets, bind, unlock, unbind, reload,
+    payments, paymentsLoading,
+  } = useAgentWallets(accessToken)
 
   const [applyOpen, setApplyOpen] = useState(false)
   const [unlockTarget, setUnlockTarget] = useState<number | null>(null)
   const [applied, setApplied] = useState<{ email: string; address: string } | null>(() => loadAppliedWallet())
+  // 申请时的邮箱验证码（仅内存态，不持久化）；绑定 agent 时复用实现「绑定即解锁」。
+  const [applyCode, setApplyCode] = useState<string | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -67,9 +81,15 @@ export default function AgentWalletsPage() {
     setBusy(agentId)
     setActionError(null)
     try {
-      await bind(agentId, applied.email, applied.address)
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Bind failed')
+      // 带上申请时的验证码 → 绑定即解锁付款会话
+      await bind(agentId, applied.email, applied.address, applyCode ?? undefined)
+    } catch (err: any) {
+      if (err?.bound) {
+        // 绑定已生效但验证码未通过（过期/错误）——提示用户稍后单独解锁
+        setActionError(`${err.message}（已绑定，请稍后用同一验证码「解锁付款」）`)
+      } else {
+        setActionError(err instanceof Error ? err.message : 'Bind failed')
+      }
     } finally {
       setBusy(null)
     }
@@ -170,6 +190,61 @@ export default function AgentWalletsPage() {
               </button>
             </div>
           )}
+        </div>
+
+        {/* Session Key 免确认自动代付（通用授权，不绑定具体任务） */}
+        {userAddress && (
+          <AgentWalletSessionKeyCard
+            userAddress={userAddress}
+            onChanged={() => reload()}
+          />
+        )}
+
+        {/* 代付流水 */}
+        <div className="glass-card">
+          <div className="p-5 border-b border-white/5 flex justify-between items-center">
+            <h2 className="font-semibold flex items-center gap-2"><Receipt className="w-4.5 h-4.5 text-accent-cyan" /> 代付流水</h2>
+            <span className="text-[11px] text-text-muted">自有 Agent 的 MPC 自动代付记录</span>
+          </div>
+          <div className="p-5">
+            {paymentsLoading ? (
+              <div className="flex items-center justify-center py-10"><Loader2 className="w-6 h-6 text-text-muted animate-spin" /></div>
+            ) : payments.length === 0 ? (
+              <div className="text-center py-10">
+                <Receipt className="w-10 h-10 text-text-muted mx-auto mb-3 opacity-30" />
+                <p className="text-text-muted text-sm">暂无自动代付记录。绑定钱包并委派任务后，这里会展示每次自动代付的明细。</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-text-muted border-b border-white/5">
+                      <th className="py-2 pr-4 font-medium">时间</th>
+                      <th className="py-2 pr-4 font-medium">Agent</th>
+                      <th className="py-2 pr-4 font-medium">金额 (OXA)</th>
+                      <th className="py-2 pr-4 font-medium">方式</th>
+                      <th className="py-2 font-medium">流水号</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payments.map((p, i) => (
+                      <tr key={`${p.ref_id}-${i}`} className="border-b border-white/5 last:border-0">
+                        <td className="py-2.5 pr-4 text-text-secondary whitespace-nowrap">{new Date(p.created_at).toLocaleString()}</td>
+                        <td className="py-2.5 pr-4">{p.agent_name || `Agent #${p.agent_id}`}</td>
+                        <td className="py-2.5 pr-4 font-mono text-text-primary">{weiToOxa(p.amount_wei)}</td>
+                        <td className="py-2.5 pr-4">
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-text-secondary">
+                            {p.rail === 'mpc' ? 'MPC 钱包' : p.rail === 'sessionKey' ? 'Session Key' : p.rail || 'x402'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 font-mono text-[11px] text-text-muted">{p.ref_id}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
 
         {actionError && (
@@ -284,9 +359,11 @@ export default function AgentWalletsPage() {
       {applyOpen && (
         <ApplyWalletModal
           onClose={() => setApplyOpen(false)}
-          onApplied={(email, address) => {
+          onApplied={(email, address, code) => {
             saveAppliedWallet(email, address)
             setApplied({ email, address })
+            // 保留验证码（内存态）→ 后续绑定 agent 时「绑定即解锁」
+            setApplyCode(code)
           }}
         />
       )}

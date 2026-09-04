@@ -37,8 +37,8 @@ export default function AgentPanelPage() {
   const { agents: allAgents, isLoading: loadingAgents } = useAgentRegistry(200)
   const { myAgentIds } = useMyAgentIds()
   const { sessions, isLoading: loadingSessions } = useSessionHistory(20)
-  const { subscriptions, isLoading: loadingSubs } = useUserSubscriptions()
-  const { schedules, loading: loadingSchedules, error: schedulesError } = useSchedules(accessToken)
+  const { subscriptions, isLoading: loadingSubs, processPayment, cancelSubscription, refetch: refetchSubs } = useUserSubscriptions()
+  const { schedules, loading: loadingSchedules, error: schedulesError, create: createSchedule, toggle: toggleSchedule, remove: removeSchedule } = useSchedules(accessToken)
 
   const myAgents = allAgents.filter(a => myAgentIds.has(a.id))
   const agentName = (id: number | null) => {
@@ -127,12 +127,31 @@ export default function AgentPanelPage() {
 
           {tab === 'market' && <MarketTab agents={allAgents} loading={loadingAgents} />}
           {tab === 'my' && <MyAgentsTab agents={myAgents} loading={loadingAgents} />}
-          {tab === 'chat' && <ChatTab sessions={sessions} loading={loadingSessions} agentName={agentName} />}
+          {tab === 'chat' && (
+            <ChatTab sessions={sessions} loading={loadingSessions} agentName={agentName} accessToken={accessToken} agents={myAgents} />
+          )}
           {tab === 'schedules' && (
-            <SchedulesTab schedules={schedules} loading={loadingSchedules} error={schedulesError} agentName={agentName} />
+            <SchedulesTab
+              schedules={schedules}
+              loading={loadingSchedules}
+              error={schedulesError}
+              agentName={agentName}
+              agents={myAgents}
+              create={createSchedule}
+              toggle={toggleSchedule}
+              remove={removeSchedule}
+            />
           )}
           {tab === 'subscriptions' && (
-            <SubscriptionsTab subscriptions={subscriptions} loading={loadingSubs} agentName={agentName} />
+            <SubscriptionsTab
+              subscriptions={subscriptions}
+              loading={loadingSubs}
+              agentName={agentName}
+              walletConnected={isConnected}
+              processPayment={processPayment}
+              cancelSubscription={cancelSubscription}
+              refetch={refetchSubs}
+            />
           )}
         </div>
       </main>

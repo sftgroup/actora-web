@@ -2,9 +2,9 @@
 // AgentX — useAgentWallets Hook（C-4 用户侧 Agent MPC 钱包管理）
 // ---------------------------------------------------------------------------
 // 封装 /api/v1/billing/agent-wallets（access_token）：
-//   list / bind / unlock / unbind。
+//   list / bind（可带验证码绑定即解锁）/ unlock / unbind / payments（代付流水）。
 // 定位：纯 Agent 支付管理 —— 只关心「哪些自有 agent 配了支付钱包、付款会话是否
-// 解锁」，不暴露链上余额/转账等传统 Web3 数据。
+// 解锁、自动代付花了多少」，不暴露链上余额/转账等传统 Web3 数据。
 // ---------------------------------------------------------------------------
 
 'use client'
@@ -25,10 +25,21 @@ export interface AgentWalletRow {
   description: string | null
 }
 
+export interface AgentPaymentRow {
+  agent_id: number
+  agent_name: string | null
+  amount_wei: string
+  ref_id: string
+  rail: string | null
+  created_at: string
+}
+
 export function useAgentWallets(accessToken: string | null) {
   const [wallets, setWallets] = useState<AgentWalletRow[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [payments, setPayments] = useState<AgentPaymentRow[]>([])
+  const [paymentsLoading, setPaymentsLoading] = useState(false)
 
   const authHeaders = (): Record<string, string> => ({
     Authorization: `Bearer ${accessToken}`,
@@ -56,15 +67,19 @@ export function useAgentWallets(accessToken: string | null) {
 
   useEffect(() => { load() }, [load])
 
-  /** 绑定 MPC 钱包到自有 agent（chain 由服务端默认，多链时再扩展） */
-  const bind = useCallback(async (agentId: number, email: string, walletAddress: string) => {
+  /** 绑定 MPC 钱包到自有 agent（chain 由服务端默认，多链时再扩展）。code 可选：提供时绑定即解锁。 */
+  const bind = useCallback(async (agentId: number, email: string, walletAddress: string, code?: string) => {
     const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ agentId, email, walletAddress }),
+      body: JSON.stringify({ agentId, email, walletAddress, code }),
     })
-    const data = await res.json() as { error?: string }
-    if (!res.ok) throw new Error(data.error || 'Bind failed')
+    const data = await res.json() as { error?: string; bound?: boolean; unlockRequired?: boolean }
+    if (!res.ok) {
+      const err = new Error(data.error || 'Bind failed') as Error & { bound?: boolean; unlockRequired?: boolean }
+      if (data.bound) { (err as any).bound = true; (err as any).unlockRequired = data.unlockRequired }
+      throw err
+    }
     await load()
   }, [accessToken, load])
 
@@ -91,5 +106,27 @@ export function useAgentWallets(accessToken: string | null) {
     await load()
   }, [accessToken, load])
 
-  return { wallets, loading, error, bind, unlock, unbind, reload: load }
+  /** 代付流水（自有 agent 的 MPC 自动代付记录） */
+  const loadPayments = useCallback(async () => {
+    if (!accessToken) return
+    setPaymentsLoading(true)
+    try {
+      const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets/payments`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      const data = await res.json() as { payments?: AgentPaymentRow[]; error?: string }
+      if (!res.ok) throw new Error(data.error || 'Failed to load payments')
+      setPayments(data.payments ?? [])
+    } catch (err) {
+      // 流水为辅助信息，加载失败不阻断主流程
+      setPayments([])
+    } finally {
+      setPaymentsLoading(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken])
+
+  useEffect(() => { loadPayments() }, [loadPayments])
+
+  return { wallets, loading, error, payments, paymentsLoading, bind, unlock, unbind, reload: load }
 }

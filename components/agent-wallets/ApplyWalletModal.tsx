@@ -4,8 +4,12 @@ import { useState } from 'react'
 import { Wallet, X, Loader2 } from 'lucide-react'
 import { sendMpcCode, registerOrRecoverMpcWallet } from '@/lib/pocketx/mpc'
 
-/** 申请 MPC 钱包弹窗（邮箱 + 验证码，复用 MPC 服务 register/recover）。 */
-export default function ApplyWalletModal({ onClose, onApplied }: { onClose: () => void; onApplied: (email: string, address: string) => void }) {
+/** 申请 MPC 钱包弹窗（邮箱 + 验证码，复用 MPC 服务 register/recover）。
+ *  申请成功后把 code 一并回传，供「绑定即解锁」复用（验证码在有效期内可多次验证）。 */
+export default function ApplyWalletModal({ onClose, onApplied }: {
+  onClose: () => void
+  onApplied: (email: string, address: string, code: string) => void
+}) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [codeSent, setCodeSent] = useState(false)
@@ -32,7 +36,7 @@ export default function ApplyWalletModal({ onClose, onApplied }: { onClose: () =
     setError(null)
     try {
       const { address } = await registerOrRecoverMpcWallet(email.trim(), code.trim())
-      onApplied(email.trim(), address)
+      onApplied(email.trim(), address, code.trim())
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Apply failed')
