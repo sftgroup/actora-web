@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useAccount } from 'wagmi'
 import { WalletConnect } from '@/components/wallet/WalletConnect'
@@ -14,60 +14,31 @@ import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useMyAgentIds } from '@/hooks/user/useMyAgentIds'
 import { useSessionHistory } from '@/hooks/user/useSessionHistory'
 import { useUserSubscriptions } from '@/hooks/user/useUserSubscriptions'
+import { useSchedules } from '@/hooks/user/useSchedules'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
-import { GATEWAY_URL_OPTIONAL as GATEWAY } from '@/lib/gateway'
+import { GATEWAY_URL } from '@/lib/gateway'
+import MarketTab from '@/components/agent-panel/MarketTab'
+import MyAgentsTab from '@/components/agent-panel/MyAgentsTab'
+import ChatTab from '@/components/agent-panel/ChatTab'
+import SchedulesTab from '@/components/agent-panel/SchedulesTab'
+import SubscriptionsTab from '@/components/agent-panel/SubscriptionsTab'
 import {
   ShoppingBag, Brain, MessageSquare, CalendarClock, CreditCard, Wallet,
-  ArrowRight, Loader2, AlertCircle, RefreshCw, Hexagon, Plus, KeyRound,
+  Plus, Hexagon,
 } from 'lucide-react'
 
 type PanelTab = 'market' | 'my' | 'chat' | 'schedules' | 'subscriptions'
 
-interface ScheduleRow {
-  id: number
-  agent_id: number | null
-  title: string | null
-  message: string
-  schedule_type: string
-  next_run_at: string | null
-  run_at: string | null
-  interval_seconds: number | null
-  enabled: boolean
-}
-
-const fmtDate = (iso: string | null) => iso ? new Date(iso).toLocaleString() : '—'
-
 export default function AgentPanelPage() {
   const { isConnected } = useAccount()
-  const { accessToken } = useGatewayAuth(GATEWAY)
+  const { accessToken } = useGatewayAuth(GATEWAY_URL)
   const [tab, setTab] = useState<PanelTab>('market')
 
   const { agents: allAgents, isLoading: loadingAgents } = useAgentRegistry(200)
   const { myAgentIds } = useMyAgentIds()
-  const { sessions, isLoading: loadingSessions, refetch: refetchSessions } = useSessionHistory(20)
+  const { sessions, isLoading: loadingSessions } = useSessionHistory(20)
   const { subscriptions, isLoading: loadingSubs } = useUserSubscriptions()
-
-  const [schedules, setSchedules] = useState<ScheduleRow[]>([])
-  const [loadingSchedules, setLoadingSchedules] = useState(false)
-  const [schedulesError, setSchedulesError] = useState<string | null>(null)
-
-  const loadSchedules = useCallback(async () => {
-    if (!accessToken) return
-    setLoadingSchedules(true)
-    setSchedulesError(null)
-    try {
-      const res = await fetch(`${GATEWAY}/api/v1/schedules`, { headers: { Authorization: `Bearer ${accessToken}` } })
-      const data = await res.json() as { schedules?: ScheduleRow[]; error?: string }
-      if (!res.ok) throw new Error(data.error || 'Load failed')
-      setSchedules(data.schedules ?? [])
-    } catch (err) {
-      setSchedulesError(err instanceof Error ? err.message : 'Load failed')
-    } finally {
-      setLoadingSchedules(false)
-    }
-  }, [accessToken])
-
-  useEffect(() => { loadSchedules() }, [loadSchedules])
+  const { schedules, loading: loadingSchedules, error: schedulesError } = useSchedules(accessToken)
 
   const myAgents = allAgents.filter(a => myAgentIds.has(a.id))
   const agentName = (id: number | null) => {
@@ -154,204 +125,14 @@ export default function AgentPanelPage() {
             )}
           </div>
 
-          {/* ── 市场 ── */}
-          {tab === 'market' && (
-            <div className="space-y-4">
-              {loadingAgents ? (
-                <div className="flex items-center justify-center py-16"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
-              ) : (
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {allAgents.slice(0, 9).map(a => (
-                    <Link key={a.id} href={`/marketplace/agent/${a.id}`} className="glass-card glass-card-hover p-4">
-                      <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-accent-purple/10 flex items-center justify-center flex-shrink-0">
-                          <Brain className="w-4.5 h-4.5 text-accent-purple" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-sm truncate">{a.metadata?.name || `Agent #${a.id}`}</div>
-                          <p className="text-xs text-text-muted line-clamp-2 mt-0.5">{a.metadata?.description}</p>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <div className="flex justify-center">
-                <Link href="/marketplace" className="btn-secondary text-sm py-2 inline-flex items-center gap-1.5">
-                  浏览全部市场 <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* ── 我的 Agent ── */}
-          {tab === 'my' && (
-            <div className="space-y-3">
-              {loadingAgents ? (
-                <div className="flex items-center justify-center py-16"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
-              ) : myAgents.length === 0 ? (
-                <div className="text-center py-16 glass-card">
-                  <Brain className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-                  <p className="text-text-secondary mb-4">还没有自有 Agent</p>
-                  <Link href="/studio" className="btn-primary text-sm inline-block"><Plus className="w-4 h-4" /> 创建第一个 Agent</Link>
-                </div>
-              ) : (
-                myAgents.map(a => (
-                  <div key={a.id} className="glass-card glass-card-hover p-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex gap-3 flex-1 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-accent-purple/10 flex items-center justify-center flex-shrink-0">
-                          <Brain className="w-5 h-5 text-accent-purple" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium truncate">{a.metadata?.name || `Agent #${a.id}`}</div>
-                          <p className="text-xs text-text-muted line-clamp-1 mt-0.5">{a.metadata?.description}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 flex-shrink-0">
-                        <Link href={`/marketplace/agent/${a.id}`} className="btn-secondary text-xs py-1.5 px-3">查看</Link>
-                        <Link href={`/user/chat/${a.id}`} className="btn-primary text-xs py-1.5 px-3"><MessageSquare className="w-3.5 h-3.5" /> 对话</Link>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-              <div className="flex justify-center gap-3 pt-2">
-                <Link href="/user/agent-wallets" className="btn-secondary text-sm py-2 inline-flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5" /> 配置 Agent 支付钱包
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* ── 对话 ── */}
-          {tab === 'chat' && (
-            <div className="space-y-3">
-              {loadingSessions ? (
-                <div className="flex items-center justify-center py-16"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
-              ) : sessions.length === 0 ? (
-                <div className="text-center py-16 glass-card">
-                  <MessageSquare className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-                  <p className="text-text-secondary mb-4">还没有对话记录</p>
-                  <Link href="/user/chat" className="btn-primary text-sm inline-block"><MessageSquare className="w-4 h-4" /> 开始新对话</Link>
-                </div>
-              ) : (
-                sessions.slice(0, 10).map(s => (
-                  <Link key={String(s.session_id)} href={`/user/chat/${s.agent_id}`} className="glass-card glass-card-hover p-4 block">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-accent-cyan/10 flex items-center justify-center flex-shrink-0">
-                          <MessageSquare className="w-4 h-4 text-accent-cyan" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-medium text-sm truncate">{agentName(s.agent_id)}</div>
-                          <div className="text-xs text-text-muted mt-0.5">会话 #{String(s.session_id)} · {Number(s.event_count)} 事件</div>
-                        </div>
-                      </div>
-                      <span className="text-xs text-text-muted shrink-0">{fmtDate(s.last_event_at)}</span>
-                    </div>
-                  </Link>
-                ))
-              )}
-              {!loadingSessions && sessions.length > 0 && (
-                <div className="flex justify-center">
-                  <Link href="/user/chat/history" className="btn-secondary text-sm py-2 inline-flex items-center gap-1.5">
-                    全部会话 <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ── 定时任务 ── */}
+          {tab === 'market' && <MarketTab agents={allAgents} loading={loadingAgents} />}
+          {tab === 'my' && <MyAgentsTab agents={myAgents} loading={loadingAgents} />}
+          {tab === 'chat' && <ChatTab sessions={sessions} loading={loadingSessions} agentName={agentName} />}
           {tab === 'schedules' && (
-            <div className="space-y-3">
-              {loadingSchedules ? (
-                <div className="flex items-center justify-center py-16"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
-              ) : schedulesError ? (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-400">{schedulesError}</div>
-              ) : schedules.length === 0 ? (
-                <div className="text-center py-16 glass-card">
-                  <CalendarClock className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-                  <p className="text-text-secondary mb-4">还没有定时任务</p>
-                  <Link href="/user/schedules" className="btn-primary text-sm inline-block"><Plus className="w-4 h-4" /> 新建定时任务</Link>
-                </div>
-              ) : (
-                schedules.map(s => (
-                  <div key={s.id} className="glass-card glass-card-hover p-4">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-yellow-400/10 flex items-center justify-center flex-shrink-0">
-                          <CalendarClock className="w-4 h-4 text-yellow-400" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-medium text-sm truncate">{s.title || `定时任务 #${s.id}`}</div>
-                          <div className="text-xs text-text-muted line-clamp-1 mt-0.5">
-                            Agent: {agentName(s.agent_id)} · {s.schedule_type === 'interval' ? `每 ${Math.round((s.interval_seconds || 0) / 3600)} 小时` : `一次 ${fmtDate(s.run_at)}`}
-                          </div>
-                        </div>
-                      </div>
-                      <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${s.enabled ? 'bg-green-400/10 text-green-400' : 'bg-text-muted/10 text-text-muted'}`}>
-                        {s.enabled ? '已启用' : '已停用'}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              )}
-              {!loadingSchedules && !schedulesError && schedules.length > 0 && (
-                <div className="flex justify-center">
-                  <Link href="/user/schedules" className="btn-secondary text-sm py-2 inline-flex items-center gap-1.5">
-                    管理定时任务 <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              )}
-            </div>
+            <SchedulesTab schedules={schedules} loading={loadingSchedules} error={schedulesError} agentName={agentName} />
           )}
-
-          {/* ── 订阅 ── */}
           {tab === 'subscriptions' && (
-            <div className="space-y-3">
-              {loadingSubs ? (
-                <div className="flex items-center justify-center py-16"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
-              ) : (subscriptions?.length ?? 0) === 0 ? (
-                <div className="text-center py-16 glass-card">
-                  <CreditCard className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-                  <p className="text-text-secondary mb-4">还没有订阅</p>
-                  <Link href="/marketplace" className="btn-primary text-sm inline-block">浏览 Agent 并订阅</Link>
-                </div>
-              ) : (
-                subscriptions!.map(sub => (
-                  <div key={sub.subscriptionId.toString()} className="glass-card glass-card-hover p-4">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-green-400/10 flex items-center justify-center flex-shrink-0">
-                          <CreditCard className="w-4 h-4 text-green-400" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-medium text-sm truncate">{agentName(Number(sub.agentId))}</div>
-                          <div className="text-xs text-text-muted mt-0.5">
-                            {Number(sub.totalPaid) > 0 ? `已付 ${(Number(sub.totalPaid) / 1e18).toFixed(4)} OXA` : '订阅'} · 到期 {new Date(Number(sub.endDate) * 1000).toLocaleDateString()}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 shrink-0">
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${sub.isActive ? 'bg-green-400/10 text-green-400' : 'bg-text-muted/10 text-text-muted'}`}>
-                          {sub.isActive ? '有效' : '已过期'}
-                        </span>
-                        <Link href={`/user/chat/${Number(sub.agentId)}`} className="btn-primary text-xs py-1.5 px-3"><MessageSquare className="w-3.5 h-3.5" /> 对话</Link>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-              {!loadingSubs && (subscriptions?.length ?? 0) > 0 && (
-                <div className="flex justify-center">
-                  <Link href="/user/subscriptions" className="btn-secondary text-sm py-2 inline-flex items-center gap-1.5">
-                    管理订阅 <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              )}
-            </div>
+            <SubscriptionsTab subscriptions={subscriptions} loading={loadingSubs} agentName={agentName} />
           )}
         </div>
       </main>

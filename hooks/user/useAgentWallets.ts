@@ -56,12 +56,12 @@ export function useAgentWallets(accessToken: string | null) {
 
   useEffect(() => { load() }, [load])
 
-  /** 绑定 MPC 钱包到自有 agent */
+  /** 绑定 MPC 钱包到自有 agent（chain 由服务端默认，多链时再扩展） */
   const bind = useCallback(async (agentId: number, email: string, walletAddress: string) => {
     const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ agentId, email, walletAddress, chain: 'oxachain' }),
+      body: JSON.stringify({ agentId, email, walletAddress }),
     })
     const data = await res.json() as { error?: string }
     if (!res.ok) throw new Error(data.error || 'Bind failed')
