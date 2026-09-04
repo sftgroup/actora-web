@@ -7,6 +7,8 @@ import { useOnChainAgentRegistry as useAgentRegistry } from '@/components/agent/
 import { packAgentForPublish, encryptPayload, generateAesKey } from '@agentxv2/sdk/core'
 import type { AgentPayload, AgentPrivatePayload, EncryptedPayload, PackResult } from '@agentxv2/sdk/core'
 import { makeEmptyForm, type AgentForm } from './types'
+import { useGatewayAuth } from '@/hooks/useGatewayAuth'
+import { GATEWAY_URL } from '@/lib/gateway'
 
 interface StudioCtx {
   form: AgentForm
@@ -28,8 +30,10 @@ interface StudioCtx {
 const StudioCtx = createContext<StudioCtx | null>(null)
 
 export function StudioProvider({ children }: { children: ReactNode }) {
-  const { isConnected } = useAccount()
+  const { isConnected, address } = useAccount()
   const { registerAgentWithMetadata, isConfirming } = useAgentRegistry()
+  // 中心化发布需要 Gateway JWT（注册用户 access_token）；lazy 触发，避免进页面就弹签名。
+  const { accessToken, isLoading: authLoading, isAuthenticated: isGatewayAuth, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
 
   const [form, setForm] = useState<AgentForm>(makeEmptyForm())
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -48,10 +52,68 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }
   const removeSkill = (i: number) => setForm(prev => ({ ...prev, skills: prev.skills.filter((_, idx) => idx !== i) }))
 
+  // ── 中心化发布：POST /api/v1/agents/central（owner = JWT 钱包），并建默认周期计划 ──
+  const publishCentral = useCallback(async () => {
+    if (!isConnected || !address) throw new Error('Wallet not connected')
+    if (!isGatewayAuth || !accessToken) {
+      setError('请先完成钱包签名（Gateway 认证）后再发布')
+      throw new Error('Gateway authentication required')
+    }
+    const priceWei = BigInt(Math.floor(Number(form.price || '0') * 1e18)).toString()
+    const base = GATEWAY_URL
+    const res = await fetch(`${base}/api/v1/agents/central`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        name: form.name,
+        description: form.description,
+        tags: form.tags,
+        capabilities: ['chat', 'mcp'],
+        skills: form.skills.map(s => s.name),
+        category: form.category || 'other',
+      }),
+    })
+    const data = await res.json().catch(() => null) as { agent?: { id: number } } | null
+    if (!res.ok || !data?.agent) {
+      throw new Error((data as unknown as { error?: string } | null)?.error || `中央发布失败: HTTP ${res.status}`)
+    }
+    const agentId = data.agent.id
+    // 默认周期计划（与链上订阅同一付费通道：x402 周期支付）。
+    const planRes = await fetch(`${base}/api/v1/agents/central/${agentId}/plans`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ priceWei, period: form.planPeriod }),
+    })
+    if (!planRes.ok) {
+      const body = await planRes.json().catch(() => null) as { error?: string } | null
+      throw new Error(body?.error || '创建订阅计划失败')
+    }
+    return { agentId }
+  }, [isConnected, address, isGatewayAuth, accessToken, form])
+
   const publish = useCallback(async () => {
-    console.log('[Studio] publish() called, isConnected:', isConnected, 'form.name:', form.name)
+    console.log('[Studio] publish() called, isConnected:', isConnected, 'form.name:', form.name, 'method:', form.publishMethod)
     setPublishing(true); setError(null)
     try {
+      // 仅中心化：不发布在链上，直接走 Gateway 注册 + 默认周期计划。
+      if (form.publishMethod === 'central') {
+        if (!isGatewayAuth && !authLoading) {
+          // 触发钱包签名以获取 access_token，然后再发布。
+          await authenticate()
+          throw new Error('签名完成，请再次点击发布')
+        }
+        const { agentId } = await publishCentral()
+        setTxHash(`central-${agentId}`)
+        setIpfsHash(null)
+        return
+      }
+
       const tagList = form.tags
       console.log('[Studio] tagList:', tagList, 'skills:', form.skills.length)
 
@@ -142,7 +204,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     } catch (e: any) {
       setError(e.message || 'Publish failed')
     } finally { setPublishing(false) }
-  }, [form, registerAgentWithMetadata])
+  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral])
 
   return (
     <StudioCtx.Provider value={{

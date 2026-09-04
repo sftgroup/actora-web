@@ -9,6 +9,7 @@ import { useAgentReputation, useReputation } from '@/components/agent/hooks/useR
 import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
 import { useSubscription, BillingPeriod } from '@/components/agent/hooks/useSubscription'
 import { useHasActiveSubscription } from '@/components/guard/SubscriptionGuard'
+import { useCentralSubscription } from '@/hooks/useCentralSubscription'
 import { useAccount } from 'wagmi'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -32,7 +33,10 @@ export default function AgentDetailPage() {
   const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(agentId)
   const { giveFeedback, isGivingFeedback } = useReputation()
   const { getAgentPlans, agentPlans, subscribe, isSubscribing, isConfirming, getUserSubscriptions } = useSubscription()
+  const { subscribeX402 } = useCentralSubscription()
   const { isValid: hasActiveSub, isLoading: isCheckingSub } = useHasActiveSubscription(agentId)
+
+  const isCentral = agentDetail?.source === 'central'
 
   const [activeTab, setActiveTab] = useState<'overview' | 'skills' | 'reviews' | 'pricing'>('overview')
   const [subscribingPlanId, setSubscribingPlanId] = useState<number | null>(null)
@@ -55,12 +59,17 @@ export default function AgentDetailPage() {
     try {
       const plan = agentPlans.find((p: any) => Number(p.planId) === planId)
       if (!plan) return
-      await subscribe(planId, plan.price > BigInt(0) ? plan.price : undefined)
+      if (isCentral) {
+        // 中心化 Agent：与链上相同的 x402 付费通道，按中心化计划价格 + 周期订阅。
+        await subscribeX402({ agentId, planId, priceWei: plan.price, period: plan.period })
+      } else {
+        await subscribe(planId, plan.price > BigInt(0) ? plan.price : undefined)
+      }
       setSubscribeSuccess(true)
       setTimeout(() => { getAgentPlans(agentId); getUserSubscriptions() }, 2000)
     } catch (e: any) { setSubscribeError(e.message || 'Subscription failed') }
     finally { setTimeout(() => setSubscribingPlanId(null), 2000) }
-  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId])
+  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402])
 
   const handleSubmitReview = async () => {
     if (reviewRating < 1) return
@@ -76,6 +85,14 @@ export default function AgentDetailPage() {
   const shortenAddress = (addr: string) => {
     if (!addr || addr.length < 10) return addr || ''
     return `${addr.slice(0, 6)}...${addr.slice(-4)}`
+  }
+
+  // 计划周期展示：链上计划用 billingPeriod 枚举，中心化计划用 period 字符串。
+  const planPeriodLabel = (plan: any): string => {
+    const periodStr = plan.period || BillingPeriod[plan.billingPeriod]?.toLowerCase() || ''
+    if (!periodStr) return 'period'
+    const map: Record<string, string> = { day: 'day', week: 'week', month: 'month', year: 'year', daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }
+    return map[periodStr] || periodStr
   }
 
   if (isLoadingAgent) return <AppLayout><div className="flex items-center justify-center py-32"><Brain className="w-8 h-8 text-text-muted animate-spin" /></div></AppLayout>
@@ -116,6 +133,7 @@ export default function AgentDetailPage() {
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="flex items-center gap-1 text-yellow-400"><Star className="w-3.5 h-3.5 fill-current" /> {rating} ({count} {t('agentDetail.reviews')})</span>
                 {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || 'OXA'}{price.type === 'subscription' ? '/mo' : '/use'}</span>}
+                {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">中心化</span>}
                 {tags.slice(0, 5).map((t: string) => <span key={t} className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t}</span>)}
                 {hasActiveSub && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-400/10 text-green-400"><CheckCircle className="w-3 h-3" /> {t('agentDetail.subscribed')}</span>}
               </div>
@@ -314,11 +332,15 @@ export default function AgentDetailPage() {
                 const planId = Number(plan.planId)
                 const isLoading = (isSubscribing || isConfirming) && planId === subscribingPlanId
                 const label = hasActiveSub ? t('agentDetail.alreadySubscribed') : isLoading ? t('agentDetail.confirming') : !isConnected ? t('agentDetail.connectWallet') : t('agentDetail.subscribe')
+                const periodLabel = planPeriodLabel(plan)
                 return (
                   <div key={planId} className="glass-card glass-card-hover p-6">
-                    <h3 className="font-semibold mb-2">{plan.name || `${BillingPeriod[plan.billingPeriod]}`}</h3>
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="font-semibold">{plan.name || (isCentral ? 'Central Plan' : 'Subscription')}</h3>
+                      {isCentral && <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.centralBadge') || 'Central'}</span>}
+                    </div>
                     <div className="text-3xl font-bold mb-1">{Number(plan.price) / 1e18} ETH</div>
-                    <div className="text-xs text-text-muted mb-4">per {BillingPeriod[plan.billingPeriod]?.toLowerCase() || 'period'}</div>
+                    <div className="text-xs text-text-muted mb-4">per {periodLabel}</div>
                     <button onClick={() => handleSubscribe(planId)} disabled={hasActiveSub || isLoading || !isConnected}
                       className={`w-full py-2 text-sm rounded-xl transition-colors disabled:opacity-40 ${hasActiveSub ? 'bg-green-400/20 border border-green-400/20 text-green-400' : 'btn-primary'}`}>
                       {isLoading ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}{label}

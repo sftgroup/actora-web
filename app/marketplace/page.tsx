@@ -16,7 +16,7 @@ export default function MarketplacePage() {
   const pageSize = 12
 
   const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(pageSize, currentPage)
-  const { filteredAgents, availableTags, availableCategories, filters, setQuery, setTags, setCategory, setSortBy, resetFilters, hasActiveFilters, resultStats } = useAgentSearch(agents)
+  const { filteredAgents, availableTags, availableCategories, filters, setQuery, setTags, setCategory, setSource, setSortBy, resetFilters, hasActiveFilters, resultStats } = useAgentSearch(agents)
   const { ratings } = useAgentRatings(filteredAgents.map(a => a.id))
   const totalPages = Math.max(1, Math.ceil(totalAgents / pageSize))
 
@@ -78,6 +78,20 @@ export default function MarketplacePage() {
             <button key={cat} onClick={() => setCategory(cat)}
               className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${filters.category === cat ? 'bg-accent-purple/20 text-accent-purple border-accent-purple/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
               {CATEGORY_LABELS[cat] || cat}
+            </button>
+          ))}
+        </div>
+
+        {/* Publish-source tabs (chain vs centralized) */}
+        <div className="flex flex-wrap items-center gap-2 justify-center">
+          {([
+            { id: 'all' as const, label: '全部方式' },
+            { id: 'chain' as const, label: '链上发布' },
+            { id: 'central' as const, label: '中心化' },
+          ]).map(s => (
+            <button key={s.id} onClick={() => setSource(s.id)}
+              className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${filters.source === s.id ? 'bg-accent-cyan/20 text-accent-cyan border-accent-cyan/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
+              {s.label}
             </button>
           ))}
         </div>
@@ -149,6 +163,9 @@ export default function MarketplacePage() {
                     <Brain className="w-6 h-6 text-accent-purple" />
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {agent.source === 'central' && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">中心化</span>
+                    )}
                     <span className="text-xs px-2 py-0.5 rounded-full bg-white/8 text-text-secondary">
                       {CATEGORY_LABELS[agent.metadata?.category || 'other'] || agent.metadata?.category || '其他'}
                     </span>

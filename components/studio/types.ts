@@ -24,11 +24,19 @@ export type AgentForm = {
   name: string; description: string; prompt: string; tags: string[]
   category: string
   pricingType: 'subscription' | 'per-use'; price: string
+  /** 发布方式：链上发布（NFT/on-chain plan）或仅中心化（off-chain central_plans）。 */
+  publishMethod: 'chain' | 'central'
+  /** 中心化计划的订阅周期（day/week/month/year，仅 publishMethod='central'）。 */
+  planPeriod: 'day' | 'week' | 'month' | 'year'
   skills: Skill[]
 }
 
 export function makeEmptyForm(): AgentForm {
-  return { name: '', description: '', prompt: '', tags: [], category: '', pricingType: 'subscription', price: '', skills: [] }
+  return {
+    name: '', description: '', prompt: '', tags: [], category: '',
+    pricingType: 'subscription', price: '', publishMethod: 'chain', planPeriod: 'month',
+    skills: [],
+  }
 }
 
 export const validateBasics = (form: AgentForm): Record<string, string> => {

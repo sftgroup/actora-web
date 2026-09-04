@@ -1,7 +1,11 @@
 // components/guard/SubscriptionGuard.tsx — Universal subscription gate
 //
 // Wraps any page/component that requires an active subscription to access.
-// Checks on-chain with SubscriptionManager.hasActiveSubscription(address, agentId).
+//   - Chain agents (id > 0): SubscriptionManager.hasActiveSubscription(address, agentId)
+//   - Central agents (id < 0): Gateway /api/v1/chain/check-subscription
+//     (resolveAccess — off-chain fiat/x402 records first, then on-chain),
+//     so a central subscription bought through the same x402 channel unlocks
+//     the same chat/task flow with no code change on the caller side.
 //
 // Usage:
 //   <SubscriptionGuard agentId={5}>
@@ -21,6 +25,21 @@ import { AlertCircle, Lock, Loader2, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { SUBSCRIPTION_MANAGER_ADDRESS } from '@/lib/contract-addresses'
+import { GATEWAY_URL } from '@/lib/gateway'
+
+/** 中心化 Agent（负 ID）订阅检查：走网关 resolveAccess（链下 fiat/x402 优先）。 */
+async function checkCentralSubscription(subscriber: string, agentId: number): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${GATEWAY_URL}/api/v1/chain/check-subscription?subscriber=${encodeURIComponent(subscriber)}&agentId=${agentId}`
+    )
+    if (!res.ok) return false
+    const data = await res.json() as { active?: boolean }
+    return data.active === true
+  } catch {
+    return false
+  }
+}
 
 // ── Context ────────────────────────────────────────────────────────────────
 
@@ -74,7 +93,7 @@ export function SubscriptionGuard({
   const subscriber = subscriberOverride ?? address
 
   const checkSubscription = useCallback(async () => {
-    if (!subscriber || !publicClient || !isConnected) {
+    if (!subscriber || !isConnected) {
       setIsValid(false)
       setIsLoading(false)
       return
@@ -84,6 +103,16 @@ export function SubscriptionGuard({
     setError(null)
 
     try {
+      // Centralized agents (negative ID) have no on-chain token — the access
+      // record lives in fiat_subscriptions (x402 rail), resolved by the Gateway.
+      if (agentId < 0) {
+        setIsValid(await checkCentralSubscription(subscriber, agentId))
+        return
+      }
+      if (!publicClient) {
+        setIsValid(false)
+        return
+      }
       const result = await publicClient.readContract({
         address: SUBSCRIPTION_MANAGER_ADDRESS,
         abi: SUBSCRIPTION_MANAGER_ABI,
@@ -181,12 +210,26 @@ export function useHasActiveSubscription(agentId: number) {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    if (!address || !publicClient || !isConnected) {
+    if (!address || !isConnected) {
       setIsValid(false)
       setIsLoading(false)
       return
     }
     setIsLoading(true)
+    // Centralized agents (negative ID) — access resolved by the Gateway
+    // (off-chain fiat/x402 records first, then on-chain contract).
+    if (agentId < 0) {
+      checkCentralSubscription(address, agentId)
+        .then(setIsValid)
+        .catch(() => setIsValid(false))
+        .finally(() => setIsLoading(false))
+      return
+    }
+    if (!publicClient) {
+      setIsValid(false)
+      setIsLoading(false)
+      return
+    }
     publicClient
       .readContract({
         address: SUBSCRIPTION_MANAGER_ADDRESS,

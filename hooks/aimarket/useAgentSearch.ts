@@ -9,6 +9,7 @@ export interface SearchFilters {
   tags: string[]
   category: string // '' = all
   pricingType: 'all' | 'subscription' | 'pay_per_use'
+  source: 'all' | 'chain' | 'central'
   sortBy: 'newest' | 'oldest' | 'name' | 'name_desc'
 }
 
@@ -22,6 +23,7 @@ export interface UseAgentSearchReturn {
   setTags: (tags: string[]) => void
   setCategory: (category: string) => void
   setPricingType: (type: SearchFilters['pricingType']) => void
+  setSource: (source: SearchFilters['source']) => void
   setSortBy: (sortBy: SearchFilters['sortBy']) => void
   resetFilters: () => void
   hasActiveFilters: boolean
@@ -38,6 +40,7 @@ export function useAgentSearch(agents: AgentInfo[]): UseAgentSearchReturn {
     tags: [],
     category: '',
     pricingType: 'all',
+    source: 'all',
     sortBy: 'newest'
   })
 
@@ -51,13 +54,18 @@ export function useAgentSearch(agents: AgentInfo[]): UseAgentSearchReturn {
         // 修复：允许没有元数据的Agent显示
         if (!agent.isLoaded || agent.hasError) return false
 
-        const { query, tags, category, pricingType } = filters
+        const { query, tags, category, pricingType, source } = filters
         const metadata = agent.metadata
 
         // 应用类别过滤 — agents without a category are only shown under "all"/"other"
         if (category && category !== 'all') {
           const cat = metadata?.category || 'other'
           if (cat !== category) return false
+        }
+
+        // 发布方式过滤：链上 / 仅中心化
+        if (source !== 'all') {
+          if ((agent.source ?? 'chain') !== source) return false
         }
 
         // 文本搜索 - 修复：允许通过ID搜索没有元数据的Agent
@@ -177,6 +185,11 @@ export function useAgentSearch(agents: AgentInfo[]): UseAgentSearchReturn {
     setFilters(prev => ({ ...prev, pricingType }))
   }, [])
 
+  // 更新发布方式过滤
+  const setSource = useCallback((source: SearchFilters['source']) => {
+    setFilters(prev => ({ ...prev, source }))
+  }, [])
+
   // 更新排序方式
   const setSortBy = useCallback((sortBy: SearchFilters['sortBy']) => {
     setFilters(prev => ({ ...prev, sortBy }))
@@ -189,6 +202,7 @@ export function useAgentSearch(agents: AgentInfo[]): UseAgentSearchReturn {
       tags: [],
       category: '',
       pricingType: 'all',
+      source: 'all',
       sortBy: 'newest'
     })
   }, [])
@@ -198,7 +212,8 @@ export function useAgentSearch(agents: AgentInfo[]): UseAgentSearchReturn {
     return filters.query !== '' || 
            filters.tags.length > 0 || 
            filters.category !== '' || 
-           filters.pricingType !== 'all'
+           filters.pricingType !== 'all' ||
+           filters.source !== 'all'
   }, [filters])
 
   // 结果统计 - 修复：统计所有已加载的Agent
@@ -220,6 +235,7 @@ export function useAgentSearch(agents: AgentInfo[]): UseAgentSearchReturn {
     setTags,
     setCategory,
     setPricingType,
+    setSource,
     setSortBy,
     resetFilters,
     hasActiveFilters,

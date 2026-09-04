@@ -28,6 +28,34 @@ export default function BasicsPage() {
     <>
       <div className="glass-card p-6 space-y-5">
         <h2 className="text-lg font-semibold">{t('studio.basicsTitle')}</h2>
+        {/* 发布方式：链上发布（NFT）或仅中心化（off-chain，不发布在链上） */}
+        <div>
+          <label className="text-sm text-text-secondary mb-2 block">发布方式</label>
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => setForm({...form, publishMethod: 'chain'})}
+              className={`p-4 rounded-xl border text-left transition-colors ${form.publishMethod === 'chain' ? 'border-accent-purple bg-accent-purple/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
+              <div className="text-sm font-medium mb-1">链上发布</div>
+              <div className="text-xs text-text-muted">注册为链上 Agent（NFT + on-chain plan）</div>
+            </button>
+            <button type="button" onClick={() => setForm({...form, publishMethod: 'central'})}
+              className={`p-4 rounded-xl border text-left transition-colors ${form.publishMethod === 'central' ? 'border-accent-cyan bg-accent-cyan/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
+              <div className="text-sm font-medium mb-1">仅中心化</div>
+              <div className="text-xs text-text-muted">不发布在链上，走中心化市场（x402 周期订阅）</div>
+            </button>
+          </div>
+          {form.publishMethod === 'central' && (
+            <div className="mt-3 flex items-center gap-3">
+              <label className="text-sm text-text-secondary">默认订阅周期</label>
+              <select value={form.planPeriod}
+                onChange={e => setForm({ ...form, planPeriod: e.target.value as typeof form.planPeriod })}
+                className="px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm text-text-secondary focus:outline-none focus:border-accent-cyan/40">
+                {(['day', 'week', 'month', 'year'] as const).map(p => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
         <div className="space-y-4">
           <div>
             <label className="text-sm text-text-secondary mb-1.5 block">{t('studio.nameLabel')}</label>

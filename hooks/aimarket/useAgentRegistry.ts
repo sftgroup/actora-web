@@ -5,6 +5,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { GATEWAY_URL } from '@/lib/gateway'
 
+export interface AgentPlan {
+  planId: number
+  price: string
+  period: string
+  payToken: string
+  isActive: boolean
+  trialDays: number
+  creator: string
+}
+
 export interface AgentInfo {
   id: number
   owner: string
@@ -18,6 +28,8 @@ export interface AgentInfo {
   updated_at?: string
   token_uri?: string
   metadata_json?: Record<string, unknown>
+  source?: 'chain' | 'central'
+  subscriptionPlans?: AgentPlan[]
   // compatibility
   metadata?: { name: string; description: string; tags: string[]; category?: string; capabilities: string[]; pricing?: { type: string; amount: string; currency?: string } }
   isLoaded: boolean
@@ -39,6 +51,7 @@ export interface UseAgentRegistryReturn {
 }
 
 function mapAgent(row: any): AgentInfo {
+  const plans: AgentPlan[] = Array.isArray(row.subscriptionPlans) ? row.subscriptionPlans : []
   return {
     id: row.id,
     owner: row.owner,
@@ -52,6 +65,8 @@ function mapAgent(row: any): AgentInfo {
     updated_at: row.updated_at,
     token_uri: row.token_uri,
     metadata_json: row.metadata_json,
+    source: row.source === 'central' ? 'central' : 'chain',
+    subscriptionPlans: plans,
     metadata: {
       name: row.name,
       description: row.description,
@@ -62,7 +77,7 @@ function mapAgent(row: any): AgentInfo {
     isLoaded: true,
     hasError: false,
     status: 'success',
-    hasSubscriptionPlans: false,
+    hasSubscriptionPlans: plans.length > 0,
   }
 }
 
@@ -127,7 +142,7 @@ export function useAgentDetail(agentId: number) {
   return useQuery({
     queryKey: ['agent', 'gateway', 'detail', agentId],
     queryFn: async () => {
-      if (!agentId || agentId <= 0) return null
+      if (agentId === 0) return null
       const res = await fetch(`${GATEWAY_URL}/api/v1/agents/${agentId}`)
       if (!res.ok) {
         if (res.status === 404) return null
@@ -136,7 +151,7 @@ export function useAgentDetail(agentId: number) {
       const row = await res.json()
       return mapAgent(row)
     },
-    enabled: !!agentId && agentId > 0,
+    enabled: agentId !== 0,
     staleTime: 60_000,
     retry: 1,
   })
