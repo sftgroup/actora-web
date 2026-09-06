@@ -33,7 +33,7 @@ export default function BasicsPage() {
           <label className="text-sm text-text-secondary mb-2 block">发布方式</label>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={() => setForm({...form, publishMethod: 'chain'})}
-              className={`p-4 rounded-xl border text-left transition-colors ${form.publishMethod === 'chain' ? 'border-accent-purple bg-accent-purple/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
+              className={`p-4 rounded-xl border text-left transition-colors ${form.publishMethod === 'chain' ? 'border-accent-blue bg-accent-blue/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
               <div className="text-sm font-medium mb-1">链上发布</div>
               <div className="text-xs text-text-muted">注册为链上 Agent（NFT + on-chain plan）</div>
             </button>
