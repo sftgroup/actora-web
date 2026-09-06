@@ -9,9 +9,9 @@ import { MessageBubble } from '@/components/chat/MessageBubble'
 import { ModelSelector } from '@/components/chat/ModelSelector'
 import { TaskCard } from '@/components/chat/TaskCard'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
-import { useAgentRunner } from '@agentxv2/sdk/react'
-import { AgentLoop, OpenAIProvider } from '@agentxv2/sdk'
-import type { RunnableSkill, ToolCallStart, ToolCallResult } from '@agentxv2/sdk'
+import { useAgentRunner } from '@actora/sdk/react'
+import { AgentLoop, OpenAIProvider } from '@actora/sdk'
+import type { RunnableSkill, ToolCallStart, ToolCallResult } from '@actora/sdk'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useAgentChat, type ChatMessage, type OnChainApprovalPayload } from '@/hooks/useAgentChat'
 import { OnchainApprovalModal } from '@/components/a2a/OnchainApprovalModal'
@@ -142,7 +142,7 @@ export default function ChatPage() {
 
   // ── Init chat session (R1): capability probe (P9) + session/task restore ──
   const sessionKey = gatewayCtx?.tenant?.wallet_address
-    ? `agentx-chat-session-${agentId}-${gatewayCtx.tenant.wallet_address.toLowerCase()}`
+    ? `actora-chat-session-${agentId}-${gatewayCtx.tenant.wallet_address.toLowerCase()}`
     : undefined
 
   useEffect(() => {

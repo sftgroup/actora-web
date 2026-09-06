@@ -37,7 +37,7 @@ function AgentChatPane({ agent, accessToken }: {
     tasks, initSession, cancelTask,
   } = useAgentChat()
 
-  const sessionKey = `agentx-panel-chat-${agent.id}`
+  const sessionKey = `actora-panel-chat-${agent.id}`
   const [initDone, setInitDone] = useState(false)
 
   // 初始化会话（能力探测 + 会话/任务恢复）

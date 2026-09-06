@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
-// AgentX — AgentWalletSessionKeyCard（C-4 用户侧 Session Key 免确认授权）
+// Actora — AgentWalletSessionKeyCard（C-4 用户侧 Session Key 免确认授权）
 // ---------------------------------------------------------------------------
 // 与 A2A 任务卡的 SessionKeyAuthorizeCard 同源流程（AItrader REQ-1/REQ-2），但
-// 不绑定具体任务：用户为「Agent 支付钱包」做一次通用授权（仅允许向 AgentX payTo
+// 不绑定具体任务：用户为「Agent 支付钱包」做一次通用授权（仅允许向 Actora payTo
 // 转账、纯 value、限额 maxPerTx=1/maxTotal 自选、有效期 30 天）并一次性 fund
 // sessionAddress。之后任意委派余额不足时，Gateway 自动经 session-key 引擎代签
 // 转账 payTo → 入账 → 扣费放行，无需再手动预存。
@@ -52,7 +52,7 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
       </div>
       <p className="text-xs text-text-muted leading-relaxed">
         一次性授权 + 充值预算后，自有 Agent 委派任务余额不足时由平台自动代付，无需再手动预存。
-        仅允许向 AgentX 收款钱包转账、限额定次、有效期 {SESSION_KEY_VALID_DAYS} 天。
+        仅允许向 Actora 收款钱包转账、限额定次、有效期 {SESSION_KEY_VALID_DAYS} 天。
       </p>
 
       {error && (

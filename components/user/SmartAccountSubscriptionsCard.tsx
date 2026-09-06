@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — SmartAccountSubscriptionsCard
+// Actora — SmartAccountSubscriptionsCard
 // ---------------------------------------------------------------------------
 // Auto-renew 续订产生的链上订阅归属智能账户（Kernel，ERC-4337 msg.sender），
 // EOA 的 getUserSubscriptions 查不到。此卡片基于 gateway 的 auto-renew 登记

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — usePartnerGatewayAuth Hook (R19.1)
+// Actora — usePartnerGatewayAuth Hook (R19.1)
 // ---------------------------------------------------------------------------
 // B-end wallet auth → Gateway JWT with intent='partner'.
 // First sign-in auto-provisions a kind='partner' tenant (NO free plan, hashed

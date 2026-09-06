@@ -1,10 +1,10 @@
-/* AgentX — PWA Service Worker
+/* Actora — PWA Service Worker
  * 离线缓存策略:
  *  - install: 预缓存核心资源
  *  - 静态资源(同源、非导航 GET): cache-first,失败时回源并写入缓存
  *  - 导航请求: network-first,离线时回退到缓存,最后回退到预缓存的首页
  */
-const CACHE_NAME = 'agentx-cache-v1'
+const CACHE_NAME = 'actora-cache-v1'
 
 const PRECACHE_URLS = [
   '/',

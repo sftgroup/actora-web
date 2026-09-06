@@ -135,7 +135,7 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
               {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />} {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="text-[11px] text-text-muted mt-2">Set this as <span className="font-mono text-text-secondary">AGENTX_CONVERSATION_API_KEY</span> in the caller's environment (with <span className="font-mono text-text-secondary">{form.gateway_url || 'gateway_url'}</span> as <span className="font-mono text-text-secondary">AGENTX_GATEWAY_URL</span>).</p>
+          <p className="text-[11px] text-text-muted mt-2">Set this as <span className="font-mono text-text-secondary">ACTORA_CONVERSATION_API_KEY</span> in the caller's environment (with <span className="font-mono text-text-secondary">{form.gateway_url || 'gateway_url'}</span> as <span className="font-mono text-text-secondary">ACTORA_GATEWAY_URL</span>).</p>
         </div>
       )}
 

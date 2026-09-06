@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — AutoRenewCard (ERC-4337 session-key auto-renew)
+// Actora — AutoRenewCard (ERC-4337 session-key auto-renew)
 // ---------------------------------------------------------------------------
 // One-time authorize (Kernel enable UserOp, signed with raw eth_sign of the
 // enable digest) → Gateway renews the chain subscription with the session key.

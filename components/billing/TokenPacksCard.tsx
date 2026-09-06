@@ -1,4 +1,4 @@
-// components/billing/TokenPacksCard.tsx — 超额 token 包卡片（AGENTX_CHARGING_PLAN §7.1）
+// components/billing/TokenPacksCard.tsx — 超额 token 包卡片（ACTORA_CHARGING_PLAN §7.1）
 // 套餐配额耗尽后的弹性用量：展示活跃余额 + 三档规格购买 + 已购列表。
 'use client'
 

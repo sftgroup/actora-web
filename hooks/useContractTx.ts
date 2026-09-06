@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — useContractTx Hook
+// Actora — useContractTx Hook
 // ---------------------------------------------------------------------------
 // 统一的合约交易确认状态机。替代各 hook / 组件内重复的
 //   useState<transactionHash> + useWaitForTransactionReceipt

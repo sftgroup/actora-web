@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 
 const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
-const MPC_APP_KEY = 'agentx-mpc-pay-app'
+const MPC_APP_KEY = 'actora-mpc-pay-app'
 
 function loadAppliedWallet(): { email: string; address: string } | null {
   if (typeof window === 'undefined') return null

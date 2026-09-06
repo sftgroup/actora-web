@@ -345,7 +345,7 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
           <div className="w-9 h-9 rounded-xl bg-accent-cyan/10 flex items-center justify-center"><Key className="w-5 h-5 text-accent-cyan" /></div>
           <div>
             <h2 className="font-semibold">Platform API Key</h2>
-            <p className="text-xs text-text-muted">Connect wallet to view your AgentX API key</p>
+            <p className="text-xs text-text-muted">Connect wallet to view your Actora API key</p>
           </div>
         </div>
         <p className="text-sm text-text-muted">Sign in with your wallet to access your API key for programmatic API calls.</p>

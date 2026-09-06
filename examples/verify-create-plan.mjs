@@ -1,11 +1,11 @@
 // examples/verify-create-plan.mjs
 // On-chain verification: create a small test subscription plan on OxaChain L1
 // with the local test wallet, then read it back. Run from the frontend/ dir
-// (resolves @agentxv2/sdk + viem from its node_modules):
+// (resolves @actora/sdk + viem from its node_modules):
 //   node examples/verify-create-plan.mjs
 import { createPublicClient, createWalletClient, http, defineChain, parseEther } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { SubscriptionManager } from '@agentxv2/sdk'
+import { SubscriptionManager } from '@actora/sdk'
 import fs from 'fs'
 
 const oxa = defineChain({

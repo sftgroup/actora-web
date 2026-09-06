@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — CreateTaskPanel Component
+// Actora — CreateTaskPanel Component
 // ---------------------------------------------------------------------------
 // A2A create-task form: pick agent, task type, input details, submit.
 // Owns its local form state; tx submission is delegated to the parent.

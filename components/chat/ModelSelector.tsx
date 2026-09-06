@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — ModelSelector Component
+// Actora — ModelSelector Component
 // ---------------------------------------------------------------------------
 // Dropdown to pick the chat model from platform models and tenant-owned keys.
 // Presentational: selection state lives in the parent.

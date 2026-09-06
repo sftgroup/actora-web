@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — AutoRenewCard L2 前端组件 vitest（对应 docs/test-cases-aa-auto-renew.md
+// Actora — AutoRenewCard L2 前端组件 vitest（对应 docs/test-cases-aa-auto-renew.md
 // 用例 91–109 + L12 自愈 / 充值 / resume / paused 展示等分支）
 // mock：wagmi（useAccount/useWalletClient/usePublicClient）、@/hooks/useGatewayAuth、
 // @/lib/auto-renew（API 层）、@/lib/gateway；viem 与 lucide-react 用真实实现。

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — PlanPickerCard (R19.3 / D11)
+// Actora — PlanPickerCard (R19.3 / D11)
 // ---------------------------------------------------------------------------
 // Reusable purchase picker for platform subscription tiers. Used by the B-end
 // console (/b) and the C-end Billing page (/user/billing). Funds the exact

@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
-// AgentX — KeyManageCard (R19.2)
+// Actora — KeyManageCard (R19.2)
 // ---------------------------------------------------------------------------
 // Platform API-key management for the B-end console. Keys are stored only as
 // SHA-256 hashes (R19.1) and shown exactly once at issuance — this card is the
-// recovery path: rotating mints a fresh agentx_ key and instantly kills the
+// recovery path: rotating mints a fresh actora_ key and instantly kills the
 // old one (api_key_hash replaced, plaintext cleared).
 // ---------------------------------------------------------------------------
 'use client'

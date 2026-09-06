@@ -1,4 +1,4 @@
-// app/agent/page.tsx — AgentX 桌面端 Agent 面板（C-5）
+// app/agent/page.tsx — Actora 桌面端 Agent 面板（C-5）
 // ---------------------------------------------------------------------------
 // 定位：纯 Agent 管理 + 工具使用。面板聚合 市场 / 我的 Agent / 对话 / 定时任务 /
 // 订阅 五大板块；钱包仅作为底层支付基础设施（入口收敛到「Agent 钱包」），
@@ -64,7 +64,7 @@ export default function AgentPanelPage() {
               <Hexagon className="w-4 h-4 text-white" strokeWidth={2} />
             </div>
             <div>
-              <div className="text-sm font-bold text-text-primary group-hover:text-accent-purple transition-colors">AgentX</div>
+              <div className="text-sm font-bold text-text-primary group-hover:text-accent-purple transition-colors">Actora</div>
               <div className="text-[10px] text-text-muted">Agent 面板</div>
             </div>
           </Link>

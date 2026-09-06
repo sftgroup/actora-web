@@ -22,7 +22,7 @@ export function Header() {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center ring-1 ring-white/10">
                 <Hexagon className="w-4.5 h-4.5 text-white" strokeWidth={2} />
               </div>
-              <span className="text-lg font-bold tracking-tight text-text-primary group-hover:text-accent-purple transition-colors">AgentX</span>
+              <span className="text-lg font-bold tracking-tight text-text-primary group-hover:text-accent-purple transition-colors">Actora</span>
             </Link>
             <nav className="hidden md:flex items-center gap-6 ml-4">
               <Link href="/marketplace" className="text-text-secondary hover:text-text-primary font-medium text-sm transition-colors">{t('header.marketplace')}</Link>

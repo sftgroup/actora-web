@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — TaskItem Component
+// Actora — TaskItem Component
 // ---------------------------------------------------------------------------
 // A single A2A task card: on-chain status, gateway processing status,
 // input/output details and complete action.

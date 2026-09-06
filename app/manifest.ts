@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'AgentX',
-    short_name: 'AgentX',
+    name: 'Actora',
+    short_name: 'Actora',
     description: 'Mint, trade, and use AI Agents on-chain. E2E encrypted, subscription-gated.',
     start_url: '/',
     display: 'standalone',

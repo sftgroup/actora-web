@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — PocketX MPC 服务客户端（v2）
+// Actora — PocketX MPC 服务客户端（v2）
 // ---------------------------------------------------------------------------
 // 对齐 pocketx-wallet/packages/mpc-server/server.js 的 v2 契约：
 //   POST /api/v2/mpc/send-code  { email }

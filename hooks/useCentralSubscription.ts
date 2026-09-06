@@ -6,7 +6,7 @@
 
 import { useAccount, useWalletClient, usePublicClient } from 'wagmi'
 import { useCallback } from 'react'
-import { SubscriptionManager, SubscriptionPayments } from '@agentxv2/sdk'
+import { SubscriptionManager, SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
 

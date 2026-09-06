@@ -1,4 +1,4 @@
-// AgentX — auto-renew Gateway 客户端 lib 单测（docs/test-cases-aa-auto-renew.md 用例 110）
+// Actora — auto-renew Gateway 客户端 lib 单测（docs/test-cases-aa-auto-renew.md 用例 110）
 // 覆盖 listAutoRenew / enableAutoRenew 的路径拼接、Authorization 头、
 // 错误映射 parseError（{error} 字段 vs HTTP 状态码兜底）。
 import { describe, it, expect, beforeEach, vi } from 'vitest'

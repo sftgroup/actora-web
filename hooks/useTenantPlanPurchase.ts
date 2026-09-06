@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — useTenantPlanPurchase Hook (R19.3 / D11)
+// Actora — useTenantPlanPurchase Hook (R19.3 / D11)
 // ---------------------------------------------------------------------------
 // B-end / C-end wallet purchase of a platform subscription tier through the
 // unified payments endpoint:

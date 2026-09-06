@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — ToolCallBubble Component
+// Actora — ToolCallBubble Component
 // ---------------------------------------------------------------------------
 // Collapsible tool call bubble showing tool name, input args, result/error.
 // ---------------------------------------------------------------------------

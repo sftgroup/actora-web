@@ -35,7 +35,7 @@ export function MobileNav() {
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
           <div className="absolute left-0 top-0 bottom-0 w-64 bg-bg border-r border-white/10 p-4 z-10">
             <div className="flex justify-between items-center mb-6">
-              <span className="font-semibold text-sm">AgentX</span>
+              <span className="font-semibold text-sm">Actora</span>
               <button onClick={() => setOpen(false)} className="p-1.5"><X className="w-4 h-4" /></button>
             </div>
             <nav>

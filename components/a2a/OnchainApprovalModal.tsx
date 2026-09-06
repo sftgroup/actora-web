@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — OnchainApprovalModal Component
+// Actora — OnchainApprovalModal Component
 // ---------------------------------------------------------------------------
 // Rail: onchain. The agent requested an auditable / settled A2A delegation in
 // the conversation; the USER's own wallet must create the task on-chain (they

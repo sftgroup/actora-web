@@ -50,8 +50,8 @@ export default function BusinessPage() {
               <ArrowLeft className="w-4 h-4" /> {t('b.backHome')}
             </Link>
             <div className="flex items-center gap-2">
-              {/* AgentX wordmark: hidden on small screens to save space */}
-              <span className="hidden sm:inline font-semibold tracking-tight">AgentX</span>
+              {/* Actora wordmark: hidden on small screens to save space */}
+              <span className="hidden sm:inline font-semibold tracking-tight">Actora</span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-purple/15 text-accent-purple border border-accent-purple/20 font-medium">
                 {t('b.forBusiness')}
               </span>
@@ -113,7 +113,7 @@ function SignInCard() {
           <Building2 className="w-7 h-7 text-accent-purple" />
         </div>
         <h1 className="heading-lg mb-2">
-          {t('b.buildOn')} <span className="gradient-text">AgentX</span>
+          {t('b.buildOn')} <span className="gradient-text">Actora</span>
         </h1>
         <p className="body text-text-secondary max-w-lg mx-auto">
           {t('b.signInSubtitle')}

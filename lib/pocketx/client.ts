@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
-// AgentX — @pocketx/sdk 白标客户端封装
+// Actora — @pocketx/sdk 白标客户端封装
 // ---------------------------------------------------------------------------
-// 统一入口：createMpcSigner（签名器）/ createAgentxPocketX（智能账户客户端）/
+// 统一入口：createMpcSigner（签名器）/ createActoraPocketX（智能账户客户端）/
 // signChallenge（Gateway 挑战签名）。
 // 铁律：不接触任何私钥 —— 签名全部委托 MPC 服务（PocketX aa-sdk MpcSigner）。
 //
@@ -29,7 +29,7 @@ import {
 import { encodeFunctionData } from 'viem'
 import type { Signer } from '@0xinfrax/aa-sdk'
 import { MPC_SERVICE_URL } from './config'
-import { AGENTX_BRAND } from './brand'
+import { ACTORA_BRAND } from './brand'
 
 /** 默认链（OxaChain 19505 生产链） */
 export const DEFAULT_CHAIN_ALIAS = 'oxachain'
@@ -75,7 +75,7 @@ export function createMpcSigner(address: string, email: string): Signer {
 }
 
 /**
- * Gateway 挑战签名。挑战为 ASCII 文本（agentx:auth:<ts>:<nonce>）：
+ * Gateway 挑战签名。挑战为 ASCII 文本（actora:auth:<ts>:<nonce>）：
  * aa-sdk MpcSigner 原样透传给 MPC 服务，服务端用 ethers.hashMessage 按 UTF-8
  * 文本做 EIP-191 personal_sign —— 与 Gateway 服务端 ethers.verifyMessage 语义一致，
  * 因此必须传入原始文本（不能先 hex 编码，否则双端哈希不一致）。
@@ -85,10 +85,10 @@ export async function signChallenge(signer: Signer, message: string): Promise<st
   return signer.signMessage(message as `0x${string}`)
 }
 
-/** 创建 AgentX 白标 PocketX 客户端（缺省 OxaChain 19505 生产链配置，零硬编码） */
-export function createAgentxPocketX(chainConfig: ChainAAConfig = resolveChainConfig()) {
+/** 创建 Actora 白标 PocketX 客户端（缺省 OxaChain 19505 生产链配置，零硬编码） */
+export function createActoraPocketX(chainConfig: ChainAAConfig = resolveChainConfig()) {
   return createPocketX({
-    brand: AGENTX_BRAND,
+    brand: ACTORA_BRAND,
     chainConfig,
   })
 }
@@ -103,7 +103,7 @@ export async function predictSmartAccount(
   salt?: bigint,
   chainConfig: ChainAAConfig = resolveChainConfig()
 ): Promise<string | null> {
-  const px = createAgentxPocketX(chainConfig)
+  const px = createActoraPocketX(chainConfig)
   if (!px.wallet) return null
   const address = await px.wallet.predictAddress({ owner: signer, salt: salt ?? BigInt(0) })
   return address

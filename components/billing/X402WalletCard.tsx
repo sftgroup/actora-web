@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — X402WalletCard (R19.2)
+// Actora — X402WalletCard (R19.2)
 // ---------------------------------------------------------------------------
 // Pay-per-request balance panel for the B-end console. Shows the on-ledger
 // x402 balance (x402_balances), the pay-to wallet and per-request price, and

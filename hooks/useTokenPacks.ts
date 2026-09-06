@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — useTokenPacks Hook (AGENTX_CHARGING_PLAN §7.1)
+// Actora — useTokenPacks Hook (ACTORA_CHARGING_PLAN §7.1)
 // ---------------------------------------------------------------------------
 // 超额 token 包：套餐配额耗尽后的弹性用量（扣费顺序 套餐配额 → token 包 → 429）。
 //   1. GET /api/v1/billing/token-packs → { catalog(含 priceWei), balance, packs }

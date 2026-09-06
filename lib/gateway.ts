@@ -1,12 +1,12 @@
 // ---------------------------------------------------------------------------
-// AgentX — Unified Gateway client
+// Actora — Unified Gateway client
 // ---------------------------------------------------------------------------
 // Single source of truth for the Gateway base URL and authenticated fetches.
 // All frontend Gateway access should import from here instead of reading
-// NEXT_PUBLIC_AGENTX_GATEWAY_URL directly.
+// NEXT_PUBLIC_ACTORA_GATEWAY_URL directly.
 // ---------------------------------------------------------------------------
 
-const RAW_GATEWAY_URL = process.env.NEXT_PUBLIC_AGENTX_GATEWAY_URL || ''
+const RAW_GATEWAY_URL = process.env.NEXT_PUBLIC_ACTORA_GATEWAY_URL || ''
 
 /** Canonical Gateway base URL — falls back to the default local Gateway. */
 export const GATEWAY_URL = RAW_GATEWAY_URL || 'http://localhost:3090'

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — PocketX 白标钱包（MPC 邮箱钱包）上下文
+// Actora — PocketX 白标钱包（MPC 邮箱钱包）上下文
 // ---------------------------------------------------------------------------
 // 全局单例：管理 MPC 邮箱钱包会话（email + owner EOA 地址），创建 MPC 签名器，
 // 预计算 Kernel 智能账户地址。会话仅持久化 email/address（不存任何私钥/签名）。
@@ -13,7 +13,7 @@ import type { ReactNode } from 'react'
 import type { ChainAAConfig } from '@0xinfrax/aa-sdk'
 import type { FeatureSet, Brand } from '@pocketx/sdk'
 import type { Signer } from '@/lib/pocketx/client'
-import { AGENTX_BRAND } from '@/lib/pocketx/brand'
+import { ACTORA_BRAND } from '@/lib/pocketx/brand'
 import {
   createMpcSigner,
   predictSmartAccount,
@@ -347,7 +347,7 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
     chainConfig,
     chains,
     features,
-    brand: AGENTX_BRAND,
+    brand: ACTORA_BRAND,
     sessions,
     isConnected: !!address,
     isLoading,

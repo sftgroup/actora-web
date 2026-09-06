@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — 浏览器安全 node:crypto shim
+// Actora — 浏览器安全 node:crypto shim
 // ---------------------------------------------------------------------------
 // @0xinfrax/aa-sdk 的 session-store.js 构建期引用了 node:crypto（randomBytes），
 // 仅用于 session-key 生成（浏览器端不使用）。此处用 Web Crypto 提供同形实现，

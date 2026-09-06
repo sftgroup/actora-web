@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — Auto-Renew (ERC-4337) Gateway client
+// Actora — Auto-Renew (ERC-4337) Gateway client
 // ---------------------------------------------------------------------------
 // Wraps the /api/v1/billing/auto-renew* endpoints. Auto-renew enables a smart
 // account (Kernel v3) with a session key so the Gateway can renew a chain

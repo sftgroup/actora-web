@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — useSessionKeyAuthorization Hook（Session Key 免确认授权 · 共享）
+// Actora — useSessionKeyAuthorization Hook（Session Key 免确认授权 · 共享）
 // ---------------------------------------------------------------------------
 // SessionKeyAuthorizeCard（A2A 任务卡）与 AgentWalletSessionKeyCard（Agent 支付
 // 钱包通用授权）同源的完整授权流程：
@@ -85,7 +85,7 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
     if (!walletClient || !info || !userAddress) return null
     if (!maxTotal || maxTotal < 1) { setError('请输入有效的预算（OXA 整数）'); return null }
     const payTo = payToProp || info.payTo
-    if (!payTo) { setError('AgentX 收款地址未配置'); return null }
+    if (!payTo) { setError('Actora 收款地址未配置'); return null }
 
     setError(null)
     setBusy(true)
@@ -127,7 +127,7 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
           message: {
             nonce,
             sessionAddress: sessionAddressLocal as `0x${string}`,
-            contracts: JSON.stringify([payTo]), // 仅允许向 AgentX payTo 转账
+            contracts: JSON.stringify([payTo]), // 仅允许向 Actora payTo 转账
             validUntil: BigInt(validUntil),
             maxPerTx: BigInt(1),                // 引擎 R-1：uint256 整数；作单笔安全上限
             maxTotal: BigInt(maxTotal),         // 累计限额（OXA 整数）

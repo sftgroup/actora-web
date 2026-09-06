@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
-// AgentX — SessionKeyAuthorizeCard Component
+// Actora — SessionKeyAuthorizeCard Component
 // ---------------------------------------------------------------------------
 // AItrader REQ-1/REQ-2：awaiting_payment 任务卡片里的「Session Key 自动扣费」入口。
-// 端用户一次性授权 x402-pay Session Key（仅允许向 AgentX payTo 转账、纯 value、
+// 端用户一次性授权 x402-pay Session Key（仅允许向 Actora payTo 转账、纯 value、
 // 限额定次、可撤销）并一次性 fund sessionAddress，之后 Gateway 余额不足时自动代付，
 // 无需手动预存。
 //
@@ -120,7 +120,7 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
             {busy || signing ? (step || '处理中…') : '授权 Session Key 并一次性充值'}
           </button>
           <div className="text-[10px] text-text-muted leading-relaxed">
-            一次性签名授权 + 充值预算（含手续费储备），有效期 {SESSION_KEY_VALID_DAYS} 天；仅允许向 AgentX 收款钱包转账、限额定次、可随时撤销。
+            一次性签名授权 + 充值预算（含手续费储备），有效期 {SESSION_KEY_VALID_DAYS} 天；仅允许向 Actora 收款钱包转账、限额定次、可随时撤销。
           </div>
         </div>
       )}

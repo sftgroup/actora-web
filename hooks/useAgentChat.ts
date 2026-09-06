@@ -1,4 +1,4 @@
-// @agentx/frontend — useAgentChat Hook
+// @actora/frontend — useAgentChat Hook
 // Agent conversation via SDK ConversationClient → Gateway → Conversation Service.
 //
 // Two execution modes (R1: sessions+tasks frontend integration):
@@ -9,14 +9,14 @@
 //     disabled (P9 gate) or when task creation is rejected.
 //
 // Supports Plan C (Hybrid LLM):
-//   - Platform mode: uses AgentX official key (headerApiKey = undefined)
+//   - Platform mode: uses Actora official key (headerApiKey = undefined)
 //   - BYOK mode:     passes X-Llm-Api-Key header for tenant's own key
 
 'use client'
 
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { ConversationClient, ConversationTaskError } from '@agentxv2/sdk/conversation'
-import type { ConversationTask, OnChainApprovalRequest } from '@agentxv2/sdk/conversation'
+import { ConversationClient, ConversationTaskError } from '@actora/sdk/conversation'
+import type { ConversationTask, OnChainApprovalRequest } from '@actora/sdk/conversation'
 
 export interface ChatMessage {
   id: string
@@ -98,7 +98,7 @@ export function useAgentChat() {
     let sid = sessionIdRef.current
     if (sid) return sid
 
-    const storageKey = options.sessionKey || `agentx-chat-session-${options.agentId}`
+    const storageKey = options.sessionKey || `actora-chat-session-${options.agentId}`
     const cached = window.localStorage.getItem(storageKey)
     if (cached) {
       sessionIdRef.current = cached

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — MessageBubble Component
+// Actora — MessageBubble Component
 // ---------------------------------------------------------------------------
 // Renders a single chat message: tool calls use ToolCallBubble, text/user
 // messages use a standard bubble layout.

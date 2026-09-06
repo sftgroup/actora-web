@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — useAgentWallets Hook（C-4 用户侧 Agent MPC 钱包管理）
+// Actora — useAgentWallets Hook（C-4 用户侧 Agent MPC 钱包管理）
 // ---------------------------------------------------------------------------
 // 封装 /api/v1/billing/agent-wallets（access_token）：
 //   list / bind（可带验证码绑定即解锁）/ unlock / unbind / payments（代付流水）。

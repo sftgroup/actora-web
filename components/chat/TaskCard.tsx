@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — TaskCard Component
+// Actora — TaskCard Component
 // ---------------------------------------------------------------------------
 // Parallel task card (R1): status badge + cancel action for a ConversationTask.
 // ---------------------------------------------------------------------------
@@ -7,7 +7,7 @@
 'use client'
 
 import { X } from 'lucide-react'
-import type { ConversationTask } from '@agentxv2/sdk/conversation'
+import type { ConversationTask } from '@actora/sdk/conversation'
 
 export const TASK_STATUS_STYLE: Record<string, string> = {
   queued: 'bg-white/5 text-text-muted',

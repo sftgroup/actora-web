@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — 钱包功能开关（B-4：FEATURES_JSON 子集）
+// Actora — 钱包功能开关（B-4：FEATURES_JSON 子集）
 // ---------------------------------------------------------------------------
 // 复用 @pocketx/sdk resolvePocketXFeatures 三层开关：
 //   L1 env：NEXT_PUBLIC_FEATURES_JSON（整体 JSON 覆盖）或

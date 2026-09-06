@@ -5,7 +5,7 @@
 import { useWriteContract, useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
-import { SubscriptionManager } from '@agentxv2/sdk'
+import { SubscriptionManager } from '@actora/sdk'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 
 import { validateAddress as validateAddr, ZERO_ADDRESS } from './contract-address'
@@ -85,7 +85,7 @@ function resolveChannelRef(): string | null {
   try {
     const urlRef = new URLSearchParams(window.location.search).get('ref')
     if (urlRef) return urlRef
-    return window.localStorage.getItem('agentx_channel_ref')
+    return window.localStorage.getItem('actora_channel_ref')
   } catch {
     return null
   }

@@ -3,7 +3,7 @@
 
 export type Skill = { name: string; description: string; endpoint?: string }
 
-// Must stay in sync with @agentxv2/sdk AGENT_CATEGORIES
+// Must stay in sync with @actora/sdk AGENT_CATEGORIES
 export const AGENT_CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: 'operations', label: '运营 Operations' },
   { value: 'customer-service', label: '客服 Customer Service' },

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — SessionKeyBudgetPicker（Session Key 授权预算选择）
+// Actora — SessionKeyBudgetPicker（Session Key 授权预算选择）
 // ---------------------------------------------------------------------------
 // SessionKeyAuthorizeCard 与 AgentWalletSessionKeyCard 共用的预算档位 +
 // 自定义输入。纯受控组件，状态归调用方。

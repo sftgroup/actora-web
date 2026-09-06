@@ -5,7 +5,7 @@ import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
 // 全链路统一取值：env 可覆盖，fallback 为生产默认值（链配置唯一来源）。
 const RPC_URL = process.env.NEXT_PUBLIC_OXACHAIN_RPC_URL || 'https://rpc-oxa.0xainet.top'
 
-// OxaChain L1 — the ONLY chain supported by AgentX platform
+// OxaChain L1 — the ONLY chain supported by Actora platform
 // Chain ID 19505, Clique PoA, Shanghai+Cancun, gas token OXA
 // RPC: https://rpc-oxa.0xainet.top  Explorer: https://explorer-oxa.0xainet.top
 export const oxaChain = {

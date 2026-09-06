@@ -84,7 +84,7 @@ export default function ApplyPage() {
             Become a <span className="gradient-text">Partner</span>
           </h1>
           <p className="body text-text-secondary max-w-lg mx-auto">
-            Join the AgentX ecosystem as a distribution channel. Refer subscribers, earn a revenue share on every attributed
+            Join the Actora ecosystem as a distribution channel. Refer subscribers, earn a revenue share on every attributed
             subscription — transparently tracked on-chain.
           </p>
           <Link href="/b" className="text-sm text-accent-cyan inline-flex items-center gap-1.5 mt-3 hover:underline">
@@ -131,7 +131,7 @@ export default function ApplyPage() {
               <input className={inputCls} placeholder="https://your-platform.com" value={form.website} onChange={e => setForm({ ...form, website: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
-              <label className={labelCls}><MessageSquare className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> How will you distribute AgentX agents?</label>
+              <label className={labelCls}><MessageSquare className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> How will you distribute Actora agents?</label>
               <textarea className={`${inputCls} min-h-[90px]`} placeholder="e.g. embedded in our SaaS dashboard, marketing site, API integrations…"
                 value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
             </div>
@@ -157,7 +157,7 @@ export default function ApplyPage() {
             Submit Application
           </button>
           <p className="text-[11px] text-text-muted text-center">
-            Applications are reviewed by the AgentX team. Approval grants you a channel ID and revenue-share configuration.
+            Applications are reviewed by the Actora team. Approval grants you a channel ID and revenue-share configuration.
           </p>
         </div>
       </div>

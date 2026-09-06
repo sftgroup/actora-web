@@ -62,7 +62,7 @@ export default function ApplicationsTab({ headers }: { headers: Record<string, s
               <p className="text-xs font-semibold text-accent-purple mb-1">API key issued — shown only once, copy it now</p>
               <p className="text-xs text-text-muted mb-1">Partner: <span className="font-mono">{issuedKey.slug}</span> · Gateway: <span className="font-mono">{GATEWAY}</span></p>
               <code className="block font-mono text-sm bg-black/30 rounded-lg px-3 py-2 break-all">{issuedKey.key}</code>
-              <p className="text-[11px] text-text-muted mt-1">Send the caller <span className="font-mono">AGENTX_GATEWAY_URL</span> + <span className="font-mono">AGENTX_CONVERSATION_API_KEY</span>. Authenticate with <span className="font-mono">X-Api-Key: {issuedKey.key}</span>.</p>
+              <p className="text-[11px] text-text-muted mt-1">Send the caller <span className="font-mono">ACTORA_GATEWAY_URL</span> + <span className="font-mono">ACTORA_CONVERSATION_API_KEY</span>. Authenticate with <span className="font-mono">X-Api-Key: {issuedKey.key}</span>.</p>
             </div>
             <div className="flex gap-1 shrink-0">
               <button onClick={() => navigator.clipboard?.writeText(issuedKey.key)} className="btn-secondary text-xs px-2 py-1" title="Copy key"><Copy className="w-3 h-3" /></button>

@@ -4,8 +4,8 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
 import { useAccount } from 'wagmi'
 import { useOnChainAgentRegistry as useAgentRegistry } from '@/components/agent/hooks/useAgentRegistry'
-import { packAgentForPublish, encryptPayload, generateAesKey } from '@agentxv2/sdk/core'
-import type { AgentPayload, AgentPrivatePayload, EncryptedPayload, PackResult } from '@agentxv2/sdk/core'
+import { packAgentForPublish, encryptPayload, generateAesKey } from '@actora/sdk/core'
+import type { AgentPayload, AgentPrivatePayload, EncryptedPayload, PackResult } from '@actora/sdk/core'
 import { makeEmptyForm, type AgentForm } from './types'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL } from '@/lib/gateway'
@@ -167,7 +167,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               pricing: { type: form.pricingType, amount: form.price || '0', currency: 'ETH' },
               version: '1.0.0',
             },
-            schema_version: 'agentx/v2',
+            schema_version: 'actora/v2',
           })
         })
         if (!res.ok) {

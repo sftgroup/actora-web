@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — CompleteTaskModal Component
+// Actora — CompleteTaskModal Component
 // ---------------------------------------------------------------------------
 // Modal to complete an A2A task with output data and final status.
 // Owns its local form state; the tx submission is delegated to the parent.

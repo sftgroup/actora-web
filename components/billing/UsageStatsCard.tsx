@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — UsageStatsCard (R19.2)
+// Actora — UsageStatsCard (R19.2)
 // ---------------------------------------------------------------------------
 // Call statistics for the B-end console, fed by GET /api/v1/tenant/usage
 // (R18 usage_logs): per key-source summary + a 30-day token timeline rendered

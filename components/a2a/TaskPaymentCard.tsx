@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — TaskPaymentCard Component
+// Actora — TaskPaymentCard Component
 // ---------------------------------------------------------------------------
 // /a2a 页 awaiting_payment 任务的付款面板：显示应付金额/收款方，按 gateway
 // 下发的 payment_pay_options 提供「预存充值并恢复」与「Session Key 自动扣费」

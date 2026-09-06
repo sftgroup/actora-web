@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AgentX — 钱包内 SessionKey 免确认（B-1）
+// Actora — 钱包内 SessionKey 免确认（B-1）
 // ---------------------------------------------------------------------------
 // 钱包 owner（MPC）在 UI 中授权一个 session key（限额 valueLimit/dailyLimit +
 // 有效期 validAfter/validUntil）→ buildEnableSessionUserOp + signEnableUserOp

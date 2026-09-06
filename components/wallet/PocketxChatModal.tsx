@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
-// AgentX — 钱包内对话弹窗（A-5 钱包内自然语言对话入口）
+// Actora — 钱包内对话弹窗（A-5 钱包内自然语言对话入口）
 // ---------------------------------------------------------------------------
-// 钱包内与 AgentX Agent 自然语言对话：MPC 邮箱钱包登录后，经 useGatewayAuth
+// 钱包内与 Actora Agent 自然语言对话：MPC 邮箱钱包登录后，经 useGatewayAuth
 // （MPC 签名器 EIP-191 → Gateway JWT）鉴权，复用 useAgentChat 完成
 // SSE 流式对话（text / tool_call / tool_result / thinking / clarification /
 // onchain_approval_required）。消息渲染复用 MessageBubble。

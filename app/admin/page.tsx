@@ -17,7 +17,7 @@ import IntegrationsTab from './tabs/integrations'
 type Tab = 'keys' | 'plans' | 'tenants' | 'usage' | 'system' | 'revenue' | 'payments' | 'applications' | 'integrations'
 
 function getAdminHeaders(): Record<string, string> {
-  const key = typeof window !== 'undefined' ? localStorage.getItem('agentx_admin_key') || '' : ''
+  const key = typeof window !== 'undefined' ? localStorage.getItem('actora_admin_key') || '' : ''
   return { 'Content-Type': 'application/json', 'X-Admin-Key': key }
 }
 
@@ -28,13 +28,13 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    const saved = localStorage.getItem('agentx_admin_key')
+    const saved = localStorage.getItem('actora_admin_key')
     if (saved) { setAdminKey(saved); setAuthed(true) }
   }, [])
 
   const login = () => {
     if (!adminKey.trim()) return
-    localStorage.setItem('agentx_admin_key', adminKey.trim())
+    localStorage.setItem('actora_admin_key', adminKey.trim())
     setAuthed(true)
   }
 
@@ -66,7 +66,7 @@ export default function AdminPage() {
           <h1 className="heading-md flex items-center gap-3">
             <Shield className="w-7 h-7 text-accent-purple" /> Admin Panel
           </h1>
-          <button onClick={() => { localStorage.removeItem('agentx_admin_key'); setAuthed(false); }}
+          <button onClick={() => { localStorage.removeItem('actora_admin_key'); setAuthed(false); }}
             className="text-xs text-text-muted hover:text-red-400">Logout</button>
         </div>
 
