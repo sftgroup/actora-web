@@ -22,6 +22,7 @@ export default function MarketplacePage() {
 
   const [searchText, setSearchText] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [tagQuery, setTagQuery] = useState('')
 
   const CATEGORY_LABELS: Record<string, string> = {
     operations: '运营', 'customer-service': '客服', sales: '销售',
@@ -38,8 +39,12 @@ export default function MarketplacePage() {
   const handleReset = () => {
     setSearchText('')
     setSelectedTags([])
+    setTagQuery('')
     resetFilters()
   }
+
+  // 标签搜索过滤：关键字不区分大小写匹配标签名
+  const visibleTags = availableTags.filter(tag => tag.toLowerCase().includes(tagQuery.toLowerCase()))
 
   return (
     <AppLayout>
@@ -98,19 +103,41 @@ export default function MarketplacePage() {
 
         {/* Filter tags */}
         {availableTags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 justify-center">
-            {availableTags.slice(0, 12).map(tag => (
-              <button key={tag} onClick={() => toggleTag(tag)}
-                className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${
-                  selectedTags.includes(tag) ? 'bg-accent-purple/15 text-accent-purple border-accent-purple/20' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'
-                }`}>
-                {tag}
-              </button>
-            ))}
-            {hasActiveFilters && (
-              <button onClick={handleReset} className="px-3 py-1.5 rounded-full text-xs border border-red-400/20 text-red-400/80 hover:text-red-400 transition-colors flex items-center gap-1">
-                <X className="w-3 h-3" /> {t('common.clear')}
-              </button>
+          <div className="space-y-2">
+            {/* 标签搜索输入框 */}
+            <div className="relative max-w-xs mx-auto">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted" />
+              <input
+                type="text" value={tagQuery} onChange={e => setTagQuery(e.target.value)}
+                placeholder="搜索标签…" aria-label="搜索标签"
+                className="w-full pl-9 pr-8 py-2 bg-white/5 border border-white/5 rounded-full text-xs focus:outline-none focus:border-accent-purple/40 focus:bg-white/8 transition-all placeholder:text-text-muted"
+              />
+              {tagQuery && (
+                <button onClick={() => setTagQuery('')} aria-label="清除标签搜索"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {/* 标签列表（按关键字过滤 + 全量展示） */}
+            {visibleTags.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 justify-center">
+                {visibleTags.map(tag => (
+                  <button key={tag} onClick={() => toggleTag(tag)}
+                    className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                      selectedTags.includes(tag) ? 'bg-accent-purple/15 text-accent-purple border-accent-purple/20' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'
+                    }`}>
+                    {tag}
+                  </button>
+                ))}
+                {hasActiveFilters && (
+                  <button onClick={handleReset} className="px-3 py-1.5 rounded-full text-xs border border-red-400/20 text-red-400/80 hover:text-red-400 transition-colors flex items-center gap-1">
+                    <X className="w-3 h-3" /> {t('common.clear')}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="text-center text-xs text-text-muted">未找到匹配的标签</p>
             )}
           </div>
         )}
