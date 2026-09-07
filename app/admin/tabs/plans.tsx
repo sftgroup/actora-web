@@ -4,6 +4,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Loader2, Check, X, Pencil, Save, XCircle } from 'lucide-react'
 import { GATEWAY } from './shared'
 
@@ -23,6 +24,7 @@ interface PlanRow {
 }
 
 export default function PlansTab({ headers }: { headers: Record<string, string> }) {
+  const { t } = useTranslation()
   const [plans, setPlans] = useState<PlanRow[]>([])
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<string | null>(null)
@@ -60,11 +62,11 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
         body: JSON.stringify(draft),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Save failed')
+      if (!res.ok) throw new Error(data.error || t('adminPlans.saveFailed'))
       setPlans(prev => prev.map(x => x.id === id ? { ...x, ...data.plan } : x))
       setEditing(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Save failed')
+      setError(err instanceof Error ? err.message : t('adminPlans.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -81,7 +83,7 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
               <div className="flex items-center gap-1.5">
                 <button onClick={() => saveEdit(p.id)} disabled={saving}
                   className="text-xs px-2 py-1 rounded bg-green-400/10 text-green-400 hover:bg-green-400/20 flex items-center gap-1 disabled:opacity-50">
-                  {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} Save
+                  {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} {t('adminPlans.save')}
                 </button>
                 <button onClick={() => setEditing(null)} className="text-xs px-2 py-1 rounded bg-white/5 text-text-muted hover:bg-white/10">
                   <XCircle className="w-3 h-3" />
@@ -89,9 +91,9 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="text-sm text-accent-cyan">${p.price_monthly}/mo</span>
+                <span className="text-sm text-accent-cyan">{t('adminPlans.priceMonthly', { price: p.price_monthly })}</span>
                 <button onClick={() => startEdit(p)} className="text-xs px-2 py-1 rounded bg-white/5 text-text-muted hover:bg-white/10 flex items-center gap-1">
-                  <Pencil className="w-3 h-3" /> Edit quotas
+                  <Pencil className="w-3 h-3" /> {t('adminPlans.editQuotas')}
                 </button>
               </div>
             )}
@@ -100,11 +102,11 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
           {editing === p.id ? (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
               {([
-                ['price_monthly', 'Price ($/mo)'],
-                ['quota_daily', 'Daily quota'],
-                ['quota_monthly', 'Monthly quota'],
-                ['rate_limit_rpm', 'RPM'],
-                ['max_concurrent', 'Concurrent'],
+                ['price_monthly', t('adminPlans.priceField')],
+                ['quota_daily', t('adminPlans.dailyQuota')],
+                ['quota_monthly', t('adminPlans.monthlyQuota')],
+                ['rate_limit_rpm', t('adminPlans.rpm')],
+                ['max_concurrent', t('adminPlans.concurrent')],
               ] as const).map(([key, label]) => (
                 <label key={key} className="block">
                   <span className="text-text-muted">{label}</span>
@@ -119,17 +121,17 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 text-xs text-text-muted">
-              <div>Daily Quota: {p.quota_daily.toLocaleString()}</div>
-              <div>RPM: {p.rate_limit_rpm}</div>
-              <div>Concurrent: {p.max_concurrent}</div>
-              <div>Monthly: {p.quota_monthly.toLocaleString()}</div>
-              <div>BYOK: {p.byok_enabled ? <Check className="w-3 h-3 text-green-400 inline" /> : <X className="w-3 h-3 text-red-400 inline" />}</div>
-              <div>Active: {p.is_active ? <Check className="w-3 h-3 text-green-400 inline" /> : <X className="w-3 h-3 text-red-400 inline" />}</div>
+              <div>{t('adminPlans.dailyQuota')}: {p.quota_daily.toLocaleString()}</div>
+              <div>{t('adminPlans.rpm')}: {p.rate_limit_rpm}</div>
+              <div>{t('adminPlans.concurrent')}: {p.max_concurrent}</div>
+              <div>{t('adminPlans.monthly')}: {p.quota_monthly.toLocaleString()}</div>
+              <div>{t('adminPlans.byok')}: {p.byok_enabled ? <Check className="w-3 h-3 text-green-400 inline" /> : <X className="w-3 h-3 text-red-400 inline" />}</div>
+              <div>{t('adminPlans.active')}: {p.is_active ? <Check className="w-3 h-3 text-green-400 inline" /> : <X className="w-3 h-3 text-red-400 inline" />}</div>
               <div className="flex items-center gap-1.5">
-                Parallel Tasks:
+                {t('adminPlans.parallelTasks')}
                 <button onClick={() => toggleParallelTasks(p)}
                   className={`text-xs px-2 py-0.5 rounded ${p.features?.parallel_tasks !== false ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}>
-                  {p.features?.parallel_tasks !== false ? 'ON' : 'OFF'}
+                  {p.features?.parallel_tasks !== false ? t('adminPlans.on') : t('adminPlans.off')}
                 </button>
               </div>
             </div>

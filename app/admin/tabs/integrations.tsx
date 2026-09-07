@@ -3,9 +3,11 @@
 
 import { useState, useEffect } from 'react'
 import { Link2, Edit, Plus, Loader2, Key, Check, Copy, Trash2, RotateCcw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { GATEWAY } from './shared'
 
 export default function IntegrationsTab({ headers }: { headers: Record<string, string> }) {
+  const { t } = useTranslation()
   const [items, setItems] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -38,7 +40,7 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
       const url = `${GATEWAY}/api/v1/admin/integrations${id ? `/${id}` : ''}`
       const r = await fetch(url, { method, headers, body: JSON.stringify(payload) })
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Request failed')
+      if (!r.ok) throw new Error(d.error || t('adminIntegrations.requestFailed'))
       if (d.api_key) setRevealedKey({ slug: d.integration?.slug || form.slug, key: d.api_key })
       setForm({ slug: '', name: '', gateway_url: '', plan_slug: 'enterprise', notes: '' })
       setEditing(null)
@@ -63,11 +65,11 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
   }
 
   const remove = async (it: any) => {
-    if (!confirm(`Delete integration "${it.name}"? Its tenant is retained for audit.`)) return
+    if (!confirm(t('adminIntegrations.deleteConfirm', { name: it.name }))) return
     try {
       const r = await fetch(`${GATEWAY}/api/v1/admin/integrations/${it.id}`, { method: 'DELETE', headers })
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Delete failed')
+      if (!r.ok) throw new Error(d.error || t('adminIntegrations.deleteFailed'))
       fetchItems()
     } catch (e: any) { alert(e.message) }
   }
@@ -95,30 +97,30 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
       <div className="glass-card p-5 space-y-3">
         <h3 className="font-semibold text-sm flex items-center gap-2">
           <Link2 className="w-4 h-4 text-accent-cyan" />
-          {editing ? `Edit Integration (${editing.slug})` : 'Add Integration Caller'}
+          {editing ? t('adminIntegrations.editTitle', { slug: editing.slug }) : t('adminIntegrations.addCaller')}
         </h3>
         <div className="grid sm:grid-cols-3 gap-3">
-          <input placeholder="slug (e.g. aitrader)" value={form.slug} disabled={!!editing} onChange={e => setForm({ ...form, slug: e.target.value })}
+          <input placeholder={t('adminIntegrations.slugPlaceholder')} value={form.slug} disabled={!!editing} onChange={e => setForm({ ...form, slug: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40 disabled:opacity-40 font-mono" />
-          <input placeholder="Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
+          <input placeholder={t('adminIntegrations.name')} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
-          <input placeholder="Gateway URL (caller's view)" value={form.gateway_url} onChange={e => setForm({ ...form, gateway_url: e.target.value })}
+          <input placeholder={t('adminIntegrations.gatewayUrl')} value={form.gateway_url} onChange={e => setForm({ ...form, gateway_url: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40 font-mono" />
           <select value={form.plan_slug} onChange={e => setForm({ ...form, plan_slug: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40">
-            <option value="free">Free</option>
-            <option value="pro">Pro</option>
-            <option value="enterprise">Enterprise</option>
+            <option value="free">{t('adminIntegrations.planFree')}</option>
+            <option value="pro">{t('adminIntegrations.planPro')}</option>
+            <option value="enterprise">{t('adminIntegrations.planEnterprise')}</option>
           </select>
-          <input placeholder="Notes" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })}
+          <input placeholder={t('adminIntegrations.notes')} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
           <div className="flex items-center gap-2">
             <button onClick={() => submit(editing ? 'PATCH' : 'POST', editing?.id)} disabled={busy || !form.slug.trim() || !form.name.trim() || !form.gateway_url.trim()}
               className="btn-primary text-sm px-4 py-2 disabled:opacity-30 flex items-center gap-1.5">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : editing ? <Edit className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-              {editing ? 'Save' : 'Create (auto-issues key)'}
+              {editing ? t('adminIntegrations.save') : t('adminIntegrations.createIssue')}
             </button>
-            {editing && <button onClick={() => { setEditing(null); setForm({ slug: '', name: '', gateway_url: '', plan_slug: 'enterprise', notes: '' }) }} className="btn-secondary text-sm px-4 py-2">Cancel</button>}
+            {editing && <button onClick={() => { setEditing(null); setForm({ slug: '', name: '', gateway_url: '', plan_slug: 'enterprise', notes: '' }) }} className="btn-secondary text-sm px-4 py-2">{t('adminIntegrations.cancel')}</button>}
           </div>
         </div>
       </div>
@@ -127,15 +129,15 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
       {revealedKey && (
         <div className="glass-card p-5 border border-amber-400/30">
           <h3 className="font-semibold text-sm text-amber-300 flex items-center gap-2">
-            <Key className="w-4 h-4" /> API Key for "{revealedKey.slug}" — copy it now, it won't be shown again
+            <Key className="w-4 h-4" /> {t('adminIntegrations.apiKeyFor', { slug: revealedKey.slug })}
           </h3>
           <div className="mt-2 flex items-center gap-2">
             <code className="flex-1 px-3 py-2 rounded-lg bg-black/30 border border-white/10 font-mono text-sm break-all">{revealedKey.key}</code>
             <button onClick={() => copyKey(revealedKey.key)} className="btn-secondary text-xs px-3 py-2 flex items-center gap-1.5">
-              {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />} {copied ? 'Copied' : 'Copy'}
+              {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />} {copied ? t('adminIntegrations.copied') : t('adminIntegrations.copy')}
             </button>
           </div>
-          <p className="text-[11px] text-text-muted mt-2">Set this as <span className="font-mono text-text-secondary">ACTORA_CONVERSATION_API_KEY</span> in the caller's environment (with <span className="font-mono text-text-secondary">{form.gateway_url || 'gateway_url'}</span> as <span className="font-mono text-text-secondary">ACTORA_GATEWAY_URL</span>).</p>
+          <p className="text-[11px] text-text-muted mt-2">{t('adminIntegrations.setAs')} <span className="font-mono text-text-secondary">ACTORA_CONVERSATION_API_KEY</span>{t('adminIntegrations.inCallerEnv')} <span className="font-mono text-text-secondary">{form.gateway_url || 'gateway_url'}</span> <span className="font-mono text-text-secondary">ACTORA_GATEWAY_URL</span>).</p>
         </div>
       )}
 
@@ -143,7 +145,7 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
       {loading ? (
         <div className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-text-muted" /></div>
       ) : items.length === 0 ? (
-        <div className="glass-card p-8 text-center text-sm text-text-muted">No integration partners configured yet.</div>
+        <div className="glass-card p-8 text-center text-sm text-text-muted">{t('adminIntegrations.empty')}</div>
       ) : (
         <div className="space-y-2">
           {items.map((it: any) => (
@@ -153,19 +155,19 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-sm">{it.name}</span>
                     <span className="text-xs font-mono text-text-muted">{it.slug}</span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded ${it.active ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}>{it.active ? 'active' : 'inactive'}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded ${it.active ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}>{it.active ? t('adminIntegrations.active') : t('adminIntegrations.inactive')}</span>
                     <span className="text-xs px-1.5 py-0.5 rounded bg-accent-purple/10 text-accent-purple">{it.plan_slug || '—'}</span>
                   </div>
                   <div className="text-xs text-text-muted mt-1 font-mono break-all">{it.gateway_url}</div>
                   <div className="flex gap-3 mt-1 text-[11px] text-text-muted">
-                    <span className="font-mono">tenant {it.wallet_address}</span>
-                    <span>{it.has_api_key ? 'api key issued' : 'no api key'}</span>
-                    <span>tenant {it.tenant_status}</span>
+                    <span className="font-mono">{t('adminIntegrations.tenantLabel')} {it.wallet_address}</span>
+                    <span>{it.has_api_key ? t('adminIntegrations.apiKeyIssued') : t('adminIntegrations.noApiKey')}</span>
+                    <span>{t('adminIntegrations.tenantLabel')} {it.tenant_status}</span>
                     {it.notes && <span className="text-text-secondary">{it.notes}</span>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <button onClick={() => rotateKey(it)} disabled={busy} title="Rotate api key (new key shown once)"
+                  <button onClick={() => rotateKey(it)} disabled={busy} title={t('adminIntegrations.rotateKey')}
                     className="text-amber-400/70 hover:text-amber-400 transition-colors disabled:opacity-30">
                     <RotateCcw className="w-4 h-4" />
                   </button>

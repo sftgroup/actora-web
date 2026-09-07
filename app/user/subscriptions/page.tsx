@@ -194,7 +194,7 @@ export default function SubscriptionsPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
-                            <h3 className="font-semibold truncate">{agent?.metadata?.name || `Agent #${item.agentId}`}</h3>
+                            <h3 className="font-semibold truncate">{agent?.metadata?.name || t('userSubscriptions.agentNumber', { id: item.agentId })}</h3>
                             {item.kind === 'central' && (
                               <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('userSubscriptions.central')}</span>
                             )}

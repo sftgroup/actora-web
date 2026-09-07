@@ -280,7 +280,7 @@ export default function MyAgentsPage() {
                           ) : (
                             <>
                               <div className="flex items-center gap-2 flex-wrap">
-                                <h3 className="font-semibold truncate">{agent.name || `Agent #${agent.id}`}</h3>
+                                <h3 className="font-semibold truncate">{agent.name || t('userAgents.agentNumber', { id: agent.id })}</h3>
                                 <span className={`text-xs px-2 py-0.5 rounded-full ${agent.is_active ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}>
                                   {agent.is_active ? t('userAgents.listed') : t('userAgents.unlisted')}
                                 </span>
@@ -310,7 +310,7 @@ export default function MyAgentsPage() {
                       {agent.subscriptionPlans.map((p: CentralPlan) => (
                         <div key={p.planId} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-white/3">
                           <span className="text-xs text-text-secondary">
-                            {t('userAgents.planLine', { price: (Number(p.price) / 1e18).toFixed(2), period: p.period })}
+                            {t('userAgents.planLine', { price: (Number(p.price) / 1e18).toFixed(2), period: periodLabel(p.period) })}
                           </span>
                           <button onClick={() => stopPlan(agent.id, p.planId)} disabled={busy}
                             className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-40">
@@ -370,7 +370,7 @@ export default function MyAgentsPage() {
                         <Brain className="w-6 h-6 text-accent-purple" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold truncate">{agent.metadata?.name || `Agent #${agent.id}`}</h3>
+                        <h3 className="font-semibold truncate">{agent.metadata?.name || t('userAgents.agentNumber', { id: agent.id })}</h3>
                         <p className="text-sm text-text-muted line-clamp-1 mt-0.5">{agent.metadata?.description}</p>
                         <div className="flex flex-wrap gap-3 text-xs text-text-muted mt-2">
                           <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> ID #{agent.id}</span>

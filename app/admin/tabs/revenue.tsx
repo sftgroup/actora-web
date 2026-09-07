@@ -2,10 +2,12 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { RefreshCw, Loader2 } from 'lucide-react'
 import { GATEWAY, fmtWei, fmtCents } from './shared'
 
 export default function RevenueTab({ headers }: { headers: Record<string, string> }) {
+  const { t } = useTranslation()
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
@@ -25,34 +27,34 @@ export default function RevenueTab({ headers }: { headers: Record<string, string
 
   const cards = [
     {
-      title: 'On-chain platform fees', sub: `platformFeeBps = ${oc.platformFeeBps ?? '—'}`,
+      title: t('adminRevenue.onChainFees'), sub: t('adminRevenue.platformFeeBps', { value: oc.platformFeeBps ?? '—' }),
       rows: [
-        ['OxaChain L1 (native)', fmtWei(oc.oxachain?.nativeFeesWei)],
-        ['Sepolia (testnet)', fmtWei(oc.sepolia?.nativeFeesWei)],
+        [`OxaChain L1 ${t('adminRevenue.nativeLabel')}`, fmtWei(oc.oxachain?.nativeFeesWei)],
+        [`Sepolia ${t('adminRevenue.testnetLabel')}`, fmtWei(oc.sepolia?.nativeFeesWei)],
         ...erc20.map((e: any) => [`${e.symbol} (${e.chain})`, fmtWei(e.feesWei)]),
       ],
     },
     {
-      title: 'Fiat (Stripe)', sub: `${fi.payouts ?? 0} payouts`,
+      title: t('adminRevenue.fiat'), sub: t('adminRevenue.payoutsUnit', { count: fi.payouts ?? 0 }),
       rows: [
-        ['Collected', fmtCents(fi.total_cents)],
-        ['Platform cut', fmtCents(fi.platform_cut_cents)],
-        ['Pending', fmtCents(fi.pending_cents)],
+        [t('adminRevenue.collected'), fmtCents(fi.total_cents)],
+        [t('adminRevenue.platformCut'), fmtCents(fi.platform_cut_cents)],
+        [t('adminRevenue.pending'), fmtCents(fi.pending_cents)],
       ],
     },
     {
-      title: 'Channel revenue share', sub: `${ch.attributions ?? 0} attributions`,
+      title: t('adminRevenue.channelShare'), sub: t('adminRevenue.attributionsUnit', { count: ch.attributions ?? 0 }),
       rows: [
-        ['Attributed volume', fmtWei(ch.amount_paid_wei)],
-        ['Channel share owed', fmtWei(ch.channel_share_wei)],
-        ['Settled', fmtWei(ch.settled_share_wei)],
+        [t('adminRevenue.attributedVolume'), fmtWei(ch.amount_paid_wei)],
+        [t('adminRevenue.channelShareOwed'), fmtWei(ch.channel_share_wei)],
+        [t('adminRevenue.settled'), fmtWei(ch.settled_share_wei)],
       ],
     },
     {
-      title: 'x402 micropayments', sub: `${x4.payments ?? 0} payments`,
+      title: t('adminRevenue.x402Micro'), sub: t('adminRevenue.paymentsUnit', { count: x4.payments ?? 0 }),
       rows: [
-        ['Received', fmtWei(x4.total_wei)],
-        ['Outstanding balance', fmtWei(x4.outstanding_wei)],
+        [t('adminRevenue.received'), fmtWei(x4.total_wei)],
+        [t('adminRevenue.outstandingBalance'), fmtWei(x4.outstanding_wei)],
       ],
     },
   ]
@@ -76,7 +78,7 @@ export default function RevenueTab({ headers }: { headers: Record<string, string
         ))}
       </div>
       <div className="flex justify-end">
-        <button onClick={fetchData} className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1.5"><RefreshCw className="w-3 h-3" /> Refresh</button>
+        <button onClick={fetchData} className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1.5"><RefreshCw className="w-3 h-3" /> {t('adminRevenue.refresh')}</button>
       </div>
     </div>
   )

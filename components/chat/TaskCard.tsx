@@ -7,6 +7,7 @@
 'use client'
 
 import { X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { ConversationTask } from '@actora/sdk/conversation'
 
 export const TASK_STATUS_STYLE: Record<string, string> = {
@@ -18,6 +19,7 @@ export const TASK_STATUS_STYLE: Record<string, string> = {
 }
 
 export function TaskCard({ task, onCancel }: { task: ConversationTask; onCancel: (taskId: string) => void }) {
+  const { t } = useTranslation()
   const terminal = task.status === 'done' || task.status === 'error' || task.status === 'cancelled'
   return (
     <div className="rounded-xl border border-white/5 bg-white/5 px-4 py-3">
@@ -30,10 +32,10 @@ export function TaskCard({ task, onCancel }: { task: ConversationTask; onCancel:
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <span className={`text-[11px] px-2 py-0.5 rounded-full ${TASK_STATUS_STYLE[task.status] || ''}`}>
-            {task.status === 'running' ? '● running' : task.status}
+            {task.status === 'running' ? t('taskCard.statusRunning') : task.status}
           </span>
           {!terminal && (
-            <button onClick={() => onCancel(task.id)} title="Cancel task"
+            <button onClick={() => onCancel(task.id)} title={t('taskCard.cancelTask')}
               className="p-1.5 rounded-lg hover:bg-red-400/10 text-text-muted hover:text-red-400 transition-colors">
               <X className="w-3.5 h-3.5" />
             </button>
@@ -44,7 +46,7 @@ export function TaskCard({ task, onCancel }: { task: ConversationTask; onCancel:
         <p className="mt-2 text-xs text-text-secondary whitespace-pre-wrap line-clamp-3">{task.result as string}</p>
       )}
       {task.status === 'error' && (
-        <p className="mt-2 text-xs text-red-400 line-clamp-2">{task.error || 'Task failed'}</p>
+        <p className="mt-2 text-xs text-red-400 line-clamp-2">{task.error || t('taskCard.taskFailed')}</p>
       )}
     </div>
   )

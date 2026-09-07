@@ -102,10 +102,10 @@ export function AgentCardForm({
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                       disabled={isFormLoading}
                     >
-                      <option value="HTTP">HTTP REST API</option>
+                      <option value="HTTP">{t('agentCardForm.protocolHttp')}</option>
                       <option value="WebSocket">WebSocket</option>
                       <option value="gRPC">gRPC</option>
-                      <option value="A2A">A2A Protocol</option>
+                      <option value="A2A">{t('agentCardForm.protocolA2A')}</option>
                       <option value="Custom">{t('agentCardForm.customProtocol')}</option>
                     </select>
                   </div>

@@ -145,7 +145,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         <div className="flex items-center gap-4 mb-6">
           <div className="w-14 h-14 rounded-2xl bg-accent-purple/10 flex items-center justify-center"><Brain className="w-7 h-7 text-accent-purple" /></div>
           <div>
-            <h1 className="heading-md">{agent?.metadata?.name || `Agent #${subscription.agentId}`}</h1>
+            <h1 className="heading-md">{agent?.metadata?.name || t('userSubscriptionDetail.agentNumber', { id: subscription.agentId })}</h1>
             <div className={`text-xs font-medium mt-1 ${isActive ? 'text-green-400' : 'text-text-muted'}`}>{isActive ? t('userSubscriptionDetail.activeDot') : t('userSubscriptionDetail.expiredDot')}</div>
           </div>
         </div>

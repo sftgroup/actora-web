@@ -13,6 +13,7 @@ import {
   Loader2, Wallet, Users
 } from 'lucide-react'
 import Link from 'next/link'
+import { useTranslation } from 'react-i18next'
 import { createPublicClient, http } from 'viem'
 import { oxaChain } from '@/lib/wagmi/config'
 
@@ -20,6 +21,7 @@ const publicClient = createPublicClient({ chain: oxaChain, transport: http() })
 const IDENTITY_REGISTRY = process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS as `0x${string}`
 
 export default function UserDashboard() {
+  const { t } = useTranslation()
   const { address, isConnected } = useAccount()
   const [activeTab, setActiveTab] = useState<'active' | 'expired' | 'all'>('active')
 
@@ -62,10 +64,10 @@ export default function UserDashboard() {
   const totalUsage = subscriptions?.reduce((acc, s) => acc + Number(s.currentUsage || 0), 0) ?? 0
 
   const statCards = [
-    { icon: Wallet, label: 'My Agents', value: myAgents.length, color: 'text-accent-purple', bg: 'bg-accent-purple/10' },
-    { icon: CheckCircle, label: 'Active Subs', value: activeCount, color: 'text-green-400', bg: 'bg-green-400/10' },
-    { icon: Activity, label: 'Total Calls', value: totalUsage, color: 'text-accent-cyan', bg: 'bg-accent-cyan/10' },
-    { icon: TrendingUp, label: 'Total Spent', value: `Ξ${(totalSpent / 1e18).toFixed(4)}`, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
+    { icon: Wallet, label: t('userDashboard.myAgents'), value: myAgents.length, color: 'text-accent-purple', bg: 'bg-accent-purple/10' },
+    { icon: CheckCircle, label: t('userDashboard.activeSubs'), value: activeCount, color: 'text-green-400', bg: 'bg-green-400/10' },
+    { icon: Activity, label: t('userDashboard.totalCalls'), value: totalUsage, color: 'text-accent-cyan', bg: 'bg-accent-cyan/10' },
+    { icon: TrendingUp, label: t('userDashboard.totalSpent'), value: `Ξ${(totalSpent / 1e18).toFixed(4)}`, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
   ]
 
   const filteredSubscriptions = subscriptions?.filter(sub => {
@@ -78,8 +80,8 @@ export default function UserDashboard() {
     return (
       <AppLayout><div className="max-w-4xl mx-auto text-center py-20">
         <AlertCircle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" />
-        <h2 className="heading-md mb-3">Connect Your Wallet</h2>
-        <p className="body text-text-muted">Connect to view your dashboard.</p>
+        <h2 className="heading-md mb-3">{t('userDashboard.connectWallet')}</h2>
+        <p className="body text-text-muted">{t('userDashboard.connectHint')}</p>
       </div></AppLayout>
     )
   }
@@ -90,15 +92,15 @@ export default function UserDashboard() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="heading-md">Dashboard</h1>
-            <p className="body text-text-secondary mt-1">Your agent ecosystem at a glance</p>
+            <h1 className="heading-md">{t('userDashboard.title')}</h1>
+            <p className="body text-text-secondary mt-1">{t('userDashboard.subtitle')}</p>
           </div>
           <div className="flex gap-3">
-            <Link href="/user/agent-wallets" className="btn-secondary text-sm py-2"><Wallet className="w-4 h-4" /> Agent Wallets</Link>
-            <Link href="/user/plans" className="btn-secondary text-sm py-2"><CreditCard className="w-4 h-4" /> Plans</Link>
-            <Link href="/user/schedules" className="btn-secondary text-sm py-2"><CalendarClock className="w-4 h-4" /> Schedules</Link>
-            <Link href="/user/settings" className="btn-secondary text-sm py-2"><Settings className="w-4 h-4" /> Settings</Link>
-            <Link href="/marketplace" className="btn-primary text-sm py-2"><Sparkles className="w-4 h-4" /> Explore</Link>
+            <Link href="/user/agent-wallets" className="btn-secondary text-sm py-2"><Wallet className="w-4 h-4" /> {t('userDashboard.agentWallets')}</Link>
+            <Link href="/user/plans" className="btn-secondary text-sm py-2"><CreditCard className="w-4 h-4" /> {t('userDashboard.plans')}</Link>
+            <Link href="/user/schedules" className="btn-secondary text-sm py-2"><CalendarClock className="w-4 h-4" /> {t('userDashboard.schedules')}</Link>
+            <Link href="/user/settings" className="btn-secondary text-sm py-2"><Settings className="w-4 h-4" /> {t('userDashboard.settings')}</Link>
+            <Link href="/marketplace" className="btn-primary text-sm py-2"><Sparkles className="w-4 h-4" /> {t('userDashboard.explore')}</Link>
           </div>
         </div>
 
@@ -118,11 +120,11 @@ export default function UserDashboard() {
         {/* My Agents Row */}
         {myAgents.length > 0 && (
           <div className="glass-card p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2"><Brain className="w-5 h-5 text-accent-purple" /> My Agents</h2>
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2"><Brain className="w-5 h-5 text-accent-purple" /> {t('userDashboard.myAgents')}</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {myAgents.slice(0, 6).map(agent => (
                 <Link key={agent.id} href={`/marketplace/agent/${agent.id}`} className="p-4 rounded-xl bg-white/3 border border-white/5 hover:bg-white/5 transition-colors">
-                  <div className="font-medium text-sm truncate">{agent.metadata?.name || `Agent #${agent.id}`}</div>
+                  <div className="font-medium text-sm truncate">{agent.metadata?.name || t('userDashboard.agentNumber', { id: agent.id })}</div>
                   <p className="text-xs text-text-muted line-clamp-1 mt-0.5">{agent.metadata?.description}</p>
                 </Link>
               ))}
@@ -133,7 +135,7 @@ export default function UserDashboard() {
         {/* Subscriptions */}
         <div className="glass-card">
           <div className="p-6 border-b border-white/5 flex justify-between items-center">
-            <h2 className="text-lg font-semibold">My Subscriptions</h2>
+            <h2 className="text-lg font-semibold">{t('userDashboard.mySubscriptions')}</h2>
             <button onClick={() => refetchSubscriptions()} disabled={isLoading} className="text-text-muted hover:text-text-secondary">
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -152,8 +154,8 @@ export default function UserDashboard() {
             ) : filteredSubscriptions.length === 0 ? (
               <div className="text-center py-12">
                 <Brain className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-                <p className="text-text-secondary">No subscriptions found</p>
-                <Link href="/marketplace" className="inline-block mt-4 btn-primary text-sm">Browse Agents</Link>
+                <p className="text-text-secondary">{t('userDashboard.noSubscriptions')}</p>
+                <Link href="/marketplace" className="inline-block mt-4 btn-primary text-sm">{t('userDashboard.browseAgents')}</Link>
               </div>
             ) : (
               <div className="space-y-3">
@@ -169,27 +171,27 @@ export default function UserDashboard() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <h3 className="font-semibold truncate">{agent?.metadata?.name || `Agent #${sub.agentId}`}</h3>
+                              <h3 className="font-semibold truncate">{agent?.metadata?.name || t('userDashboard.agentNumber', { id: sub.agentId })}</h3>
                               <span className={`text-xs px-2 py-0.5 rounded-full ${isActive ? 'bg-green-400/10 text-green-400' : 'bg-text-muted/10 text-text-muted'}`}>
-                                {isActive ? 'Active' : 'Expired'}
+                                {isActive ? t('userDashboard.active') : t('userDashboard.expired')}
                               </span>
                             </div>
                             <p className="text-sm text-text-muted line-clamp-1">{agent?.metadata?.description}</p>
                             <div className="flex flex-wrap gap-3 text-xs text-text-muted mt-2">
                               <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {new Date(Number(sub.startDate) * 1000).toLocaleDateString()}</span>
-                              <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> {Number(sub.currentUsage) || 0} calls</span>
+                              <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> {Number(sub.currentUsage) || 0} {t('userDashboard.calls')}</span>
                               <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> Ξ{(Number(sub.totalPaid || 0) / 1e18).toFixed(4)}</span>
                             </div>
                           </div>
                         </div>
                         <div className="flex gap-2 ml-4 flex-shrink-0">
-                          <Link href={`/user/chat/${sub.agentId}`} className="btn-primary text-xs py-1.5 px-3"><MessageSquare className="w-3.5 h-3.5" /> Chat</Link>
+                          <Link href={`/user/chat/${sub.agentId}`} className="btn-primary text-xs py-1.5 px-3"><MessageSquare className="w-3.5 h-3.5" /> {t('userDashboard.chat')}</Link>
                         </div>
                       </div>
                       {isActive && sub.endDate > 0 && (
                         <div className="mt-4 p-3 rounded-lg bg-yellow-400/5 border border-yellow-400/10 text-sm text-yellow-400/80 flex justify-between">
-                          <span>Expires {new Date(Number(sub.endDate) * 1000).toLocaleDateString()}</span>
-                          <Link href={`/user/subscriptions/${sub.subscriptionId}`} className="font-medium hover:text-yellow-400">Renew</Link>
+                          <span>{t('userDashboard.expires', { date: new Date(Number(sub.endDate) * 1000).toLocaleDateString() })}</span>
+                          <Link href={`/user/subscriptions/${sub.subscriptionId}`} className="font-medium hover:text-yellow-400">{t('userDashboard.renew')}</Link>
                         </div>
                       )}
                     </div>

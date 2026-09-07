@@ -98,7 +98,7 @@ export default function ChatPage() {
             id: `platform-${m.provider}-${m.model}`,
             provider: m.provider,
             model: m.model,
-            label: `${m.model} (Platform)`,
+            label: `${m.model}${t('userChat.platformSuffix')}`,
             source: 'platform',
           })
         }
@@ -109,7 +109,7 @@ export default function ChatPage() {
           id: `byok-${k.id}`,
           provider: k.provider,
           model: k.model,
-          label: k.label || `${k.model} (Own Key)`,
+          label: k.label || `${k.model}${t('userChat.ownKeySuffix')}`,
           source: 'tenant_owned',
           tenantKeyId: k.id,
         })
@@ -250,7 +250,7 @@ export default function ChatPage() {
           setSseMessages(prev => [...prev, {
             id: `${call.callId}-call`,
             role: 'tool_call',
-            content: `Calling ${call.name}...`,
+            content: t('userChat.callingTool', { name: call.name }),
             timestamp: Date.now(),
             toolName: call.name,
             toolInput: call.arguments,
@@ -266,7 +266,7 @@ export default function ChatPage() {
               updated[idx] = {
                 ...updated[idx],
                 role: 'tool_result' as const,
-                content: result.error ? `Error: ${result.error}` : 'Tool result received',
+                content: result.error ? `${t('userChat.error')}: ${result.error}` : t('userChat.toolResultReceived'),
                 toolStatus: result.error ? 'error' : 'done',
                 toolResult: result.result,
                 toolError: result.error,
@@ -282,7 +282,7 @@ export default function ChatPage() {
           setSseMessages(prev => [...prev, {
             id: (Date.now() + 1).toString(),
             role: 'assistant',
-            content: `Error: ${error.message}`,
+            content: t('userChat.errorMessage', { message: error.message }),
             timestamp: Date.now(),
           }])
         },
@@ -299,7 +299,7 @@ export default function ChatPage() {
       setSseMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        content: t('userChat.errorMessage', { message: error instanceof Error ? error.message : t('userChat.unknownError') }),
         timestamp: Date.now(),
       }])
     } finally {
@@ -386,7 +386,7 @@ export default function ChatPage() {
                 <h1 className="font-semibold truncate">
                   {isLoadingCtx
                     ? <Loader2 className="w-4 h-4 animate-spin inline" />
-                    : agent?.metadata?.name || `Agent #${agentId}`}
+                    : agent?.metadata?.name || t('userChat.agentNumber', { id: agentId })}
                 </h1>
                 <p className="text-xs text-text-muted truncate">
                   {useSseStreaming ? t('userChat.sseStreaming') : ctx ? t('userChat.e2eDirect') : isLoadingCtx ? t('userChat.decrypting') : agent?.metadata?.description}
@@ -394,11 +394,11 @@ export default function ChatPage() {
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <Link href="/a2a" className="btn-secondary text-xs py-1.5 px-2" title="A2A orchestration tasks">
+              <Link href="/a2a" className="btn-secondary text-xs py-1.5 px-2" title={t('userChat.a2aTasks')}>
                 <Terminal className="w-3.5 h-3.5" />
               </Link>
               {displayMessages.length > 0 && (
-                <button onClick={clearHistory} className="btn-secondary text-xs py-1.5 px-2" title="Clear history">
+                <button onClick={clearHistory} className="btn-secondary text-xs py-1.5 px-2" title={t('userChat.clearHistory')}>
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -485,7 +485,7 @@ export default function ChatPage() {
             {isLoadingState && !currentThinking && (
               <div className="flex justify-start">
                 <div className="rounded-2xl px-4 py-3 bg-white/5 border border-white/5 text-text-muted text-sm flex items-center gap-2">
-                  <Brain className="w-4 h-4 animate-pulse" /> Thinking...
+                  <Brain className="w-4 h-4 animate-pulse" /> {t('userChat.thinking')}
                 </div>
               </div>
             )}
@@ -520,7 +520,7 @@ export default function ChatPage() {
             <div className="flex gap-3">
               <input type="text" value={inputMessage} onChange={e => setInputMessage(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
-                placeholder={useSseStreaming ? 'Type your message... (⚡ SSE Streaming)' : selectedModel ? 'Type your message...' : 'Select a model to start chatting...'}
+                placeholder={useSseStreaming ? t('userChat.placeholderStreaming') : selectedModel ? t('userChat.placeholder') : t('userChat.placeholderNoModel')}
                 className="flex-1 px-4 py-3 bg-white/5 border border-white/5 rounded-xl text-sm focus:outline-none focus:border-accent-purple/40 focus:bg-white/8 transition-colors placeholder:text-text-muted"
                 disabled={isLoadingState || (!selectedModel && !useSseStreaming)} />
               {isLoadingState ? (

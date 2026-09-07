@@ -3,6 +3,7 @@
 
 import { Component, type ReactNode } from 'react'
 import Link from 'next/link'
+import i18n from '@/lib/i18n'
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
 
 interface Props { children: ReactNode; fallback?: ReactNode }
@@ -31,15 +32,15 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="w-16 h-16 rounded-2xl bg-red-400/10 flex items-center justify-center mx-auto mb-4">
               <AlertTriangle className="w-8 h-8 text-red-400" />
             </div>
-            <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
-            <p className="text-sm text-text-secondary mb-2">{this.state.error?.message || 'An unexpected error occurred'}</p>
+            <h2 className="text-xl font-semibold mb-2">{i18n.t('errorBoundary.somethingWrong')}</h2>
+            <p className="text-sm text-text-secondary mb-2">{this.state.error?.message || i18n.t('errorBoundary.unexpectedError')}</p>
             <div className="flex gap-3 justify-center mt-6">
               <button onClick={() => this.setState({ hasError: false, error: undefined })}
                 className="btn-primary text-sm py-2 px-4 flex items-center gap-2">
-                <RefreshCw className="w-4 h-4" /> Retry
+                <RefreshCw className="w-4 h-4" /> {i18n.t('errorBoundary.retry')}
               </button>
               <Link href="/" className="btn-secondary text-sm py-2 px-4 flex items-center gap-2">
-                <Home className="w-4 h-4" /> Home
+                <Home className="w-4 h-4" /> {i18n.t('errorBoundary.home')}
               </Link>
             </div>
           </div>

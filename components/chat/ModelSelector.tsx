@@ -7,6 +7,7 @@
 
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { Brain } from 'lucide-react'
 import type { ModelOption } from '@/app/user/chat/[agentId]/chat-utils'
 
@@ -19,9 +20,10 @@ interface ModelSelectorProps {
 }
 
 export function ModelSelector({ options, selected, open, onToggle, onSelect }: ModelSelectorProps) {
+  const { t } = useTranslation()
   if (options.length === 0) return null
 
-  const selectedLabel = selected ? (selected.label || selected.model) : 'Select model'
+  const selectedLabel = selected ? (selected.label || selected.model) : t('modelSelector.selectModel')
   const platformOptions = options.filter(m => m.source === 'platform')
   const ownOptions = options.filter(m => m.source === 'tenant_owned')
 
@@ -36,7 +38,7 @@ export function ModelSelector({ options, selected, open, onToggle, onSelect }: M
         <div className="absolute top-full right-0 mt-2 glass-card p-2 w-72 z-50 max-h-80 overflow-y-auto">
           {platformOptions.length > 0 && (
             <>
-              <div className="text-xs font-medium text-text-muted px-2 py-1">Platform Models</div>
+              <div className="text-xs font-medium text-text-muted px-2 py-1">{t('modelSelector.platformModels')}</div>
               {platformOptions.map(m => (
                 <button key={m.id} onClick={() => onSelect(m)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors ${selected?.id === m.id ? 'bg-accent-purple/10 text-accent-purple' : ''}`}>
@@ -53,7 +55,7 @@ export function ModelSelector({ options, selected, open, onToggle, onSelect }: M
             <button key={m.id} onClick={() => onSelect(m)}
               className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors ${selected?.id === m.id ? 'bg-accent-purple/10 text-accent-purple' : ''}`}>
               <div className="font-medium">{m.label || m.model}</div>
-              <div className="text-xs text-text-muted">{m.provider} · 🔑 Own Key</div>
+              <div className="text-xs text-text-muted">{m.provider} · {t('modelSelector.ownKey')}</div>
             </button>
           ))}
         </div>

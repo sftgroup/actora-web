@@ -130,7 +130,7 @@ export default function SchedulesPage() {
                     </div>
                     <p className="text-sm text-text-secondary mt-1.5 truncate">{s.message}</p>
                     <div className="text-xs text-text-muted mt-2 space-x-3">
-                      <span>Agent #{s.agent_id}</span>
+                      <span>{t('userSchedules.agentNumber', { id: s.agent_id })}</span>
                       <span>{t('userSchedules.nextRun', { date: fmtDate(s.next_run_at) })}</span>
                       <span>{t('userSchedules.runCount', { count: s.run_count })}</span>
                     </div>

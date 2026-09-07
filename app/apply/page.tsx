@@ -8,9 +8,11 @@ import { useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Check, Loader2, ArrowRight, Building2, User, Mail, Globe, MessageSquare, Wallet, Percent, Server, Zap } from 'lucide-react'
 import Link from 'next/link'
+import { useTranslation } from 'react-i18next'
 import { GATEWAY_URL_OPTIONAL as GATEWAY } from '@/lib/gateway'
 
 export default function ApplyPage() {
+  const { t } = useTranslation()
   const [form, setForm] = useState({
     company: '', contactName: '', contactEmail: '', website: '',
     description: '', channelIdHint: '', desiredShareBps: '', wallet: '',
@@ -38,7 +40,7 @@ export default function ApplyPage() {
         }),
       })
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Submission failed')
+      if (!r.ok) throw new Error(d.error || t('apply.submissionFailed'))
       setResult({ id: d.application.id, status: d.application.status })
     } catch (e: any) {
       setError(e.message)
@@ -55,13 +57,12 @@ export default function ApplyPage() {
             <div className="w-14 h-14 rounded-2xl bg-green-400/10 flex items-center justify-center mx-auto">
               <Check className="w-7 h-7 text-green-400" />
             </div>
-            <h1 className="heading-md">Application Received</h1>
+            <h1 className="heading-md">{t('apply.title')}</h1>
             <p className="text-sm text-text-muted">
-              Thank you! Your channel application <span className="font-mono text-text-primary">#{result.id}</span> has been submitted.
-              Our team will review it and reach out shortly.
+              {t('apply.thankYou', { id: result.id })}
             </p>
             <Link href="/" className="btn-primary text-sm inline-flex items-center gap-2 mt-2">
-              Back to Home <ArrowRight className="w-4 h-4" />
+              {t('apply.backHome')} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
@@ -81,23 +82,22 @@ export default function ApplyPage() {
             <Building2 className="w-6 h-6 text-accent-purple" />
           </div>
           <h1 className="heading-lg mb-2">
-            Become a <span className="gradient-text">Partner</span>
+            {t('apply.becomePartner')} <span className="gradient-text">{t('apply.partner')}</span>
           </h1>
           <p className="body text-text-secondary max-w-lg mx-auto">
-            Join the Actora ecosystem as a distribution channel. Refer subscribers, earn a revenue share on every attributed
-            subscription — transparently tracked on-chain.
+            {t('apply.heroDesc')}
           </p>
           <Link href="/b" className="text-sm text-accent-cyan inline-flex items-center gap-1.5 mt-3 hover:underline">
-            Building your own integration instead? Self-serve at the Business console →
+            {t('apply.selfServe')}
           </Link>
         </div>
 
         {/* Benefits */}
         <div className="grid sm:grid-cols-3 gap-3">
           {[
-            { icon: Percent, title: 'Revenue share', desc: 'Earn a share of every subscription you refer' },
-            { icon: Wallet, title: 'On-chain payouts', desc: 'Settlement tracked & auditable on-chain' },
-            { icon: Building2, title: 'White-label friendly', desc: 'Link / QR / API attribution for any platform' },
+            { icon: Percent, title: t('apply.benefit1Title'), desc: t('apply.benefit1Desc') },
+            { icon: Wallet, title: t('apply.benefit2Title'), desc: t('apply.benefit2Desc') },
+            { icon: Building2, title: t('apply.benefit3Title'), desc: t('apply.benefit3Desc') },
           ].map(b => (
             <div key={b.title} className="glass-card p-4 text-center">
               <b.icon className="w-5 h-5 text-accent-cyan mx-auto mb-2" />
@@ -115,37 +115,37 @@ export default function ApplyPage() {
         <div className="glass-card p-8 space-y-5">
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className={labelCls}><Building2 className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> Company / Organization *</label>
-              <input className={inputCls} placeholder="Your company name" value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} />
+              <label className={labelCls}><Building2 className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> {t('apply.companyLabel')}</label>
+              <input className={inputCls} placeholder={t('apply.companyPlaceholder')} value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} />
             </div>
             <div>
-              <label className={labelCls}><User className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> Contact Name *</label>
-              <input className={inputCls} placeholder="Your name" value={form.contactName} onChange={e => setForm({ ...form, contactName: e.target.value })} />
+              <label className={labelCls}><User className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> {t('apply.contactName')}</label>
+              <input className={inputCls} placeholder={t('apply.namePlaceholder')} value={form.contactName} onChange={e => setForm({ ...form, contactName: e.target.value })} />
             </div>
             <div>
-              <label className={labelCls}><Mail className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> Contact Email *</label>
-              <input className={inputCls} type="email" placeholder="you@company.com" value={form.contactEmail} onChange={e => setForm({ ...form, contactEmail: e.target.value })} />
+              <label className={labelCls}><Mail className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> {t('apply.contactEmail')}</label>
+              <input className={inputCls} type="email" placeholder={t('apply.emailPlaceholder')} value={form.contactEmail} onChange={e => setForm({ ...form, contactEmail: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
-              <label className={labelCls}><Globe className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> Website</label>
-              <input className={inputCls} placeholder="https://your-platform.com" value={form.website} onChange={e => setForm({ ...form, website: e.target.value })} />
+              <label className={labelCls}><Globe className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> {t('apply.websiteLabel')}</label>
+              <input className={inputCls} placeholder={t('apply.websitePlaceholder')} value={form.website} onChange={e => setForm({ ...form, website: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
-              <label className={labelCls}><MessageSquare className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> How will you distribute Actora agents?</label>
-              <textarea className={`${inputCls} min-h-[90px]`} placeholder="e.g. embedded in our SaaS dashboard, marketing site, API integrations…"
+              <label className={labelCls}><MessageSquare className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> {t('apply.distribution')}</label>
+              <textarea className={`${inputCls} min-h-[90px]`} placeholder={t('apply.distributionPlaceholder')}
                 value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
             </div>
             <div>
-              <label className={labelCls}>Preferred Channel ID</label>
-              <input className={inputCls} placeholder="e.g. my-platform (optional)" value={form.channelIdHint} onChange={e => setForm({ ...form, channelIdHint: e.target.value })} />
+              <label className={labelCls}>{t('apply.channelId')}</label>
+              <input className={inputCls} placeholder={t('apply.channelPlaceholder')} value={form.channelIdHint} onChange={e => setForm({ ...form, channelIdHint: e.target.value })} />
             </div>
             <div>
-              <label className={labelCls}>Desired Revenue Share (%)</label>
-              <input className={inputCls} type="number" min={0} max={100} placeholder="e.g. 1.25 (optional)" value={form.desiredShareBps} onChange={e => setForm({ ...form, desiredShareBps: e.target.value })} />
+              <label className={labelCls}>{t('apply.revenueShare')}</label>
+              <input className={inputCls} type="number" min={0} max={100} placeholder={t('apply.sharePlaceholder')} value={form.desiredShareBps} onChange={e => setForm({ ...form, desiredShareBps: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
-              <label className={labelCls}><Wallet className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> Payout Wallet Address</label>
-              <input className={`${inputCls} font-mono`} placeholder="0x… (optional)" value={form.wallet} onChange={e => setForm({ ...form, wallet: e.target.value })} />
+              <label className={labelCls}><Wallet className="w-3.5 h-3.5 inline -mt-0.5 mr-1" /> {t('apply.payoutWallet')}</label>
+              <input className={`${inputCls} font-mono`} placeholder={t('apply.walletPlaceholder')} value={form.wallet} onChange={e => setForm({ ...form, wallet: e.target.value })} />
             </div>
           </div>
           <button
@@ -154,10 +154,10 @@ export default function ApplyPage() {
             className="btn-primary w-full py-3 disabled:opacity-30 flex items-center justify-center gap-2"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Building2 className="w-4 h-4" />}
-            Submit Application
+            {t('apply.submit')}
           </button>
           <p className="text-[11px] text-text-muted text-center">
-            Applications are reviewed by the Actora team. Approval grants you a channel ID and revenue-share configuration.
+            {t('apply.reviewNote')}
           </p>
         </div>
       </div>

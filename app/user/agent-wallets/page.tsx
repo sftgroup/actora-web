@@ -226,7 +226,7 @@ export default function AgentWalletsPage() {
                     {payments.map((p, i) => (
                       <tr key={`${p.ref_id}-${i}`} className="border-b border-white/5 last:border-0">
                         <td className="py-2.5 pr-4 text-text-secondary whitespace-nowrap">{new Date(p.created_at).toLocaleString()}</td>
-                        <td className="py-2.5 pr-4">{p.agent_name || `Agent #${p.agent_id}`}</td>
+                        <td className="py-2.5 pr-4">{p.agent_name || t('userAgentWallets.agentNumber', { id: p.agent_id })}</td>
                         <td className="py-2.5 pr-4 font-mono text-text-primary">{formatOxa(p.amount_wei)}</td>
                         <td className="py-2.5 pr-4">
                           <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-text-secondary">
@@ -282,7 +282,7 @@ export default function AgentWalletsPage() {
                             <Brain className="w-5 h-5 text-accent-purple" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="font-medium truncate">{agent.metadata?.name || `Agent #${agent.id}`}</div>
+                            <div className="font-medium truncate">{agent.metadata?.name || t('userAgentWallets.agentNumber', { id: agent.id })}</div>
                             <p className="text-xs text-text-muted line-clamp-1 mt-0.5">{agent.metadata?.description}</p>
                             <div className="flex flex-wrap gap-2 mt-2 text-xs">
                               {bound ? (
@@ -367,7 +367,7 @@ export default function AgentWalletsPage() {
         const agent = myAgents.find(a => a.id === unlockTarget)
         return (
           <UnlockModal
-            agentName={agent?.metadata?.name || `Agent #${unlockTarget}`}
+            agentName={agent?.metadata?.name || t('userAgentWallets.agentNumber', { id: unlockTarget })}
             onClose={() => setUnlockTarget(null)}
             onUnlock={handleUnlock}
           />

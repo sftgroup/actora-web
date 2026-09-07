@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
+import { useTranslation } from 'react-i18next'
 import { Wrench, Search, Plus, CheckCircle, Clock, XCircle, Filter, Upload } from 'lucide-react'
 import { GATEWAY_URL_OPTIONAL as gatewayUrl } from '@/lib/gateway'
 
@@ -24,6 +25,7 @@ interface SkillItem {
 const CATEGORIES = ['all', 'defi', 'nft', 'security', 'data', 'utility', 'trading', 'governance']
 
 export default function SkillsPage() {
+  const { t } = useTranslation()
   const { isAuthenticated, context } = useGatewayAuth(gatewayUrl)
 
   const [skills, setSkills] = useState<SkillItem[]>([])
@@ -89,7 +91,7 @@ export default function SkillsPage() {
   // Submit skill
   const handleSubmit = async () => {
     if (!formName || !formDesc || !formCategory || !formInputSchema) {
-      setSubmitError('All fields are required')
+      setSubmitError(t('marketplaceSkills.allFieldsRequired'))
       return
     }
 
@@ -97,12 +99,12 @@ export default function SkillsPage() {
     try {
       parsedSchema = JSON.parse(formInputSchema)
     } catch {
-      setSubmitError('Input schema must be valid JSON')
+      setSubmitError(t('marketplaceSkills.schemaInvalid'))
       return
     }
 
     if (!isAuthenticated || !context?.accessToken) {
-      setSubmitError('Please connect your wallet first')
+      setSubmitError(t('marketplaceSkills.connectWalletFirst'))
       return
     }
 
@@ -126,17 +128,17 @@ export default function SkillsPage() {
       })
 
       if (res.ok) {
-        setSubmitSuccess('Skill submitted for review!')
+        setSubmitSuccess(t('marketplaceSkills.submitted'))
         setFormName('')
         setFormDesc('')
         setFormInputSchema('')
         setTimeout(() => { setShowSubmit(false); setSubmitSuccess('') }, 2000)
       } else {
         const err = await res.json()
-        setSubmitError(err.error || 'Failed to submit')
+        setSubmitError(err.error || t('marketplaceSkills.submitFailed'))
       }
     } catch (err) {
-      setSubmitError('Network error')
+      setSubmitError(t('marketplaceSkills.networkError'))
     } finally {
       setSubmitting(false)
     }
@@ -164,19 +166,19 @@ export default function SkillsPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="heading-md mb-2">Skills Marketplace</h1>
-            <p className="body text-text-secondary">Pre-built skill templates for your AI agents</p>
+            <h1 className="heading-md mb-2">{t('marketplaceSkills.title')}</h1>
+            <p className="body text-text-secondary">{t('marketplaceSkills.subtitle')}</p>
           </div>
           <div className="flex gap-3">
             <button
               onClick={() => { setShowMySkills(!showMySkills); setShowSubmit(false) }}
               className={`btn-secondary text-sm ${showMySkills ? 'bg-accent-cyan/10 border-accent-cyan/20' : ''}`}>
-              {showMySkills ? 'Browsing' : 'My Skills'}
+              {showMySkills ? t('marketplaceSkills.browsing') : t('marketplaceSkills.mySkills')}
             </button>
             <button
               onClick={() => { setShowSubmit(!showSubmit); setShowMySkills(false) }}
               className="btn-primary text-sm flex items-center gap-2">
-              <Upload className="w-4 h-4" /> Submit Skill
+              <Upload className="w-4 h-4" /> {t('marketplaceSkills.submitSkill')}
             </button>
           </div>
         </div>
@@ -185,17 +187,17 @@ export default function SkillsPage() {
         {showSubmit && (
           <div className="glass-card p-6 rounded-2xl mb-8">
             <h3 className="font-semibold mb-4 flex items-center gap-2">
-              <Plus className="w-5 h-5 text-accent-cyan" /> Submit a New Skill
+              <Plus className="w-5 h-5 text-accent-cyan" /> {t('marketplaceSkills.submitNewSkill')}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="text-xs text-text-muted block mb-1">Name</label>
+                <label className="text-xs text-text-muted block mb-1">{t('marketplaceSkills.name')}</label>
                 <input value={formName} onChange={e => setFormName(e.target.value)}
-                  placeholder="e.g. swap_tokens"
+                  placeholder={t('marketplaceSkills.namePlaceholder')}
                   className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
               </div>
               <div>
-                <label className="text-xs text-text-muted block mb-1">Category</label>
+                <label className="text-xs text-text-muted block mb-1">{t('marketplaceSkills.category')}</label>
                 <select value={formCategory} onChange={e => setFormCategory(e.target.value)}
                   className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40">
                   {CATEGORIES.filter(c => c !== 'all').map(c => (
@@ -205,14 +207,14 @@ export default function SkillsPage() {
               </div>
             </div>
             <div className="mb-4">
-              <label className="text-xs text-text-muted block mb-1">Description</label>
+              <label className="text-xs text-text-muted block mb-1">{t('marketplaceSkills.description')}</label>
               <textarea value={formDesc} onChange={e => setFormDesc(e.target.value)}
-                placeholder="What does this skill do?"
+                placeholder={t('marketplaceSkills.descPlaceholder')}
                 rows={2}
                 className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
             </div>
             <div className="mb-4">
-              <label className="text-xs text-text-muted block mb-1">Input Schema (JSON)</label>
+              <label className="text-xs text-text-muted block mb-1">{t('marketplaceSkills.inputSchema')}</label>
               <textarea value={formInputSchema} onChange={e => setFormInputSchema(e.target.value)}
                 placeholder='{"type":"object","properties":{"tokenIn":{"type":"string"},"tokenOut":{"type":"string"},"amount":{"type":"string"}},"required":["tokenIn","tokenOut","amount"]}'
                 rows={4}
@@ -222,7 +224,7 @@ export default function SkillsPage() {
             {submitSuccess && <p className="text-green-400 text-sm mb-3">{submitSuccess}</p>}
             <button onClick={handleSubmit} disabled={submitting}
               className="btn-primary text-sm">
-              {submitting ? 'Submitting...' : 'Submit for Review'}
+              {submitting ? t('marketplaceSkills.submitting') : t('marketplaceSkills.submitForReview')}
             </button>
           </div>
         )}
@@ -233,14 +235,14 @@ export default function SkillsPage() {
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
               <input value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Search skills..."
+                placeholder={t('marketplaceSkills.searchPlaceholder')}
                 className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
             </div>
             <div className="flex gap-2 flex-wrap">
               {CATEGORIES.map(c => (
                 <button key={c} onClick={() => setCategory(c)}
                   className={`px-3 py-1.5 rounded-full text-xs transition-colors ${category === c ? 'bg-accent-purple/20 text-accent-purple border border-accent-purple/30' : 'bg-white/5 text-text-muted border border-white/5 hover:text-text-secondary'}`}>
-                  {c === 'all' ? 'All' : c}
+                  {c === 'all' ? t('marketplaceSkills.allCategories') : c}
                 </button>
               ))}
             </div>
@@ -251,13 +253,13 @@ export default function SkillsPage() {
         {showMySkills ? (
           <div>
             {loadingMySkills ? (
-              <div className="text-center py-12 text-text-muted">Loading...</div>
+              <div className="text-center py-12 text-text-muted">{t('marketplaceSkills.loading')}</div>
             ) : mySkills.length === 0 ? (
               <div className="text-center py-12 glass-card rounded-2xl">
                 <Wrench className="w-12 h-12 text-text-muted mx-auto mb-3" />
-                <p className="text-text-secondary mb-2">No skills submitted yet</p>
+                <p className="text-text-secondary mb-2">{t('marketplaceSkills.noSkillsYet')}</p>
                 <button onClick={() => { setShowSubmit(true); setShowMySkills(false) }}
-                  className="btn-primary text-sm">Submit Your First Skill</button>
+                  className="btn-primary text-sm">{t('marketplaceSkills.submitFirstSkill')}</button>
               </div>
             ) : (
               <div className="space-y-3">
@@ -282,11 +284,11 @@ export default function SkillsPage() {
           /* Skill List */
           <div>
             {isLoading ? (
-              <div className="text-center py-12 text-text-muted">Loading skills...</div>
+              <div className="text-center py-12 text-text-muted">{t('marketplaceSkills.loadingSkills')}</div>
             ) : filtered.length === 0 ? (
               <div className="text-center py-12 glass-card rounded-2xl">
                 <Wrench className="w-12 h-12 text-text-muted mx-auto mb-3" />
-                <p className="text-text-secondary">No skills found</p>
+                <p className="text-text-secondary">{t('marketplaceSkills.noSkills')}</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -300,7 +302,7 @@ export default function SkillsPage() {
                     <div className="flex items-center gap-4 text-xs text-text-muted">
                       <span className="flex items-center gap-1">
                         <CheckCircle className="w-3 h-3 text-green-400/60" />
-                        {s.usageCount} uses
+                        {s.usageCount} {t('marketplaceSkills.uses')}
                       </span>
                       <span className="truncate">{s.publisher?.slice(0, 6)}...{s.publisher?.slice(-4)}</span>
                     </div>

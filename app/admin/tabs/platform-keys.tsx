@@ -3,9 +3,11 @@
 
 import { useState, useEffect } from 'react'
 import { Plus, Trash2, Loader2, Edit } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { GATEWAY } from './shared'
 
 export default function PlatformKeysTab({ headers }: { headers: Record<string, string> }) {
+  const { t } = useTranslation()
   const [keys, setKeys] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
@@ -29,7 +31,7 @@ export default function PlatformKeysTab({ headers }: { headers: Record<string, s
       const url = `${GATEWAY}/api/v1/admin/platform-keys${id ? `/${id}` : ''}`
       const r = await fetch(url, { method, headers, body: JSON.stringify(payload) })
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Request failed')
+      if (!r.ok) throw new Error(d.error || t('adminPlatformKeys.requestFailed'))
       setForm({ provider: 'deepseek', endpoint: 'https://api.deepseek.com/v1', api_key: '', models: '', plan_slugs: 'pro,enterprise', weight: '1', is_active: true })
       setEditing(null)
       fetchKeys()
@@ -89,33 +91,33 @@ export default function PlatformKeysTab({ headers }: { headers: Record<string, s
       {/* Add / Edit form */}
       <div className="glass-card p-5 space-y-3">
         <h3 className="font-semibold text-sm flex items-center gap-2">
-          <Plus className="w-4 h-4 text-green-400" /> {editing ? `Edit Key (${editing.provider})` : 'Add Platform Key'}
+          <Plus className="w-4 h-4 text-green-400" /> {editing ? t('adminPlatformKeys.editTitle', { provider: editing.provider }) : t('adminPlatformKeys.addKey')}
         </h3>
         <div className="grid sm:grid-cols-2 gap-3">
-          <input placeholder="Provider" value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })}
+          <input placeholder={t('adminPlatformKeys.provider')} value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
-          <input placeholder="Endpoint URL" value={form.endpoint} onChange={e => setForm({ ...form, endpoint: e.target.value })}
+          <input placeholder={t('adminPlatformKeys.endpointUrl')} value={form.endpoint} onChange={e => setForm({ ...form, endpoint: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
-          <input placeholder="API Key (blank to keep current)" type="password" value={form.api_key} onChange={e => setForm({ ...form, api_key: e.target.value })}
+          <input placeholder={t('adminPlatformKeys.apiKeyBlank')} type="password" value={form.api_key} onChange={e => setForm({ ...form, api_key: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
-          <input placeholder="Models (comma-separated)" value={form.models} onChange={e => setForm({ ...form, models: e.target.value })}
+          <input placeholder={t('adminPlatformKeys.modelsComma')} value={form.models} onChange={e => setForm({ ...form, models: e.target.value })}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
         </div>
         <div className="flex gap-3">
-          <input placeholder="Plan slugs (comma)" value={form.plan_slugs} onChange={e => setForm({ ...form, plan_slugs: e.target.value })}
+          <input placeholder={t('adminPlatformKeys.planSlugs')} value={form.plan_slugs} onChange={e => setForm({ ...form, plan_slugs: e.target.value })}
             className="flex-1 px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
-          <input placeholder="Weight" type="number" min={1} value={form.weight} onChange={e => setForm({ ...form, weight: e.target.value })}
+          <input placeholder={t('adminPlatformKeys.weight')} type="number" min={1} value={form.weight} onChange={e => setForm({ ...form, weight: e.target.value })}
             className="w-20 px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40" />
           {editing && (
             <button onClick={() => setForm({ ...form, is_active: !form.is_active })}
               className={`px-3 py-2 rounded-lg text-xs whitespace-nowrap ${form.is_active ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}>
-              {form.is_active ? 'Active' : 'Inactive'}
+              {form.is_active ? t('adminPlatformKeys.active') : t('adminPlatformKeys.inactive')}
             </button>
           )}
           <button onClick={editing ? updateKey : addKey} disabled={adding || (!editing && !form.api_key)} className="btn-primary text-sm px-4 py-2 disabled:opacity-30">
-            {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : editing ? 'Save' : 'Add'}
+            {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : editing ? t('adminPlatformKeys.save') : t('adminPlatformKeys.add')}
           </button>
-          {editing && <button onClick={() => setEditing(null)} className="btn-secondary text-sm px-4 py-2">Cancel</button>}
+          {editing && <button onClick={() => setEditing(null)} className="btn-secondary text-sm px-4 py-2">{t('adminPlatformKeys.cancel')}</button>}
         </div>
       </div>
 
@@ -129,8 +131,8 @@ export default function PlatformKeysTab({ headers }: { headers: Record<string, s
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-sm">{k.provider}</span>
-                  <span className="text-xs text-text-muted">weight {k.weight ?? 1}</span>
-                  <button onClick={() => toggleActive(k)} title={k.is_active ? 'Click to deactivate' : 'Click to activate'}>
+                  <span className="text-xs text-text-muted">{t('adminPlatformKeys.weightLabel', { weight: k.weight ?? 1 })}</span>
+                  <button onClick={() => toggleActive(k)} title={k.is_active ? t('adminPlatformKeys.deactivateTitle') : t('adminPlatformKeys.activateTitle')}>
                     <span className={`w-2 h-2 rounded-full ${k.is_active ? 'bg-green-400' : 'bg-red-400'}`} />
                   </button>
                 </div>

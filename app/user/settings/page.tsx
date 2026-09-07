@@ -8,6 +8,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { Settings, Plus, Trash2, Check, X, Zap, Key, Copy, Eye, EyeOff, Loader2, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { useAccount } from 'wagmi'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
+import { useTranslation } from 'react-i18next'
 import { GATEWAY_URL_OPTIONAL } from '@/lib/gateway'
 
 // Preset OpenAI-compatible providers (endpoint base, no /chat/completions suffix).
@@ -32,6 +33,7 @@ const PROVIDERS: ProviderPreset[] = [
 const GATEWAY = GATEWAY_URL_OPTIONAL
 
 export default function SettingsPage() {
+  const { t } = useTranslation()
   const { isConnected } = useAccount()
   const { accessToken, isAuthenticated, context, refreshContext } = useGatewayAuth(GATEWAY)
 
@@ -46,7 +48,7 @@ export default function SettingsPage() {
       const r = await fetch(`${GATEWAY}/api/v1/tenant/keys/${id}`, {
         method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` },
       })
-      if (!r.ok) throw new Error((await r.json()).error || 'Delete failed')
+      if (!r.ok) throw new Error((await r.json()).error || t('userSettings.deleteFailed'))
       await refreshContext()
     } catch (e: any) { setError(e.message) }
     finally { setBusy(false) }
@@ -59,7 +61,7 @@ export default function SettingsPage() {
         method: 'POST', headers: { Authorization: `Bearer ${accessToken}` },
       })
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Validate failed')
+      if (!r.ok) throw new Error(d.error || t('userSettings.validateFailed'))
       await refreshContext()
     } catch (e: any) { setError(e.message) }
     finally { setBusy(false) }
@@ -74,7 +76,7 @@ export default function SettingsPage() {
         body: JSON.stringify(input),
       })
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Add failed')
+      if (!r.ok) throw new Error(d.error || t('userSettings.addFailed'))
       await refreshContext()
       return true
     } catch (e: any) {
@@ -93,23 +95,23 @@ export default function SettingsPage() {
             <h1 className="heading-md flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-accent-purple/10 flex items-center justify-center">
                 <Settings className="w-5 h-5 text-accent-purple" />
-              </div>API Settings
+              </div>{t('userSettings.title')}
             </h1>
-            <p className="body text-text-secondary mt-1">Configure your own LLM API keys or use the platform's managed models</p>
+            <p className="body text-text-secondary mt-1">{t('userSettings.subtitle')}</p>
           </div>
           <button
             onClick={() => { setShowForm(v => !v); setError(null) }}
             disabled={!isAuthenticated}
             className="btn-primary text-sm py-2 disabled:opacity-30"
           >
-            <Plus className="w-4 h-4" /> Add Key
+            <Plus className="w-4 h-4" /> {t('userSettings.addKey')}
           </button>
         </div>
 
         {!isConnected && (
           <div className="glass-card p-6 text-sm text-text-muted flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
-            Connect your wallet to manage your own LLM API keys.
+            {t('userSettings.connectHint')}
           </div>
         )}
 
@@ -126,14 +128,14 @@ export default function SettingsPage() {
         {/* ── Own LLM Keys (server-stored BYOK) ───────────────────── */}
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-text-secondary">
-            <ShieldCheck className="w-4 h-4 text-accent-cyan" /> Own LLM Keys
-            <span className="text-xs font-normal text-text-muted">encrypted at rest · resolved server-side · never exposed to the browser</span>
+            <ShieldCheck className="w-4 h-4 text-accent-cyan" /> {t('userSettings.ownKeys')}
+            <span className="text-xs font-normal text-text-muted">{t('userSettings.ownKeysHint')}</span>
           </div>
 
           {ownKeys.length === 0 && !showForm ? (
             <div className="glass-card p-8 text-center">
               <Zap className="w-10 h-10 text-text-muted mx-auto mb-2 opacity-30" />
-              <p className="text-sm text-text-secondary">No own LLM keys yet. Add one to chat with your own API key (highest priority) or use platform models on paid plans.</p>
+              <p className="text-sm text-text-secondary">{t('userSettings.emptyOwnKeys')}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -145,20 +147,20 @@ export default function SettingsPage() {
                     </div>
                     <div className="min-w-0">
                       <div className="font-semibold text-sm flex items-center gap-2">
-                        {k.label || `${k.provider} key`}
+                        {k.label || t('userSettings.providerKey', { provider: k.provider })}
                         <span
                           className={`text-xs px-1.5 py-0.5 rounded-full ${k.is_active ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}
                         >
-                          {k.is_active ? 'active' : 'inactive'}
+                          {k.is_active ? t('userSettings.active') : t('userSettings.inactive')}
                         </span>
                       </div>
                       <div className="text-xs text-text-muted truncate">{k.provider} · {k.model} · {k.endpoint?.replace(/^https?:\/\//, '')}</div>
-                      {k.last_validated && <div className="text-[11px] text-text-muted">validated {new Date(k.last_validated).toLocaleString()}</div>}
+                      {k.last_validated && <div className="text-[11px] text-text-muted">{t('userSettings.validated', { date: new Date(k.last_validated).toLocaleString() })}</div>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button onClick={() => validateKey(k.id)} disabled={busy} className="text-xs px-2 py-1 rounded-lg bg-white/5 text-text-muted hover:text-accent-cyan transition-colors disabled:opacity-30">
-                      Validate
+                      {t('userSettings.validate')}
                     </button>
                     <button onClick={() => deleteKey(k.id)} disabled={busy} className="text-text-muted hover:text-red-400 transition-colors disabled:opacity-30">
                       <Trash2 className="w-4 h-4" />
@@ -192,6 +194,7 @@ function KeyForm({ busy, onSubmit, onCancel }: {
   onSubmit: (input: { provider: string; endpoint: string; api_key: string; model: string; label?: string }) => Promise<void>
   onCancel: () => void
 }) {
+  const { t } = useTranslation()
   const [provider, setProvider] = useState(PROVIDERS[0]!.id)
   const [endpoint, setEndpoint] = useState(PROVIDERS[0]!.endpoint)
   const [model, setModel] = useState(PROVIDERS[0]!.models[0]!)
@@ -224,10 +227,10 @@ function KeyForm({ busy, onSubmit, onCancel }: {
 
   return (
     <div className="glass-card p-6 space-y-4">
-      <h2 className="text-lg font-semibold">Add Own LLM Key</h2>
+      <h2 className="text-lg font-semibold">{t('userSettings.addOwnKey')}</h2>
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <label className="text-sm text-text-secondary mb-1.5 block">Provider</label>
+          <label className="text-sm text-text-secondary mb-1.5 block">{t('userSettings.providerLabel')}</label>
           <select
             value={provider}
             onChange={e => applyProvider(e.target.value)}
@@ -237,16 +240,16 @@ function KeyForm({ busy, onSubmit, onCancel }: {
           </select>
         </div>
         <div>
-          <label className="text-sm text-text-secondary mb-1.5 block">Label (optional)</label>
+          <label className="text-sm text-text-secondary mb-1.5 block">{t('userSettings.labelOptional')}</label>
           <input
             value={label}
             onChange={e => setLabel(e.target.value)}
-            placeholder="e.g. My DeepSeek key"
+            placeholder={t('userSettings.labelPlaceholder')}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40 transition-colors"
           />
         </div>
         <div className="sm:col-span-2">
-          <label className="text-sm text-text-secondary mb-1.5 block">Endpoint (OpenAI-compatible base URL)</label>
+          <label className="text-sm text-text-secondary mb-1.5 block">{t('userSettings.endpointLabel')}</label>
           <input
             value={endpoint}
             onChange={e => setEndpoint(e.target.value)}
@@ -254,12 +257,12 @@ function KeyForm({ busy, onSubmit, onCancel }: {
           />
         </div>
         <div className="sm:col-span-2">
-          <label className="text-sm text-text-secondary mb-1.5 block">Model</label>
+          <label className="text-sm text-text-secondary mb-1.5 block">{t('userSettings.modelLabel')}</label>
           {provider === 'custom' ? (
             <input
               value={customModel}
               onChange={e => setCustomModel(e.target.value)}
-              placeholder="e.g. my-model-v1"
+              placeholder={t('userSettings.modelPlaceholder')}
               className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40 transition-colors font-mono"
             />
           ) : (
@@ -273,21 +276,21 @@ function KeyForm({ busy, onSubmit, onCancel }: {
           )}
         </div>
         <div className="sm:col-span-2">
-          <label className="text-sm text-text-secondary mb-1.5 block">API Key</label>
+          <label className="text-sm text-text-secondary mb-1.5 block">{t('userSettings.apiKeyLabel')}</label>
           <input
             value={apiKey}
             onChange={e => setApiKey(e.target.value)}
             type="password"
-            placeholder="sk-..."
+            placeholder={t('userSettings.apiKeyPlaceholder')}
             className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-purple/40 transition-colors font-mono"
           />
         </div>
       </div>
       <div className="flex gap-3 pt-2">
         <button onClick={handleSubmit} disabled={busy || !apiKey.trim() || !resolvedModel} className="btn-primary text-sm px-6 py-2 disabled:opacity-30">
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Save
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {t('userSettings.save')}
         </button>
-        <button onClick={onCancel} className="btn-secondary text-sm px-6 py-2"><X className="w-4 h-4" /> Cancel</button>
+        <button onClick={onCancel} className="btn-secondary text-sm px-6 py-2"><X className="w-4 h-4" /> {t('userSettings.cancel')}</button>
       </div>
     </div>
   )
@@ -296,6 +299,7 @@ function KeyForm({ busy, onSubmit, onCancel }: {
 // ── Platform API Key (existing) ────────────────────────────────────────────
 
 function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
+  const { t } = useTranslation()
   const [apiKey, setApiKey] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -317,11 +321,11 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       const keyData = await keyRes.json()
-      if (!keyRes.ok) throw new Error(keyData.error || 'Failed to fetch API key')
+      if (!keyRes.ok) throw new Error(keyData.error || t('userSettings.fetchKeyFailed'))
 
       setApiKey(keyData.api_key)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load API key')
+      setError(err instanceof Error ? err.message : t('userSettings.loadKeyFailed'))
     } finally {
       setLoading(false)
     }
@@ -344,11 +348,11 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl bg-accent-cyan/10 flex items-center justify-center"><Key className="w-5 h-5 text-accent-cyan" /></div>
           <div>
-            <h2 className="font-semibold">Platform API Key</h2>
-            <p className="text-xs text-text-muted">Connect wallet to view your Actora API key</p>
+            <h2 className="font-semibold">{t('userSettings.platformApiKey')}</h2>
+            <p className="text-xs text-text-muted">{t('userSettings.platformKeyConnectHint')}</p>
           </div>
         </div>
-        <p className="text-sm text-text-muted">Sign in with your wallet to access your API key for programmatic API calls.</p>
+        <p className="text-sm text-text-muted">{t('userSettings.platformKeySignIn')}</p>
       </div>
     )
   }
@@ -358,19 +362,19 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
       <div className="flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl bg-accent-cyan/10 flex items-center justify-center"><Key className="w-5 h-5 text-accent-cyan" /></div>
         <div>
-          <h2 className="font-semibold">Platform API Key</h2>
-          <p className="text-xs text-text-muted">Use this key to authenticate API requests without wallet signature</p>
+          <h2 className="font-semibold">{t('userSettings.platformApiKey')}</h2>
+          <p className="text-xs text-text-muted">{t('userSettings.platformKeyUsage')}</p>
         </div>
       </div>
 
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-text-muted py-2">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading API key...
+          <Loader2 className="w-4 h-4 animate-spin" /> {t('userSettings.loadingKey')}
         </div>
       ) : error ? (
         <div className="space-y-3">
           <p className="text-sm text-red-400">{error}</p>
-          <button onClick={fetchApiKey} className="btn-secondary text-sm py-1.5">Retry</button>
+          <button onClick={fetchApiKey} className="btn-secondary text-sm py-1.5">{t('userSettings.retry')}</button>
         </div>
       ) : apiKey ? (
         <div className="space-y-3">
@@ -381,25 +385,25 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
             <button
               onClick={() => setShowKey(!showKey)}
               className="p-2 rounded-lg hover:bg-white/5 transition-colors text-text-muted"
-              title={showKey ? 'Hide' : 'Show'}
+              title={showKey ? t('userSettings.hide') : t('userSettings.show')}
             >
               {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
             <button
               onClick={copyToClipboard}
               className="p-2 rounded-lg hover:bg-white/5 transition-colors text-text-muted"
-              title="Copy"
+              title={t('userSettings.copy')}
             >
               {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
             </button>
           </div>
           <div className="text-xs text-text-muted bg-white/3 rounded-lg p-3 space-y-1">
-            <p className="font-medium text-text-secondary mb-1">Usage</p>
+            <p className="font-medium text-text-secondary mb-1">{t('userSettings.usage')}</p>
             <code className="block">curl -H "X-Api-Key: {apiKey.slice(0, 12)}..." {gatewayUrl}/api/v1/agent/runs</code>
           </div>
         </div>
       ) : (
-        <button onClick={fetchApiKey} className="btn-primary text-sm py-2"><Key className="w-4 h-4" /> Generate API Key</button>
+        <button onClick={fetchApiKey} className="btn-primary text-sm py-2"><Key className="w-4 h-4" /> {t('userSettings.generateKey')}</button>
       )}
     </div>
   )

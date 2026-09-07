@@ -2,6 +2,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Shield, Users, BarChart3, Activity, Wallet, CreditCard, Link2, Key } from 'lucide-react'
 import PlatformKeysTab from './tabs/platform-keys'
@@ -22,6 +23,7 @@ function getAdminHeaders(): Record<string, string> {
 }
 
 export default function AdminPage() {
+  const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('keys')
   const [adminKey, setAdminKey] = useState('')
   const [authed, setAuthed] = useState(false)
@@ -44,15 +46,15 @@ export default function AdminPage() {
         <div className="max-w-md mx-auto py-20 px-6">
           <div className="glass-card p-8 space-y-5 text-center">
             <Shield className="w-12 h-12 text-accent-purple mx-auto" />
-            <h1 className="heading-md">Admin Panel</h1>
-            <p className="text-sm text-text-muted">Enter the admin key to access platform management.</p>
+            <h1 className="heading-md">{t('admin.title')}</h1>
+            <p className="text-sm text-text-muted">{t('admin.subtitle')}</p>
             <input
               type="password" value={adminKey} onChange={e => setAdminKey(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && login()}
-              placeholder="Admin Key"
+              placeholder={t('admin.adminKey')}
               className="w-full px-4 py-2.5 bg-white/5 border border-white/5 rounded-xl text-sm focus:outline-none focus:border-accent-purple/40"
             />
-            <button onClick={login} className="btn-primary w-full py-2.5">Login</button>
+            <button onClick={login} className="btn-primary w-full py-2.5">{t('admin.login')}</button>
           </div>
         </div>
       </AppLayout>
@@ -64,28 +66,28 @@ export default function AdminPage() {
       <div className="max-w-7xl mx-auto py-8 px-6 space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="heading-md flex items-center gap-3">
-            <Shield className="w-7 h-7 text-accent-purple" /> Admin Panel
+            <Shield className="w-7 h-7 text-accent-purple" /> {t('admin.title')}
           </h1>
           <button onClick={() => { localStorage.removeItem('actora_admin_key'); setAuthed(false); }}
-            className="text-xs text-text-muted hover:text-red-400">Logout</button>
+            className="text-xs text-text-muted hover:text-red-400">{t('admin.logout')}</button>
         </div>
 
         {/* Tabs */}
         <div className="flex gap-1 p-1 bg-white/3 rounded-xl w-fit">
           {[
-            { id: 'keys' as Tab, label: 'LLM Keys', icon: Key },
-            { id: 'plans' as Tab, label: 'Plans', icon: Shield },
-            { id: 'tenants' as Tab, label: 'Tenants', icon: Users },
-            { id: 'usage' as Tab, label: 'Usage', icon: BarChart3 },
-            { id: 'system' as Tab, label: 'System', icon: Activity },
-            { id: 'revenue' as Tab, label: 'Revenue', icon: Wallet },
-            { id: 'payments' as Tab, label: 'Payments', icon: CreditCard },
-            { id: 'applications' as Tab, label: 'Applications', icon: Users },
-            { id: 'integrations' as Tab, label: 'Integrations', icon: Link2 },
-          ].map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className={`px-4 py-2 rounded-lg text-sm transition-colors flex items-center gap-2 ${tab === t.id ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}>
-              <t.icon className="w-4 h-4" /> {t.label}
+            { id: 'keys' as Tab, label: t('admin.tabLlmKeys'), icon: Key },
+            { id: 'plans' as Tab, label: t('admin.tabPlans'), icon: Shield },
+            { id: 'tenants' as Tab, label: t('admin.tabTenants'), icon: Users },
+            { id: 'usage' as Tab, label: t('admin.tabUsage'), icon: BarChart3 },
+            { id: 'system' as Tab, label: t('admin.tabSystem'), icon: Activity },
+            { id: 'revenue' as Tab, label: t('admin.tabRevenue'), icon: Wallet },
+            { id: 'payments' as Tab, label: t('admin.tabPayments'), icon: CreditCard },
+            { id: 'applications' as Tab, label: t('admin.tabApplications'), icon: Users },
+            { id: 'integrations' as Tab, label: t('admin.tabIntegrations'), icon: Link2 },
+          ].map(tb => (
+            <button key={tb.id} onClick={() => setTab(tb.id)}
+              className={`px-4 py-2 rounded-lg text-sm transition-colors flex items-center gap-2 ${tab === tb.id ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}>
+              <tb.icon className="w-4 h-4" /> {tb.label}
             </button>
           ))}
         </div>

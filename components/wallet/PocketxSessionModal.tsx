@@ -196,7 +196,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                 {t('pocketx.sessionEnabled')}
               </div>
               <div className="flex items-center gap-2 text-text-secondary">
-                <span className="text-text-muted">Session ID:</span>
+                <span className="text-text-muted">{t('pocketx.sessionIdLabel')}</span>
                 <span className="font-mono">{shortId(lastResult.sessionId)}</span>
                 <button onClick={() => copy(lastResult.sessionId, `id-${lastResult.sessionId}`)} className="text-text-muted hover:text-brand-primary">
                   {copied === `id-${lastResult.sessionId}` ? <CheckCircle className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
@@ -269,7 +269,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-text-muted">
-                    <span>Signer: <span className="font-mono text-text-secondary">{short(s.signer)}</span></span>
+                    <span>{t('pocketx.signerLabel')} <span className="font-mono text-text-secondary">{short(s.signer)}</span></span>
                     <span>{t('pocketx.sessionValueLimit')}: {formatUnits(BigInt(s.valueLimitWei), 18)}</span>
                     <span>{t('pocketx.sessionDailyLimit')}: {formatUnits(BigInt(s.dailyLimitWei), 18)}</span>
                     <span>~{new Date(s.validUntil * 1000).toLocaleDateString()}</span>
