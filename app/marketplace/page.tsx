@@ -5,9 +5,9 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useAgentSearch } from '@/hooks/aimarket/useAgentSearch'
 import { useAgentRatings } from '@/hooks/aimarket/useAgentRatings'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Brain, Search, Sparkles, Tag, ArrowRight, Star, Filter, X, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
+import { Brain, Search, Tag, ArrowRight, Star, X, ChevronDown, Check, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import Link from 'next/link'
 
 export default function MarketplacePage() {
@@ -16,13 +16,23 @@ export default function MarketplacePage() {
   const pageSize = 12
 
   const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(pageSize, currentPage)
-  const { filteredAgents, availableTags, availableCategories, filters, setQuery, setTags, setCategory, setSource, setSortBy, resetFilters, hasActiveFilters, resultStats } = useAgentSearch(agents)
+  const { filteredAgents, availableTags, filters, setQuery, setTags, setSortBy, resetFilters, hasActiveFilters } = useAgentSearch(agents)
   const { ratings } = useAgentRatings(filteredAgents.map(a => a.id))
   const totalPages = Math.max(1, Math.ceil(totalAgents / pageSize))
 
   const [searchText, setSearchText] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
-  const [tagQuery, setTagQuery] = useState('')
+  const [tagMenuOpen, setTagMenuOpen] = useState(false)
+  const tagMenuRef = useRef<HTMLDivElement>(null)
+
+  // 点击外部关闭 Tag 下拉菜单
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (tagMenuRef.current && !tagMenuRef.current.contains(e.target as Node)) setTagMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onClickOutside)
+    return () => document.removeEventListener('mousedown', onClickOutside)
+  }, [])
 
   const CATEGORY_LABELS: Record<string, string> = {
     operations: 'marketplace.catOperations', 'customer-service': 'marketplace.catCustomerService', sales: 'marketplace.catSales',
@@ -39,12 +49,8 @@ export default function MarketplacePage() {
   const handleReset = () => {
     setSearchText('')
     setSelectedTags([])
-    setTagQuery('')
     resetFilters()
   }
-
-  // 标签搜索过滤：关键字不区分大小写匹配标签名
-  const visibleTags = availableTags.filter(tag => tag.toLowerCase().includes(tagQuery.toLowerCase()))
 
   return (
     <AppLayout>
@@ -63,99 +69,79 @@ export default function MarketplacePage() {
           </p>
         </div>
 
-        {/* Search bar */}
-        <div className="relative max-w-2xl mx-auto">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
-          <input
-            type="text" value={searchText} onChange={e => handleSearch(e.target.value)}
-            placeholder={t('common.search')}
-            className="w-full pl-12 pr-4 py-3.5 bg-white/5 border border-white/5 rounded-2xl text-sm focus:outline-none focus:border-accent-purple/40 focus:bg-white/8 transition-all placeholder:text-text-muted"
-          />
-        </div>
+        {/* Search + Tag dropdown + Sort */}
+        <div className="flex flex-wrap items-stretch justify-center gap-3 max-w-2xl mx-auto">
+          {/* 搜索框 */}
+          <div className="relative flex-1 min-w-[260px]">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
+            <input
+              type="text" value={searchText} onChange={e => handleSearch(e.target.value)}
+              placeholder={t('common.search')}
+              className="w-full pl-12 pr-4 py-3.5 bg-white/5 border border-white/5 rounded-2xl text-sm focus:outline-none focus:border-accent-purple/40 focus:bg-white/8 transition-all placeholder:text-text-muted"
+            />
+          </div>
 
-        {/* Application category tabs */}
-        <div className="flex flex-wrap items-center gap-2 justify-center">
-          <button onClick={() => setCategory('')}
-            className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${!filters.category ? 'bg-accent-purple/20 text-accent-purple border-accent-purple/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
-            {t('marketplace.allApps')}
-          </button>
-          {availableCategories.map(cat => (
-            <button key={cat} onClick={() => setCategory(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${filters.category === cat ? 'bg-accent-purple/20 text-accent-purple border-accent-purple/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
-              {t(CATEGORY_LABELS[cat] || cat)}
+          {/* Tag 下拉菜单（搜索框右侧） */}
+          <div className="relative" ref={tagMenuRef}>
+            <button
+              onClick={() => setTagMenuOpen(v => !v)}
+              className={`flex items-center gap-2 h-full px-4 py-3.5 bg-white/5 border rounded-2xl text-sm transition-all ${
+                tagMenuOpen || selectedTags.length > 0 ? 'border-accent-purple/40 bg-white/8' : 'border-white/5'
+              }`}
+            >
+              <Tag className="w-4 h-4 text-text-muted" />
+              <span className="text-text-secondary whitespace-nowrap">
+                {selectedTags.length > 0 ? t('marketplace.tagsSelected', { count: selectedTags.length }) : t('marketplace.tags')}
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 text-text-muted transition-transform ${tagMenuOpen ? 'rotate-180' : ''}`} />
             </button>
-          ))}
-        </div>
 
-        {/* Publish-source tabs (chain vs centralized) */}
-        <div className="flex flex-wrap items-center gap-2 justify-center">
-          {([
-            { id: 'all' as const, label: t('marketplace.allSources') },
-            { id: 'chain' as const, label: t('marketplace.chainPublish') },
-            { id: 'central' as const, label: t('marketplace.centralPublish') },
-          ]).map(s => (
-            <button key={s.id} onClick={() => setSource(s.id)}
-              className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${filters.source === s.id ? 'bg-accent-cyan/20 text-accent-cyan border-accent-cyan/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Filter tags */}
-        {availableTags.length > 0 && (
-          <div className="space-y-2">
-            {/* 标签搜索输入框 */}
-            <div className="relative max-w-xs mx-auto">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted" />
-              <input
-                type="text" value={tagQuery} onChange={e => setTagQuery(e.target.value)}
-                placeholder={t('marketplace.searchTags')} aria-label={t('marketplace.searchTags')}
-                className="w-full pl-9 pr-8 py-2 bg-white/5 border border-white/5 rounded-full text-xs focus:outline-none focus:border-accent-purple/40 focus:bg-white/8 transition-all placeholder:text-text-muted"
-              />
-              {tagQuery && (
-                <button onClick={() => setTagQuery('')} aria-label={t('marketplace.clearTagSearch')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            {/* 标签列表（按关键字过滤 + 全量展示） */}
-            {visibleTags.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-2 justify-center">
-                {visibleTags.map(tag => (
-                  <button key={tag} onClick={() => toggleTag(tag)}
-                    className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${
-                      selectedTags.includes(tag) ? 'bg-accent-purple/15 text-accent-purple border-accent-purple/20' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'
-                    }`}>
-                    {tag}
-                  </button>
-                ))}
+            {tagMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-56 max-h-72 overflow-y-auto py-1 bg-bg-elevated border border-white/10 rounded-xl shadow-xl z-50">
+                {availableTags.length > 0 ? (
+                  availableTags.map(tag => {
+                    const active = selectedTags.includes(tag)
+                    return (
+                      <button
+                        key={tag}
+                        onClick={() => toggleTag(tag)}
+                        className="w-full flex items-center justify-between px-3 py-2 text-xs text-left hover:bg-white/5 transition-colors"
+                      >
+                        <span className={active ? 'text-accent-purple font-medium' : 'text-text-secondary'}>{tag}</span>
+                        {active && <Check className="w-3.5 h-3.5 text-accent-purple" />}
+                      </button>
+                    )
+                  })
+                ) : (
+                  <p className="text-center text-xs text-text-muted py-3">{t('marketplace.noMatchingTags')}</p>
+                )}
                 {hasActiveFilters && (
-                  <button onClick={handleReset} className="px-3 py-1.5 rounded-full text-xs border border-red-400/20 text-red-400/80 hover:text-red-400 transition-colors flex items-center gap-1">
-                    <X className="w-3 h-3" /> {t('common.clear')}
+                  <button
+                    onClick={() => { handleReset(); setTagMenuOpen(false) }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400/80 hover:text-red-400 hover:bg-red-500/5 transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" /> {t('common.clear')}
                   </button>
                 )}
               </div>
-            ) : (
-              <p className="text-center text-xs text-text-muted">{t('marketplace.noMatchingTags')}</p>
             )}
           </div>
-        )}
 
-        {/* Sort */}
-        <div className="flex items-center justify-center">
-          <label className="flex items-center gap-2 text-xs text-text-muted">
-            <span>{t('marketplace.sortBy')}</span>
-            <select
-              value={filters.sortBy}
-              onChange={e => setSortBy(e.target.value as 'newest' | 'oldest' | 'name' | 'name_desc')}
-              className="bg-white/5 border border-white/10 rounded-lg text-sm text-text-secondary px-3 py-1.5 focus:outline-none focus:border-accent-purple/40 cursor-pointer">
-              <option value="newest">{t('marketplace.sortNewest')}</option>
-              <option value="oldest">{t('marketplace.sortOldest')}</option>
-              <option value="name">{t('marketplace.sortNameAsc')}</option>
-              <option value="name_desc">{t('marketplace.sortNameDesc')}</option>
-            </select>
-          </label>
+          {/* 排序 */}
+          <div className="flex items-center">
+            <label className="flex items-center gap-2 text-xs text-text-muted">
+              <span className="hidden sm:inline">{t('marketplace.sortBy')}</span>
+              <select
+                value={filters.sortBy}
+                onChange={e => setSortBy(e.target.value as 'newest' | 'oldest' | 'name' | 'name_desc')}
+                className="bg-white/5 border border-white/10 rounded-2xl text-sm text-text-secondary px-3 py-3.5 focus:outline-none focus:border-accent-purple/40 cursor-pointer">
+                <option value="newest">{t('marketplace.sortNewest')}</option>
+                <option value="oldest">{t('marketplace.sortOldest')}</option>
+                <option value="name">{t('marketplace.sortNameAsc')}</option>
+                <option value="name_desc">{t('marketplace.sortNameDesc')}</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         {/* Agent grid */}

@@ -189,6 +189,8 @@
     "sortNameDesc": "名稱 Z-A",
     "sortNewest": "最新",
     "sortOldest": "最舊",
+    "tags": "標籤",
+    "tagsSelected": "標籤 ({{count}})",
     "totalCount": "共 {{count}} 個 Agent",
     "catOperations": "運營",
     "catCustomerService": "客服",

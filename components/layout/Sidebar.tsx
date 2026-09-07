@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import {
-  Home, ShoppingBag, Brain, BarChart3, Users,
+  ShoppingBag, Brain, BarChart3, Users,
   Zap, Settings, ChevronLeft, ChevronRight, Sparkles, Terminal, MessageSquare, Wallet,
 } from 'lucide-react'
 import { WalletStatus } from '@/components/wallet/WalletStatus'
@@ -16,7 +16,6 @@ export function Sidebar() {
   const { t } = useTranslation()
 
   const navigation = [
-    { name: t('sidebar.home'), href: '/', icon: Home },
     { name: t('sidebar.marketplace'), href: '/marketplace', icon: ShoppingBag },
     { name: t('sidebar.studio'), href: '/studio', icon: Sparkles, highlight: true },
     { name: t('sidebar.dashboard'), href: '/dashboard/agent', icon: BarChart3, description: t('sidebar.dashboardDesc') },

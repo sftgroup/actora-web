@@ -189,6 +189,8 @@
     "sortNameDesc": "Name Z-A",
     "sortNewest": "Newest",
     "sortOldest": "Oldest",
+    "tags": "Tags",
+    "tagsSelected": "Tags ({{count}})",
     "totalCount": "{{count}} agents",
     "catOperations": "Operations",
     "catCustomerService": "Customer Service",

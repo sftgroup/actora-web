@@ -98,11 +98,28 @@ export function PocketxWalletBadge() {
   )
 }
 
-/** 未连接入口（放入钱包选择下拉，作为最后一个选项） */
-export function PocketxWalletConnect() {
+/** 未连接入口（默认放入钱包选择下拉；variant="primary" 作为顶部栏直接登录按钮） */
+export function PocketxWalletConnect({ variant = 'dropdown' }: { variant?: 'dropdown' | 'primary' }) {
   const px = usePocketxWallet()
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+
+  if (variant === 'primary') {
+    return (
+      <span style={brandCssVars(px.brand)} className="contents">
+        <button
+          onClick={() => setOpen(true)}
+          disabled={px.isLoading}
+          className="btn-primary text-sm py-2 px-4 flex items-center gap-2"
+        >
+          <Mail className="w-4 h-4" />
+          <span>{t('pocketx.login')}</span>
+          {px.isLoading && <div className="w-1.5 h-1.5 bg-brand-primary rounded-full animate-pulse" />}
+        </button>
+        {open && <PocketxLoginModal onClose={() => setOpen(false)} />}
+      </span>
+    )
+  }
 
   return (
     <span style={brandCssVars(px.brand)} className="contents">
