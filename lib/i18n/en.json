@@ -1993,7 +1993,14 @@
     "browseMarketplace": "Browse Marketplace",
     "empty": "No agents to chat with",
     "createAgent": "Create an Agent",
-    "startChatting": "Start chatting"
+    "startChatting": "Start chatting",
+    "sectionMyAgents": "My Agents",
+    "sectionMyAgentsHint": "Agents you own — chat or manage",
+    "sectionSubscribed": "Subscribed Agents",
+    "manageCentral": "Manage Published Agents",
+    "manageCentralHint": "Edit, delist or set subscription plans",
+    "emptyOwned": "No agents yet",
+    "emptyOwnedHint": "Create one in Studio, or explore the marketplace"
   },
   "userChatHistory": {
     "connectWallet": "Connect Your Wallet",

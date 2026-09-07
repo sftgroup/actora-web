@@ -1993,7 +1993,14 @@
     "browseMarketplace": "瀏覽市場",
     "empty": "沒有可對話的 Agent",
     "createAgent": "創建 Agent",
-    "startChatting": "開始對話"
+    "startChatting": "開始對話",
+    "sectionMyAgents": "我的 Agent",
+    "sectionMyAgentsHint": "你擁有的 Agent——對話或管理",
+    "sectionSubscribed": "訂閱的 Agent",
+    "manageCentral": "管理已發佈 Agent",
+    "manageCentralHint": "編輯、下架或設置訂閱計劃",
+    "emptyOwned": "還沒有 Agent",
+    "emptyOwnedHint": "前往 Studio 創建，或瀏覽市場發現更多"
   },
   "userChatHistory": {
     "connectWallet": "連接您的錢包",

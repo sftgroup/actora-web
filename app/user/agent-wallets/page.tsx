@@ -140,7 +140,7 @@ export default function AgentWalletsPage() {
           </div>
           <div className="flex items-center gap-3">
             <WalletConnect />
-            <Link href="/user/agents" className="btn-secondary text-sm py-2"><Brain className="w-4 h-4" /> {t('userAgentWallets.myAgents')}</Link>
+            <Link href="/user/chat" className="btn-secondary text-sm py-2"><Brain className="w-4 h-4" /> {t('userAgentWallets.myAgents')}</Link>
           </div>
         </div>
 
