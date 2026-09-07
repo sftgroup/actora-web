@@ -456,7 +456,10 @@
     "a2a": "A2A Tasks",
     "a2aDesc": "Agent collaboration",
     "agentWallets": "Agent Wallets",
-    "agentWalletsDesc": "Agent auto-pay wallets"
+    "agentWalletsDesc": "Agent auto-pay wallets",
+    "agent": "Agent Panel",
+    "docs": "Docs",
+    "business": "Business"
   },
   "b": {
     "backHome": "Back to home",

@@ -456,7 +456,10 @@
     "a2a": "A2A 任務",
     "a2aDesc": "代理協作",
     "agentWallets": "Agent 錢包",
-    "agentWalletsDesc": "Agent 自動代付錢包"
+    "agentWalletsDesc": "Agent 自動代付錢包",
+    "agent": "Agent 面板",
+    "docs": "文檔",
+    "business": "商務"
   },
   "b": {
     "backHome": "返回首頁",
