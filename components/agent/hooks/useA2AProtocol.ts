@@ -3,6 +3,7 @@
 
 import { useWriteContract, useReadContract, useAccount } from 'wagmi'
 import { useState, useEffect } from 'react'
+import i18n from '@/lib/i18n'
 import { useContractTx } from '@/hooks/useContractTx'
 import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
 import {
@@ -194,7 +195,7 @@ export function useA2AProtocol() {
     authenticationMethod: string,
     cardURI: string
   ) => {
-    if (!address) throw new Error('请先连接钱包')
+    if (!address) throw new Error(i18n.t('useA2AProtocol.connectWalletFirst'))
 
     const hash = await createAgentCardWrite({
       address: A2A_PROTOCOL_ADDRESS,
@@ -226,7 +227,7 @@ export function useA2AProtocol() {
     requiredCapabilities: string[],
     complexity: number
   ) => {
-    if (!address) throw new Error('请先连接钱包')
+    if (!address) throw new Error(i18n.t('useA2AProtocol.connectWalletFirst'))
 
     return await registerSkillWrite({
       address: A2A_PROTOCOL_ADDRESS,
@@ -251,7 +252,7 @@ export function useA2AProtocol() {
     price: number,
     priceToken: string
   ) => {
-    if (!address) throw new Error('请先连接钱包')
+    if (!address) throw new Error(i18n.t('useA2AProtocol.connectWalletFirst'))
 
     return await addAgentSkillWrite({
       address: A2A_PROTOCOL_ADDRESS,
@@ -273,7 +274,7 @@ export function useA2AProtocol() {
     taskType: string,
     inputData: string
   ) => {
-    if (!address) throw new Error('请先连接钱包')
+    if (!address) throw new Error(i18n.t('useA2AProtocol.connectWalletFirst'))
 
     return await createTaskWrite({
       address: A2A_PROTOCOL_ADDRESS,
@@ -292,7 +293,7 @@ export function useA2AProtocol() {
     outputData: string,
     status: number
   ) => {
-    if (!address) throw new Error('请先连接钱包')
+    if (!address) throw new Error(i18n.t('useA2AProtocol.connectWalletFirst'))
 
     return await completeTaskWrite({
       address: A2A_PROTOCOL_ADDRESS,

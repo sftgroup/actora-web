@@ -3,11 +3,13 @@
 'use client'
 
 import { Plus, RefreshCw, CheckCircle, Key, Server, User, Settings, FileText, XCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useAgentRegistration } from './hooks/useAgentRegistration'
 import { AgentRegistrationForm } from './AgentRegistrationForm'
 import { MetadataEditForm } from './MetadataEditForm'
 
 export function AgentRegistration() {
+  const { t } = useTranslation()
   const ctx = useAgentRegistration()
 
   return (
@@ -15,19 +17,19 @@ export function AgentRegistration() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Agent 注册</h2>
-          <p className="text-gray-600 mt-1">注册新的 Agent 来开始提供服务</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t('agentRegistration.title')}</h2>
+          <p className="text-gray-600 mt-1">{t('agentRegistration.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button onClick={ctx.handleManualRefresh}
             className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 disabled:opacity-50 transition-colors"
             disabled={!ctx.isConnected}>
-            <RefreshCw className="w-4 h-4" />刷新列表
+            <RefreshCw className="w-4 h-4" />{t('agentRegistration.refreshList')}
           </button>
           <button onClick={() => ctx.setShowRegistrationForm(true)}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 disabled:opacity-50 transition-colors font-medium"
             disabled={!ctx.isConnected}>
-            <Plus className="w-4 h-4" />注册新 Agent
+            <Plus className="w-4 h-4" />{t('agentRegistration.registerNew')}
           </button>
         </div>
       </div>
@@ -36,7 +38,7 @@ export function AgentRegistration() {
       {!ctx.isConnected && (
         <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
           <div className="flex items-center gap-2 text-yellow-800">
-            <Key className="w-4 h-4" /><span>请先连接钱包以注册 Agent</span>
+            <Key className="w-4 h-4" /><span>{t('agentRegistration.connectWalletHint')}</span>
           </div>
         </div>
       )}
@@ -48,7 +50,7 @@ export function AgentRegistration() {
             <CheckCircle className="w-4 h-4" /><span>{ctx.successMessage}</span>
           </div>
           {ctx.transactionHash && (
-            <p className="text-xs text-green-600 mt-1 font-mono break-all">交易哈希: {ctx.transactionHash}</p>
+            <p className="text-xs text-green-600 mt-1 font-mono break-all">{t('agentRegistration.transactionHash', { hash: ctx.transactionHash })}</p>
           )}
         </div>
       )}
@@ -60,7 +62,7 @@ export function AgentRegistration() {
             <div className="flex items-center">
               <Server className="w-8 h-8 text-blue-600 mr-4" />
               <div>
-                <p className="text-sm font-medium text-gray-600">已注册 Agents</p>
+                <p className="text-sm font-medium text-gray-600">{t('agentRegistration.registeredAgents')}</p>
                 <p className="text-2xl font-bold text-gray-900">{ctx.uniqueUserAgents.length}</p>
               </div>
             </div>
@@ -69,11 +71,11 @@ export function AgentRegistration() {
             <div className="flex items-center">
               <User className="w-8 h-8 text-green-600 mr-4" />
               <div>
-                <p className="text-sm font-medium text-gray-600">当前 Agent ID</p>
+                <p className="text-sm font-medium text-gray-600">{t('agentRegistration.currentAgentId')}</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {ctx.currentAgentId > 0 ? ctx.formatAgentId(ctx.currentAgentId) : '无'}
+                  {ctx.currentAgentId > 0 ? ctx.formatAgentId(ctx.currentAgentId) : t('agentRegistration.none')}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">最新注册的 Agent ID</p>
+                <p className="text-xs text-gray-500 mt-1">{t('agentRegistration.latestAgentIdHint')}</p>
               </div>
             </div>
           </div>
@@ -81,9 +83,9 @@ export function AgentRegistration() {
             <div className="flex items-center">
               <Settings className="w-8 h-8 text-purple-600 mr-4" />
               <div>
-                <p className="text-sm font-medium text-gray-600">注册状态</p>
+                <p className="text-sm font-medium text-gray-600">{t('agentRegistration.registrationStatus')}</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {ctx.isRegistering ? '注册中...' : ctx.isConfirming ? '确认中...' : '就绪'}
+                  {ctx.isRegistering ? t('agentRegistration.registering') : ctx.isConfirming ? t('agentRegistration.confirming') : t('agentRegistration.ready')}
                 </p>
               </div>
             </div>
@@ -95,16 +97,16 @@ export function AgentRegistration() {
       {ctx.isConnected && ctx.uniqueUserAgents.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-200">
           <div className="p-6 border-b border-gray-200 flex justify-between items-center">
-            <h3 className="text-lg font-semibold text-gray-900">我的 Agents</h3>
-            <div className="text-sm text-gray-500">共 {ctx.uniqueUserAgents.length} 个 Agent</div>
+            <h3 className="text-lg font-semibold text-gray-900">{t('agentRegistration.myAgents')}</h3>
+            <div className="text-sm text-gray-500">{t('agentRegistration.agentCount', { count: ctx.uniqueUserAgents.length })}</div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent ID</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('agentRegistration.colAgentId')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('agentRegistration.colStatus')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('agentRegistration.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -114,13 +116,13 @@ export function AgentRegistration() {
                       {ctx.formatAgentId(agentId)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">已注册</span>
+                      <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">{t('agentRegistration.registered')}</span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center gap-2">
                         <button onClick={() => ctx.handleEditMetadata(agentId)}
                           className="text-blue-600 hover:text-blue-900 flex items-center gap-1 px-3 py-1 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors">
-                          <FileText className="w-4 h-4" />编辑元数据
+                          <FileText className="w-4 h-4" />{t('agentRegistration.editMetadata')}
                         </button>
                         <button onClick={ctx.handleManualRefresh}
                           className="text-gray-600 hover:text-gray-900 flex items-center gap-1 px-3 py-1 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
@@ -140,11 +142,11 @@ export function AgentRegistration() {
       {ctx.isConnected && ctx.uniqueUserAgents.length === 0 && (
         <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300">
           <Server className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-600 mb-2">暂无注册的 Agent</p>
-          <p className="text-sm text-gray-500 mb-4">注册您的第一个 Agent 来开始提供服务</p>
+          <p className="text-gray-600 mb-2">{t('agentRegistration.noAgents')}</p>
+          <p className="text-sm text-gray-500 mb-4">{t('agentRegistration.noAgentsHint')}</p>
           <button onClick={() => ctx.setShowRegistrationForm(true)}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium">
-            注册第一个 Agent
+            {t('agentRegistration.registerFirst')}
           </button>
         </div>
       )}
@@ -199,7 +201,7 @@ export function AgentRegistration() {
       {ctx.error && !ctx.showRegistrationForm && !ctx.showMetadataForm && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl">
           <div className="flex items-center gap-2 text-red-700">
-            <XCircle className="w-4 h-4" /><span>操作失败: {ctx.error.message}</span>
+            <XCircle className="w-4 h-4" /><span>{t('agentRegistration.operationFailed', { message: ctx.error.message })}</span>
           </div>
         </div>
       )}

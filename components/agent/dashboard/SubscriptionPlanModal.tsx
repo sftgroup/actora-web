@@ -2,6 +2,7 @@
 // R7 拆分：订阅计划创建弹窗（纯展示组件）
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { CheckCircle, Plus } from 'lucide-react'
 import { BillingPeriod } from '../hooks/useSubscription'
 import {
@@ -36,25 +37,26 @@ export function SubscriptionPlanModal({
   onSubmit,
   onCancel
 }: SubscriptionPlanModalProps) {
+  const { t } = useTranslation()
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">
-            创建订阅计划
+            {t('subscriptionPlanModal.title')}
           </h3>
 
           <form onSubmit={onSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                计划名称 *
+                {t('subscriptionPlanModal.nameLabel')}
               </label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="例如：基础套餐、专业套餐"
+                placeholder={t('subscriptionPlanModal.namePlaceholder')}
                 required
                 disabled={isFormLoading}
               />
@@ -62,14 +64,14 @@ export function SubscriptionPlanModal({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                描述 *
+                {t('subscriptionPlanModal.descLabel')}
               </label>
               <textarea
                 value={formData.description}
                 onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                 rows={3}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="描述此计划包含的功能和服务"
+                placeholder={t('subscriptionPlanModal.descPlaceholder')}
                 required
                 disabled={isFormLoading}
               />
@@ -78,7 +80,7 @@ export function SubscriptionPlanModal({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  价格 (ETH) *
+                  {t('subscriptionPlanModal.priceLabel')}
                 </label>
                 <input
                   type="number"
@@ -95,7 +97,7 @@ export function SubscriptionPlanModal({
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  代币 *
+                  {t('subscriptionPlanModal.tokenLabel')}
                 </label>
                 <select
                   value={formData.token}
@@ -115,7 +117,7 @@ export function SubscriptionPlanModal({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  计费周期 *
+                  {t('subscriptionPlanModal.billingPeriodLabel')}
                 </label>
                 <select
                   value={formData.billingPeriod}
@@ -125,7 +127,7 @@ export function SubscriptionPlanModal({
                 >
                   {BILLING_PERIODS.map(period => (
                     <option key={period.value} value={period.value}>
-                      {period.label}
+                      {t(period.label)}
                     </option>
                   ))}
                 </select>
@@ -133,7 +135,7 @@ export function SubscriptionPlanModal({
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  最大使用量 *
+                  {t('subscriptionPlanModal.maxUsageLabel')}
                 </label>
                 <input
                   type="number"
@@ -160,12 +162,12 @@ export function SubscriptionPlanModal({
                   {isConfirming ? (
                     <>
                       <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" />
-                      <span>交易确认中...</span>
+                      <span>{t('subscriptionPlanModal.confirmingTx')}</span>
                     </>
                   ) : isConfirmed ? (
                     <>
                       <CheckCircle className="w-4 h-4" />
-                      <span>交易已确认</span>
+                      <span>{t('subscriptionPlanModal.txConfirmed')}</span>
                     </>
                   ) : null}
                 </div>
@@ -184,7 +186,7 @@ export function SubscriptionPlanModal({
                 className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
                 disabled={isFormLoading}
               >
-                取消
+                {t('subscriptionPlanModal.cancel')}
               </button>
               <button
                 type="submit"
@@ -194,12 +196,12 @@ export function SubscriptionPlanModal({
                 {isFormLoading ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    {isConfirming ? '确认中...' : '保存中...'}
+                    {isConfirming ? t('subscriptionPlanModal.confirming') : t('subscriptionPlanModal.saving')}
                   </>
                 ) : (
                   <>
                     <Plus className="w-4 h-4" />
-                    创建计划
+                    {t('subscriptionPlanModal.createPlan')}
                   </>
                 )}
               </button>

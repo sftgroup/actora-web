@@ -3,6 +3,7 @@
 // v2 合约无 updatePlan/deactivatePlan 能力，故不提供编辑/停用操作按钮。
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { type SubscriptionPlan, BillingPeriod } from '../hooks/useSubscription'
 import {
   formatPrice,
@@ -18,6 +19,7 @@ interface SubscriptionPlanCardProps {
 }
 
 export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
+  const { t } = useTranslation()
   const planDeactivated = isPlanDeactivated(plan)
 
   return (
@@ -35,7 +37,7 @@ export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
           }`}>
             {plan.name}
             {planDeactivated && (
-              <span className="ml-2 text-xs text-gray-500">(已停用)</span>
+              <span className="ml-2 text-xs text-gray-500">({t('subscriptionPlanCard.deactivated')})</span>
             )}
           </h4>
           <p className={`text-sm mt-1 ${
@@ -49,7 +51,7 @@ export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
             ? 'bg-gray-100 text-gray-800'
             : 'bg-green-100 text-green-800'
         }`}>
-          {planDeactivated ? '已停用' : '活跃'}
+          {planDeactivated ? t('subscriptionPlanCard.deactivated') : t('subscriptionPlanCard.active')}
         </span>
       </div>
 
@@ -57,25 +59,25 @@ export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
         planDeactivated ? 'text-gray-500' : ''
       }`}>
         <div className="flex justify-between items-center">
-          <span className="text-sm text-gray-600">价格</span>
+          <span className="text-sm text-gray-600">{t('subscriptionPlanCard.price')}</span>
           <span className="font-semibold">
             {formatPrice(plan.price, plan.token ?? ZERO_ADDRESS)}
           </span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-sm text-gray-600">计费周期</span>
+          <span className="text-sm text-gray-600">{t('subscriptionPlanCard.billingPeriod')}</span>
           <span className="text-sm">
             {getPeriodLabel(plan.period, plan.billingPeriod ?? BillingPeriod.Monthly)}
           </span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-sm text-gray-600">代币</span>
+          <span className="text-sm text-gray-600">{t('subscriptionPlanCard.token')}</span>
           <span className="text-sm">
             {getTokenSymbol(plan.token ?? ZERO_ADDRESS)}
           </span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-sm text-gray-600">创建时间</span>
+          <span className="text-sm text-gray-600">{t('subscriptionPlanCard.createdAt')}</span>
           <span className="text-xs text-gray-500">
             {formatTimestamp(BigInt(plan.createdAt ?? 0))}
           </span>

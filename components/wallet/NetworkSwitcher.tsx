@@ -2,10 +2,12 @@
 
 import { useState } from 'react'
 import { useSwitchChain, useChainId } from 'wagmi'
+import { useTranslation } from 'react-i18next'
 import { Globe, CheckCircle } from 'lucide-react'
 import { oxaChain } from '@/lib/wagmi/config'
 
 export function NetworkSwitcher() {
+  const { t } = useTranslation()
   const [showNetworks, setShowNetworks] = useState(false)
   const { switchChain, isPending } = useSwitchChain()
   const chainId = useChainId()
@@ -19,12 +21,12 @@ export function NetworkSwitcher() {
         className="btn-ghost text-sm py-1.5"
       >
         <Globe className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">{isCorrectChain ? oxaChain.name : 'Wrong Network'}</span>
+        <span className="hidden sm:inline">{isCorrectChain ? oxaChain.name : t('common.wrongNetwork')}</span>
       </button>
 
       {showNetworks && (
         <div className="absolute top-full right-0 mt-2 w-44 glass-card p-2 z-50">
-          <h3 className="text-[10px] font-semibold text-text-muted mb-1 px-2 uppercase tracking-wider">Select Network</h3>
+          <h3 className="text-[10px] font-semibold text-text-muted mb-1 px-2 uppercase tracking-wider">{t('common.selectNetwork')}</h3>
           <button
             onClick={() => { switchChain({ chainId: oxaChain.id }); setShowNetworks(false) }}
             disabled={isPending || isCorrectChain}

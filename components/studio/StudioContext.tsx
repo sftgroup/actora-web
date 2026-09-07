@@ -9,6 +9,7 @@ import type { AgentPayload, AgentPrivatePayload, EncryptedPayload, PackResult } 
 import { makeEmptyForm, type AgentForm } from './types'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL } from '@/lib/gateway'
+import { useTranslation } from 'react-i18next'
 
 interface StudioCtx {
   form: AgentForm
@@ -30,6 +31,7 @@ interface StudioCtx {
 const StudioCtx = createContext<StudioCtx | null>(null)
 
 export function StudioProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
   const { isConnected, address } = useAccount()
   const { registerAgentWithMetadata, isConfirming } = useAgentRegistry()
   // 中心化发布需要 Gateway JWT（注册用户 access_token）；lazy 触发，避免进页面就弹签名。
@@ -54,10 +56,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // ── 中心化发布：POST /api/v1/agents/central（owner = JWT 钱包），并建默认周期计划 ──
   const publishCentral = useCallback(async () => {
-    if (!isConnected || !address) throw new Error('Wallet not connected')
+    if (!isConnected || !address) throw new Error(t('studioContext.walletNotConnected'))
     if (!isGatewayAuth || !accessToken) {
-      setError('请先完成钱包签名（Gateway 认证）后再发布')
-      throw new Error('Gateway authentication required')
+      setError(t('studioContext.gatewayAuthRequired'))
+      throw new Error(t('studioContext.gatewayAuthRequired'))
     }
     const priceWei = BigInt(Math.floor(Number(form.price || '0') * 1e18)).toString()
     const base = GATEWAY_URL
@@ -78,7 +80,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     })
     const data = await res.json().catch(() => null) as { agent?: { id: number } } | null
     if (!res.ok || !data?.agent) {
-      throw new Error((data as unknown as { error?: string } | null)?.error || `中央发布失败: HTTP ${res.status}`)
+      throw new Error((data as unknown as { error?: string } | null)?.error || t('studioContext.centralPublishFailed', { status: res.status }))
     }
     const agentId = data.agent.id
     // 默认周期计划（与链上订阅同一付费通道：x402 周期支付）。
@@ -92,7 +94,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     })
     if (!planRes.ok) {
       const body = await planRes.json().catch(() => null) as { error?: string } | null
-      throw new Error(body?.error || '创建订阅计划失败')
+      throw new Error(body?.error || t('studioContext.planCreateFailed'))
     }
     return { agentId }
   }, [isConnected, address, isGatewayAuth, accessToken, form])
@@ -106,7 +108,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!isGatewayAuth && !authLoading) {
           // 触发钱包签名以获取 access_token，然后再发布。
           await authenticate()
-          throw new Error('签名完成，请再次点击发布')
+          throw new Error(t('studioContext.signCompleteRepublish'))
         }
         const { agentId } = await publishCentral()
         setTxHash(`central-${agentId}`)
@@ -172,10 +174,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         })
         if (!res.ok) {
           const body = (await res.json().catch(() => null)) as { error?: string } | null
-          throw new Error(body?.error || `IPFS 上传失败: HTTP ${res.status}`)
+          throw new Error(body?.error || t('studioContext.ipfsUploadFailed', { status: res.status }))
         }
         const data = (await res.json()) as { IpfsHash?: string }
-        if (!data.IpfsHash) throw new Error('IPFS 返回数据缺少 CID')
+        if (!data.IpfsHash) throw new Error(t('studioContext.ipfsMissingCid'))
         cid = data.IpfsHash
       } catch (err) {
         console.warn('IPFS 上传失败，降级为 data URI 发布:', err)
@@ -202,7 +204,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const hash = await registerAgentWithMetadata(tokenURI, metadataPairs)
       if (hash) setTxHash(hash)
     } catch (e: any) {
-      setError(e.message || 'Publish failed')
+      setError(e.message || t('studioContext.publishFailed'))
     } finally { setPublishing(false) }
   }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral])
 

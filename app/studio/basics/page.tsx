@@ -17,6 +17,11 @@ export default function BasicsPage() {
   const { t } = useTranslation()
   const { form, setForm, fieldErrors } = useStudio()
 
+  const PERIOD_LABELS: Record<string, string> = {
+    day: t('studioBasics.periodDay'), week: t('studioBasics.periodWeek'),
+    month: t('studioBasics.periodMonth'), year: t('studioBasics.periodYear'),
+  }
+
   const toggleTag = (tag: string) => {
     const next = form.tags.includes(tag)
       ? form.tags.filter(t => t !== tag)
@@ -30,27 +35,27 @@ export default function BasicsPage() {
         <h2 className="text-lg font-semibold">{t('studio.basicsTitle')}</h2>
         {/* 发布方式：链上发布（NFT）或仅中心化（off-chain，不发布在链上） */}
         <div>
-          <label className="text-sm text-text-secondary mb-2 block">发布方式</label>
+          <label className="text-sm text-text-secondary mb-2 block">{t('studioBasics.publishMethod')}</label>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={() => setForm({...form, publishMethod: 'chain'})}
               className={`p-4 rounded-xl border text-left transition-colors ${form.publishMethod === 'chain' ? 'border-accent-blue bg-accent-blue/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
-              <div className="text-sm font-medium mb-1">链上发布</div>
-              <div className="text-xs text-text-muted">注册为链上 Agent（NFT + on-chain plan）</div>
+              <div className="text-sm font-medium mb-1">{t('studioBasics.chainPublish')}</div>
+              <div className="text-xs text-text-muted">{t('studioBasics.chainPublishDesc')}</div>
             </button>
             <button type="button" onClick={() => setForm({...form, publishMethod: 'central'})}
               className={`p-4 rounded-xl border text-left transition-colors ${form.publishMethod === 'central' ? 'border-accent-cyan bg-accent-cyan/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
-              <div className="text-sm font-medium mb-1">仅中心化</div>
-              <div className="text-xs text-text-muted">不发布在链上，走中心化市场（x402 周期订阅）</div>
+              <div className="text-sm font-medium mb-1">{t('studioBasics.centralOnly')}</div>
+              <div className="text-xs text-text-muted">{t('studioBasics.centralOnlyDesc')}</div>
             </button>
           </div>
           {form.publishMethod === 'central' && (
             <div className="mt-3 flex items-center gap-3">
-              <label className="text-sm text-text-secondary">默认订阅周期</label>
+              <label className="text-sm text-text-secondary">{t('studioBasics.defaultPlanPeriod')}</label>
               <select value={form.planPeriod}
                 onChange={e => setForm({ ...form, planPeriod: e.target.value as typeof form.planPeriod })}
                 className="px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm text-text-secondary focus:outline-none focus:border-accent-cyan/40">
                 {(['day', 'week', 'month', 'year'] as const).map(p => (
-                  <option key={p} value={p}>{p}</option>
+                  <option key={p} value={p}>{PERIOD_LABELS[p]}</option>
                 ))}
               </select>
             </div>
@@ -65,7 +70,7 @@ export default function BasicsPage() {
             {fieldErrors.name && <p className="text-xs text-red-400 mt-1">{fieldErrors.name}</p>}
           </div>
           <div>
-            <label className="text-sm text-text-secondary mb-1.5 block">{t('studio.descLabel')} <span className="text-text-muted">(至少 20 个字符)</span></label>
+            <label className="text-sm text-text-secondary mb-1.5 block">{t('studio.descLabel')} <span className="text-text-muted">{t('studio.descHint')}</span></label>
             <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})}
               placeholder={t('studio.descPlaceholder')} rows={3}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none focus:bg-white/8 transition-colors resize-none ${fieldErrors.description ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`} />
@@ -107,17 +112,17 @@ export default function BasicsPage() {
           </div>
           <div>
             <label className="text-sm text-text-secondary mb-1.5 block">
-              应用类别 Category <span className="text-red-400">*</span>
-              <span className="text-text-muted text-xs">（决定 Agent 落入哪个应用分类 / 筛选）</span>
+              {t('studioBasics.categoryLabel')} <span className="text-red-400">*</span>
+              <span className="text-text-muted text-xs">{t('studioBasics.categoryHint')}</span>
             </label>
             <select
               value={form.category}
               onChange={e => setForm({ ...form, category: e.target.value })}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none focus:bg-white/8 transition-colors ${fieldErrors.category ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`}
             >
-              <option value="">选择应用类别…</option>
+              <option value="">{t('studioBasics.selectCategory')}</option>
               {AGENT_CATEGORY_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                <option key={opt.value} value={opt.value}>{t(opt.label)}</option>
               ))}
             </select>
             {fieldErrors.category && <p className="text-xs text-red-400 mt-1">{fieldErrors.category}</p>}

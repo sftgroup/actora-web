@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useAccount } from 'wagmi'
@@ -49,6 +50,7 @@ function saveAppliedWallet(email: string, address: string): void {
 }
 
 export default function AgentWalletsPage() {
+  const { t } = useTranslation()
   const { isConnected, address: userAddress } = useAccount()
   const { context } = usePartnerGatewayAuth({ intent: 'user' })
   const accessToken = context?.accessToken ?? null
@@ -80,9 +82,9 @@ export default function AgentWalletsPage() {
     } catch (err: any) {
       if (err?.bound) {
         // 绑定已生效但验证码未通过（过期/错误）——提示用户稍后单独解锁
-        setActionError(`${err.message}（已绑定，请稍后用同一验证码「解锁付款」）`)
+        setActionError(t('userAgentWallets.boundButCodeInvalid', { message: err.message }))
       } else {
-        setActionError(err instanceof Error ? err.message : 'Bind failed')
+        setActionError(err instanceof Error ? err.message : t('userAgentWallets.bindFailed'))
       }
     } finally {
       setBusy(null)
@@ -90,13 +92,13 @@ export default function AgentWalletsPage() {
   }
 
   const handleUnbind = async (agentId: number) => {
-    if (!window.confirm('确定解绑该 Agent 的支付钱包？解绑后 Agent 不再自动代付。')) return
+    if (!window.confirm(t('userAgentWallets.confirmUnbind'))) return
     setBusy(agentId)
     setActionError(null)
     try {
       await unbind(agentId)
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unbind failed')
+      setActionError(err instanceof Error ? err.message : t('userAgentWallets.unbindFailed'))
     } finally {
       setBusy(null)
     }
@@ -113,8 +115,8 @@ export default function AgentWalletsPage() {
       <AppLayout>
         <div className="max-w-4xl mx-auto text-center py-20">
           <AlertCircle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" />
-          <h2 className="heading-md mb-3">Connect Your Wallet</h2>
-          <p className="body text-text-muted">连接钱包以管理你的 Agent 支付钱包。</p>
+          <h2 className="heading-md mb-3">{t('userAgentWallets.connectTitle')}</h2>
+          <p className="body text-text-muted">{t('userAgentWallets.connectDesc')}</p>
         </div>
       </AppLayout>
     )
@@ -130,15 +132,15 @@ export default function AgentWalletsPage() {
               <div className="w-9 h-9 rounded-xl bg-accent-purple/10 flex items-center justify-center">
                 <Wallet className="w-5 h-5 text-accent-purple" />
               </div>
-              Agent 支付钱包
+              {t('userAgentWallets.title')}
             </h1>
             <p className="body text-text-secondary mt-1">
-              为你的自有 Agent 配置 MPC 支付钱包，委派任务时自动代付。钱包仅作底层支付，不做资产管理。
+              {t('userAgentWallets.desc')}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <WalletConnect />
-            <Link href="/user/agents" className="btn-secondary text-sm py-2"><Brain className="w-4 h-4" /> 我的 Agent</Link>
+            <Link href="/user/agents" className="btn-secondary text-sm py-2"><Brain className="w-4 h-4" /> {t('userAgentWallets.myAgents')}</Link>
           </div>
         </div>
 
@@ -152,8 +154,8 @@ export default function AgentWalletsPage() {
                 </div>
                 <div>
                   <div className="font-semibold flex items-center gap-2">
-                    已申请 MPC 支付钱包
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-400/10 text-green-400">可用</span>
+                    {t('userAgentWallets.appliedTitle')}
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-400/10 text-green-400">{t('userAgentWallets.available')}</span>
                   </div>
                   <div className="text-xs text-text-muted mt-0.5">
                     {applied.email} · {short(applied.address)}
@@ -162,7 +164,7 @@ export default function AgentWalletsPage() {
               </div>
               <div className="flex gap-2">
                 <button onClick={() => setApplyOpen(true)} className="btn-secondary text-xs py-2 px-3">
-                  <RefreshCw className="w-3.5 h-3.5" /> 切换邮箱
+                  <RefreshCw className="w-3.5 h-3.5" /> {t('userAgentWallets.switchEmail')}
                 </button>
               </div>
             </div>
@@ -173,14 +175,14 @@ export default function AgentWalletsPage() {
                   <ShieldAlert className="w-5 h-5 text-yellow-400" />
                 </div>
                 <div>
-                  <div className="font-semibold">尚未申请支付钱包</div>
+                  <div className="font-semibold">{t('userAgentWallets.notApplied')}</div>
                   <div className="text-xs text-text-muted mt-0.5">
-                    申请一个 MPC 支付钱包，绑定到自有 Agent 后即可自动代付任务费用。
+                    {t('userAgentWallets.notAppliedDesc')}
                   </div>
                 </div>
               </div>
               <button onClick={() => setApplyOpen(true)} className="btn-primary text-xs py-2 px-4">
-                <Wallet className="w-3.5 h-3.5" /> 申请 MPC 支付钱包
+                <Wallet className="w-3.5 h-3.5" /> {t('userAgentWallets.applyWallet')}
               </button>
             </div>
           )}
@@ -197,8 +199,8 @@ export default function AgentWalletsPage() {
         {/* 代付流水 */}
         <div className="glass-card">
           <div className="p-5 border-b border-white/5 flex justify-between items-center">
-            <h2 className="font-semibold flex items-center gap-2"><Receipt className="w-4.5 h-4.5 text-accent-cyan" /> 代付流水</h2>
-            <span className="text-[11px] text-text-muted">自有 Agent 的 MPC 自动代付记录</span>
+            <h2 className="font-semibold flex items-center gap-2"><Receipt className="w-4.5 h-4.5 text-accent-cyan" /> {t('userAgentWallets.payments')}</h2>
+            <span className="text-[11px] text-text-muted">{t('userAgentWallets.paymentsDesc')}</span>
           </div>
           <div className="p-5">
             {paymentsLoading ? (
@@ -206,18 +208,18 @@ export default function AgentWalletsPage() {
             ) : payments.length === 0 ? (
               <div className="text-center py-10">
                 <Receipt className="w-10 h-10 text-text-muted mx-auto mb-3 opacity-30" />
-                <p className="text-text-muted text-sm">暂无自动代付记录。绑定钱包并委派任务后，这里会展示每次自动代付的明细。</p>
+                <p className="text-text-muted text-sm">{t('userAgentWallets.noPayments')}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-text-muted border-b border-white/5">
-                      <th className="py-2 pr-4 font-medium">时间</th>
-                      <th className="py-2 pr-4 font-medium">Agent</th>
-                      <th className="py-2 pr-4 font-medium">金额 (OXA)</th>
-                      <th className="py-2 pr-4 font-medium">方式</th>
-                      <th className="py-2 font-medium">流水号</th>
+                      <th className="py-2 pr-4 font-medium">{t('userAgentWallets.colTime')}</th>
+                      <th className="py-2 pr-4 font-medium">{t('userAgentWallets.colAgent')}</th>
+                      <th className="py-2 pr-4 font-medium">{t('userAgentWallets.colAmount')}</th>
+                      <th className="py-2 pr-4 font-medium">{t('userAgentWallets.colMethod')}</th>
+                      <th className="py-2 font-medium">{t('userAgentWallets.colRef')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -228,7 +230,7 @@ export default function AgentWalletsPage() {
                         <td className="py-2.5 pr-4 font-mono text-text-primary">{formatOxa(p.amount_wei)}</td>
                         <td className="py-2.5 pr-4">
                           <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-text-secondary">
-                            {p.rail === 'mpc' ? 'MPC 钱包' : p.rail === 'sessionKey' ? 'Session Key' : p.rail || 'x402'}
+                            {p.rail === 'mpc' ? t('userAgentWallets.methodMpc') : p.rail === 'sessionKey' ? t('userAgentWallets.methodSessionKey') : p.rail || t('userAgentWallets.methodX402')}
                           </span>
                         </td>
                         <td className="py-2.5 font-mono text-[11px] text-text-muted">{p.ref_id}</td>
@@ -250,7 +252,7 @@ export default function AgentWalletsPage() {
         {/* 自有 Agent 绑定列表 */}
         <div className="glass-card">
           <div className="p-5 border-b border-white/5 flex justify-between items-center">
-            <h2 className="font-semibold flex items-center gap-2"><Link2 className="w-4.5 h-4.5 text-accent-purple" /> 绑定到自有 Agent</h2>
+            <h2 className="font-semibold flex items-center gap-2"><Link2 className="w-4.5 h-4.5 text-accent-purple" /> {t('userAgentWallets.bindToOwnAgents')}</h2>
             <button onClick={() => reload()} disabled={loadingWallets} className="text-text-muted hover:text-text-secondary">
               <RefreshCw className={`w-4 h-4 ${loadingWallets ? 'animate-spin' : ''}`} />
             </button>
@@ -262,8 +264,8 @@ export default function AgentWalletsPage() {
             ) : myAgents.length === 0 ? (
               <div className="text-center py-12">
                 <Brain className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-                <p className="text-text-secondary">你还没有自有 Agent。创建或购买 Agent 后即可配置支付钱包。</p>
-                <Link href="/marketplace" className="inline-block mt-4 btn-primary text-sm">浏览 Agent</Link>
+                <p className="text-text-secondary">{t('userAgentWallets.noAgentsDesc')}</p>
+                <Link href="/marketplace" className="inline-block mt-4 btn-primary text-sm">{t('userAgentWallets.browseAgents')}</Link>
               </div>
             ) : (
               <div className="space-y-3">
@@ -286,13 +288,13 @@ export default function AgentWalletsPage() {
                               {bound ? (
                                 <span className={`px-2 py-0.5 rounded-full ${unlocked ? 'bg-green-400/10 text-green-400' : 'bg-yellow-400/10 text-yellow-400'}`}>
                                   {unlocked ? (
-                                    <span className="flex items-center gap-1"><Unlock className="w-3 h-3" /> 已解锁（自动代付）</span>
+                                    <span className="flex items-center gap-1"><Unlock className="w-3 h-3" /> {t('userAgentWallets.unlockedAutoPay')}</span>
                                   ) : (
-                                    <span className="flex items-center gap-1"><Lock className="w-3 h-3" /> 已绑定 · 会话未解锁</span>
+                                    <span className="flex items-center gap-1"><Lock className="w-3 h-3" /> {t('userAgentWallets.boundLocked')}</span>
                                   )}
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">未绑定</span>
+                                <span className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t('userAgentWallets.unbound')}</span>
                               )}
                               <span className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">ID #{agent.id}</span>
                             </div>
@@ -304,10 +306,10 @@ export default function AgentWalletsPage() {
                               onClick={() => handleBind(agent.id)}
                               disabled={!applied || isBusy}
                               className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5"
-                              title={!applied ? '请先申请 MPC 支付钱包' : '绑定支付钱包'}
+                              title={!applied ? t('userAgentWallets.applyWalletFirst') : t('userAgentWallets.bindWalletTitle')}
                             >
                               {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
-                              {applied ? '绑定' : '先申请钱包'}
+                              {applied ? t('userAgentWallets.bind') : t('userAgentWallets.applyWalletFirstShort')}
                             </button>
                           ) : (
                             <>
@@ -318,7 +320,7 @@ export default function AgentWalletsPage() {
                                   className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5"
                                 >
                                   {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-                                  解锁付款
+                                  {t('userAgentWallets.unlockPayment')}
                                 </button>
                               )}
                               <button
@@ -326,7 +328,7 @@ export default function AgentWalletsPage() {
                                 disabled={isBusy}
                                 className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
                               >
-                                <Unplug className="w-3.5 h-3.5" /> 解绑
+                                <Unplug className="w-3.5 h-3.5" /> {t('userAgentWallets.unbind')}
                               </button>
                             </>
                           )}
@@ -337,7 +339,7 @@ export default function AgentWalletsPage() {
                           <Mail className="w-3 h-3" />
                           {w.email}
                           {w.session_expires_at && (
-                            <span className="ml-2">会话至 {new Date(w.session_expires_at).toLocaleString()}</span>
+                            <span className="ml-2">{t('userAgentWallets.sessionUntil', { date: new Date(w.session_expires_at).toLocaleString() })}</span>
                           )}
                         </div>
                       )}

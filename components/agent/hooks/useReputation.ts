@@ -11,6 +11,7 @@ import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { REPUTATION_REGISTRY_ABI } from '@/abis/ReputationRegistry'
 import { useContractTx } from '@/hooks/useContractTx'
+import i18n from '@/lib/i18n'
 
 import { validateAddress } from './contract-address'
 
@@ -273,15 +274,15 @@ export function useReputation(): UseReputationReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useReputation.connectWalletFirst'))
       }
 
       if (agentId <= 0) {
-        throw new Error('无效的 Agent ID')
+        throw new Error(i18n.t('useReputation.invalidAgentId'))
       }
 
       if (score < 0 || score > 100) {
-        throw new Error('评分必须在 0-100 之间')
+        throw new Error(i18n.t('useReputation.scoreRange'))
       }
 
       setError(null)
@@ -304,7 +305,7 @@ export function useReputation(): UseReputationReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('提交反馈失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useReputation.giveFeedbackFailed'))
       setError(error)
       console.error('Give feedback error:', err)
       return undefined
@@ -318,11 +319,11 @@ export function useReputation(): UseReputationReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useReputation.connectWalletFirst'))
       }
 
       if (agentId <= 0 || feedbackIndex <= 0) {
-        throw new Error('无效的参数')
+        throw new Error(i18n.t('useReputation.invalidParams'))
       }
 
       setError(null)
@@ -337,7 +338,7 @@ export function useReputation(): UseReputationReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('撤销反馈失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useReputation.revokeFeedbackFailed'))
       setError(error)
       console.error('Revoke feedback error:', err)
       return undefined
@@ -354,11 +355,11 @@ export function useReputation(): UseReputationReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useReputation.connectWalletFirst'))
       }
 
       if (agentId <= 0 || feedbackIndex <= 0 || !clientAddress) {
-        throw new Error('无效的参数')
+        throw new Error(i18n.t('useReputation.invalidParams'))
       }
 
       setError(null)
@@ -379,7 +380,7 @@ export function useReputation(): UseReputationReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('追加回复失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useReputation.appendResponseFailed'))
       setError(error)
       console.error('Append response error:', err)
       return undefined

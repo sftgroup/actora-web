@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { useTranslation } from 'react-i18next'
 import { ArrowRight, Brain, Loader2 } from 'lucide-react'
 import type { AgentInfo } from '@/hooks/aimarket/useAgentRegistry'
 
 /** 市场板块：展示前 9 个 Agent，链接到完整市场。 */
 export default function MarketTab({ agents, loading }: { agents: AgentInfo[]; loading: boolean }) {
+  const { t } = useTranslation()
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
@@ -30,7 +32,7 @@ export default function MarketTab({ agents, loading }: { agents: AgentInfo[]; lo
       </div>
       <div className="flex justify-center">
         <Link href="/marketplace" className="btn-secondary text-sm py-2 inline-flex items-center gap-1.5">
-          浏览全部市场 <ArrowRight className="w-3.5 h-3.5" />
+          {t('marketTab.browseAll')} <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
     </div>

@@ -8,10 +8,12 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ChevronDown, Loader2, Network } from 'lucide-react'
 import { usePocketxWallet } from '@/hooks/usePocketxWallet'
 
 export function ChainSwitcher({ compact = true }: { compact?: boolean }) {
+  const { t } = useTranslation()
   const { chainAlias, chains, setChain } = usePocketxWallet()
   const [open, setOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
@@ -34,7 +36,7 @@ export function ChainSwitcher({ compact = true }: { compact?: boolean }) {
         onClick={() => setOpen(o => !o)}
         disabled={switching}
         className="flex items-center gap-1 px-2 py-1 bg-white/5 border border-white/10 rounded-md text-[11px] text-text-muted hover:text-text-primary hover:border-white/20 transition-colors disabled:opacity-50"
-        title="Switch network"
+        title={t('chainSwitcher.switchNetwork')}
       >
         {switching ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Network className="w-2.5 h-2.5" />}
         {!compact && <span>{current?.label ?? chainAlias}</span>}

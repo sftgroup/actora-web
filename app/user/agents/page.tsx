@@ -2,6 +2,7 @@
 // 链上 Agent 展示 + 中心化 Agent（负 ID）管理（编辑/下架/订阅计划）
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAccount } from 'wagmi'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
@@ -38,7 +39,16 @@ interface CentralPlan {
 const PERIODS = ['day', 'week', 'month', 'year'] as const
 
 export default function MyAgentsPage() {
+  const { t } = useTranslation()
   const { address, isConnected } = useAccount()
+
+  const periodLabel = (p: string): string => {
+    const map: Record<string, string> = {
+      day: t('userAgents.periodDay'), week: t('userAgents.periodWeek'),
+      month: t('userAgents.periodMonth'), year: t('userAgents.periodYear'),
+    }
+    return map[p] || p
+  }
   const { agents: allAgents, isLoading: loadingAgents } = useAgentRegistry(200)
   const { myAgentIds } = useMyAgentIds()
   const { accessToken, isAuthenticated: isGatewayAuth, isLoading: authLoading, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
@@ -68,7 +78,7 @@ export default function MyAgentsPage() {
       const res = await fetch(`${GATEWAY_URL}/api/v1/agents/central/mine`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
-      if (!res.ok) throw new Error(`Gateway ${res.status}`)
+      if (!res.ok) throw new Error(t('userAgents.gatewayError', { status: res.status }))
       const data = await res.json()
       setCentralAgents((data.agents || []).map((a: any) => ({
         id: Number(a.id),
@@ -87,7 +97,7 @@ export default function MyAgentsPage() {
         })),
       })))
     } catch (e: any) {
-      setCentralError(e.message || 'Failed to load central agents')
+      setCentralError(e.message || t('userAgents.loadFailed'))
     } finally {
       setLoadingCentral(false)
     }
@@ -98,10 +108,10 @@ export default function MyAgentsPage() {
   }, [isGatewayAuth, accessToken, loadCentral])
 
   const gate = async (): Promise<string | null> => {
-    if (!isConnected) { setCentralError('请先连接钱包'); return null }
+    if (!isConnected) { setCentralError(t('userAgents.connectWalletFirst')); return null }
     if (!isGatewayAuth || !accessToken) {
-      try { await authenticate() } catch { setCentralError('Gateway 认证失败'); return null }
-      if (!accessToken) { setCentralError('请先完成钱包签名（Gateway 认证）'); return null }
+      try { await authenticate() } catch { setCentralError(t('userAgents.gatewayAuthFailed')); return null }
+      if (!accessToken) { setCentralError(t('userAgents.signToAuth')); return null }
       return accessToken
     }
     return accessToken
@@ -117,11 +127,11 @@ export default function MyAgentsPage() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ name: editName.trim(), description: editDesc.trim() }),
       })
-      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || `HTTP ${res.status}`) }
+      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       setEditingId(null)
       await loadCentral()
     } catch (e: any) {
-      setCentralError(e.message || '保存失败')
+      setCentralError(e.message || t('userAgents.saveFailed'))
     } finally {
       setBusyId(null)
     }
@@ -139,10 +149,10 @@ export default function MyAgentsPage() {
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ isActive: true }),
           })
-      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || `HTTP ${res.status}`) }
+      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       await loadCentral()
     } catch (e: any) {
-      setCentralError(e.message || '操作失败')
+      setCentralError(e.message || t('userAgents.operationFailed'))
     } finally {
       setBusyId(null)
     }
@@ -152,7 +162,7 @@ export default function MyAgentsPage() {
   const addPlan = async (agentId: number) => {
     const token = await gate(); if (!token) return
     const priceOxa = Number(planPrice)
-    if (!Number.isFinite(priceOxa) || priceOxa <= 0) { setCentralError('请输入有效的价格（OXA）'); return }
+    if (!Number.isFinite(priceOxa) || priceOxa <= 0) { setCentralError(t('userAgents.invalidPrice')); return }
     setBusyId(agentId)
     try {
       const res = await fetch(`${GATEWAY_URL}/api/v1/agents/central/${agentId}/plans`, {
@@ -163,11 +173,11 @@ export default function MyAgentsPage() {
           period: planPeriod,
         }),
       })
-      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || `HTTP ${res.status}`) }
+      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       setPlanFormId(null); setPlanPrice('')
       await loadCentral()
     } catch (e: any) {
-      setCentralError(e.message || '添加计划失败')
+      setCentralError(e.message || t('userAgents.planAddFailed'))
     } finally {
       setBusyId(null)
     }
@@ -182,10 +192,10 @@ export default function MyAgentsPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       })
-      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || `HTTP ${res.status}`) }
+      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       await loadCentral()
     } catch (e: any) {
-      setCentralError(e.message || '停用计划失败')
+      setCentralError(e.message || t('userAgents.planStopFailed'))
     } finally {
       setBusyId(null)
     }
@@ -195,8 +205,8 @@ export default function MyAgentsPage() {
     return (
       <AppLayout><div className="max-w-4xl mx-auto text-center py-20">
         <AlertCircle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" />
-        <h2 className="heading-md mb-3">Connect Your Wallet</h2>
-        <p className="body text-text-muted">Connect to view your agents.</p>
+        <h2 className="heading-md mb-3">{t('userAgents.connectTitle')}</h2>
+        <p className="body text-text-muted">{t('userAgents.connectDesc')}</p>
       </div></AppLayout>
     )
   }
@@ -208,27 +218,27 @@ export default function MyAgentsPage() {
           <div>
             <h1 className="heading-md flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-accent-purple/10 flex items-center justify-center"><Brain className="w-5 h-5 text-accent-purple" /></div>
-              My Agents
+              {t('userAgents.title')}
             </h1>
-            <p className="body text-text-secondary mt-1">Agents you&apos;ve created on-chain or centralized (off-chain)</p>
+            <p className="body text-text-secondary mt-1">{t('userAgents.subtitle')}</p>
           </div>
-          <Link href="/studio" className="btn-primary text-sm py-2"><Plus className="w-4 h-4" /> Create Agent</Link>
+          <Link href="/studio" className="btn-primary text-sm py-2"><Plus className="w-4 h-4" /> {t('userAgents.createAgent')}</Link>
         </div>
 
         {/* 中心化 Agent 管理（编辑/下架/订阅计划） */}
         <div className="glass-card p-6">
           <div className="flex items-center justify-between gap-3 mb-4">
             <h2 className="text-lg font-semibold flex items-center gap-2">
-              <Globe className="w-5 h-5 text-accent-cyan" /> 中心化 Agents
+              <Globe className="w-5 h-5 text-accent-cyan" /> {t('userAgents.centralAgents')}
             </h2>
             <div className="flex gap-2">
               {!isGatewayAuth && !authLoading && (
                 <button onClick={() => authenticate()} className="btn-secondary text-xs py-1.5 px-3">
-                  <Lock className="w-3.5 h-3.5" /> 签名以管理
+                  <Lock className="w-3.5 h-3.5" /> {t('userAgents.signToManage')}
                 </button>
               )}
               <button onClick={loadCentral} disabled={loadingCentral || !accessToken} className="btn-secondary text-xs py-1.5 px-3">
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingCentral ? 'animate-spin' : ''}`} /> 刷新
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingCentral ? 'animate-spin' : ''}`} /> {t('userAgents.refresh')}
               </button>
             </div>
           </div>
@@ -242,7 +252,7 @@ export default function MyAgentsPage() {
           {loadingCentral ? (
             <div className="flex items-center justify-center py-12"><Loader2 className="w-6 h-6 text-text-muted animate-spin" /></div>
           ) : centralAgents.length === 0 ? (
-            <p className="text-sm text-text-muted py-4">还没有中心化 Agent。在 Studio 基础信息页选择「仅中心化」发布即可创建。</p>
+            <p className="text-sm text-text-muted py-4">{t('userAgents.noCentralAgents')}</p>
           ) : (
             <div className="space-y-3">
               {centralAgents.map(agent => {
@@ -259,12 +269,12 @@ export default function MyAgentsPage() {
                           {editing ? (
                             <div className="space-y-2">
                               <input value={editName} onChange={e => setEditName(e.target.value)}
-                                className="w-full px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40" placeholder="Name" />
+                                className="w-full px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40" placeholder={t('userAgents.namePlaceholder')} />
                               <textarea value={editDesc} onChange={e => setEditDesc(e.target.value)} rows={2}
-                                className="w-full px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40 resize-none" placeholder="Description" />
+                                className="w-full px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40 resize-none" placeholder={t('userAgents.descPlaceholder')} />
                               <div className="flex gap-2">
-                                <button onClick={() => saveEdit(agent)} disabled={busy} className="btn-primary text-xs py-1 px-3 disabled:opacity-40">保存</button>
-                                <button onClick={() => setEditingId(null)} className="btn-secondary text-xs py-1 px-3">取消</button>
+                                <button onClick={() => saveEdit(agent)} disabled={busy} className="btn-primary text-xs py-1 px-3 disabled:opacity-40">{t('userAgents.save')}</button>
+                                <button onClick={() => setEditingId(null)} className="btn-secondary text-xs py-1 px-3">{t('userAgents.cancel')}</button>
                               </div>
                             </div>
                           ) : (
@@ -272,7 +282,7 @@ export default function MyAgentsPage() {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <h3 className="font-semibold truncate">{agent.name || `Agent #${agent.id}`}</h3>
                                 <span className={`text-xs px-2 py-0.5 rounded-full ${agent.is_active ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}>
-                                  {agent.is_active ? '上架中' : '已下架'}
+                                  {agent.is_active ? t('userAgents.listed') : t('userAgents.unlisted')}
                                 </span>
                               </div>
                               <p className="text-sm text-text-muted line-clamp-1 mt-0.5">{agent.description}</p>
@@ -282,14 +292,14 @@ export default function MyAgentsPage() {
                       </div>
                       {!editing && (
                         <div className="flex gap-2 flex-shrink-0">
-                          <Link href={`/marketplace/agent/${agent.id}`} className="btn-secondary text-xs py-1.5 px-3"><Eye className="w-3.5 h-3.5" /> View</Link>
+                          <Link href={`/marketplace/agent/${agent.id}`} className="btn-secondary text-xs py-1.5 px-3"><Eye className="w-3.5 h-3.5" /> {t('userAgents.view')}</Link>
                           <button
                             onClick={() => { setEditingId(agent.id); setEditName(agent.name); setEditDesc(agent.description) }}
-                            className="btn-secondary text-xs py-1.5 px-3"><Edit3 className="w-3.5 h-3.5" /> 编辑</button>
+                            className="btn-secondary text-xs py-1.5 px-3"><Edit3 className="w-3.5 h-3.5" /> {t('userAgents.edit')}</button>
                           <button
                             onClick={() => toggleActive(agent)} disabled={busy}
                             className={`btn-secondary text-xs py-1.5 px-3 disabled:opacity-40 ${agent.is_active ? 'text-red-400' : 'text-green-400'}`}>
-                            <Trash2 className="w-3.5 h-3.5" /> {agent.is_active ? '下架' : '上架'}
+                            <Trash2 className="w-3.5 h-3.5" /> {agent.is_active ? t('userAgents.delist') : t('userAgents.relist')}
                           </button>
                         </div>
                       )}
@@ -300,28 +310,28 @@ export default function MyAgentsPage() {
                       {agent.subscriptionPlans.map((p: CentralPlan) => (
                         <div key={p.planId} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-white/3">
                           <span className="text-xs text-text-secondary">
-                            {(Number(p.price) / 1e18).toFixed(2)} OXA / {p.period}
+                            {t('userAgents.planLine', { price: (Number(p.price) / 1e18).toFixed(2), period: p.period })}
                           </span>
                           <button onClick={() => stopPlan(agent.id, p.planId)} disabled={busy}
                             className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-40">
-                            <X className="w-3.5 h-3.5 inline mr-1" />停用
+                            <X className="w-3.5 h-3.5 inline mr-1" />{t('userAgents.stop')}
                           </button>
                         </div>
                       ))}
                       {planFormId === agent.id ? (
                         <div className="flex items-center gap-2 flex-wrap">
                           <input value={planPrice} onChange={e => setPlanPrice(e.target.value)} type="number" min="0.01" step="0.01"
-                            className="w-28 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40" placeholder="价格 (OXA)" />
+                            className="w-28 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40" placeholder={t('userAgents.pricePlaceholder')} />
                           <select value={planPeriod} onChange={e => setPlanPeriod(e.target.value)}
                             className="px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm text-text-secondary focus:outline-none focus:border-accent-cyan/40">
-                            {PERIODS.map(p => <option key={p} value={p}>{p}</option>)}
+                            {PERIODS.map(p => <option key={p} value={p}>{periodLabel(p)}</option>)}
                           </select>
-                          <button onClick={() => addPlan(agent.id)} disabled={busy} className="btn-primary text-xs py-1.5 px-3 disabled:opacity-40"><CheckCircle2 className="w-3.5 h-3.5" /> 添加</button>
-                          <button onClick={() => setPlanFormId(null)} className="btn-secondary text-xs py-1.5 px-3">取消</button>
+                          <button onClick={() => addPlan(agent.id)} disabled={busy} className="btn-primary text-xs py-1.5 px-3 disabled:opacity-40"><CheckCircle2 className="w-3.5 h-3.5" /> {t('userAgents.add')}</button>
+                          <button onClick={() => setPlanFormId(null)} className="btn-secondary text-xs py-1.5 px-3">{t('userAgents.cancel')}</button>
                         </div>
                       ) : (
                         <button onClick={() => setPlanFormId(agent.id)} className="text-xs text-accent-cyan hover:underline flex items-center gap-1">
-                          <Zap className="w-3.5 h-3.5" /> 添加订阅计划
+                          <Zap className="w-3.5 h-3.5" /> {t('userAgents.addPlan')}
                         </button>
                       )}
                     </div>
@@ -335,7 +345,7 @@ export default function MyAgentsPage() {
         {/* 链上我的 Agent */}
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2 mb-3">
-            <Users className="w-5 h-5 text-accent-purple" /> 链上 Agents
+            <Users className="w-5 h-5 text-accent-purple" /> {t('userAgents.chainAgents')}
           </h2>
           {loadingAgents ? (
             <div className="flex items-center justify-center py-12"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
@@ -344,11 +354,11 @@ export default function MyAgentsPage() {
               <div className="w-14 h-14 rounded-2xl bg-accent-purple/10 flex items-center justify-center mx-auto mb-3">
                 <Brain className="w-7 h-7 text-accent-purple/40" />
               </div>
-              <h3 className="font-semibold mb-1">No On-Chain Agents Yet</h3>
+              <h3 className="font-semibold mb-1">{t('userAgents.noChainAgents')}</h3>
               <p className="body text-text-muted mb-3 max-w-md mx-auto">
-                Create your first AI Agent and publish it on-chain. Subscribers will pay to access your Agent&apos;s skills.
+                {t('userAgents.noChainAgentsDesc')}
               </p>
-              <Link href="/studio" className="btn-primary text-sm inline-block"><Plus className="w-4 h-4" /> Create Your First Agent</Link>
+              <Link href="/studio" className="btn-primary text-sm inline-block"><Plus className="w-4 h-4" /> {t('userAgents.createFirstAgent')}</Link>
             </div>
           ) : (
             <div className="space-y-3">
@@ -376,8 +386,8 @@ export default function MyAgentsPage() {
                       </div>
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
-                      <Link href={`/marketplace/agent/${agent.id}`} className="btn-secondary text-xs py-1.5 px-3"><Eye className="w-3.5 h-3.5" /> View</Link>
-                      <Link href={`/user/chat/${agent.id}`} className="btn-primary text-xs py-1.5 px-3"><Edit3 className="w-3.5 h-3.5" /> Chat</Link>
+                      <Link href={`/marketplace/agent/${agent.id}`} className="btn-secondary text-xs py-1.5 px-3"><Eye className="w-3.5 h-3.5" /> {t('userAgents.view')}</Link>
+                      <Link href={`/user/chat/${agent.id}`} className="btn-primary text-xs py-1.5 px-3"><Edit3 className="w-3.5 h-3.5" /> {t('userAgents.chat')}</Link>
                     </div>
                   </div>
                   {(agent.metadata?.tags) && (

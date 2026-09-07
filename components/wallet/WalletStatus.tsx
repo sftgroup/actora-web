@@ -1,9 +1,11 @@
 'use client'
 
 import { useAccount, useChainId } from 'wagmi'
+import { useTranslation } from 'react-i18next'
 import { Wallet, AlertCircle } from 'lucide-react'
 
 export function WalletStatus() {
+  const { t } = useTranslation()
   const { isConnected, address } = useAccount()
   const chainId = useChainId()
 
@@ -11,14 +13,14 @@ export function WalletStatus() {
     const chains: Record<number, string> = {
       19505: 'OxaChain',
     }
-    return chains[id] || `Chain ${id}`
+    return chains[id] || t('walletStatus.chainFallback', { id })
   }
 
   if (!isConnected) {
     return (
       <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 rounded-lg">
         <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-        <span className="text-xs text-amber-400">Not connected</span>
+        <span className="text-xs text-amber-400">{t('walletStatus.notConnected')}</span>
       </div>
     )
   }

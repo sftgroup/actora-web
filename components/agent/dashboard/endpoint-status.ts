@@ -1,10 +1,12 @@
 // components/agent/dashboard/endpoint-status.ts
-// R7 拆分：端点健康检查逻辑（纯函数，不依赖组件状态）
+// R7 拆分：端点健康检查逻辑（纯函数，不依赖组件状态）。
+// 返回稳定的技术状态码（'running' / 'connection_failed' / ...），
+// 由展示组件（EndpointManager / EndpointCard）映射为本地化文案。
 import type { Endpoint } from '../hooks/useMultiEndpoint'
 
 export const checkEndpointStatus = async (endpoint: Endpoint): Promise<string> => {
   if (!endpoint.isActive) {
-    return '未激活'
+    return 'inactive'
   }
 
   try {
@@ -19,11 +21,11 @@ export const checkEndpointStatus = async (endpoint: Endpoint): Promise<string> =
       case 'IPFS':
         return await checkIpfsEndpoint(endpoint.url)
       default:
-        return '未测试'
+        return 'untested'
     }
   } catch (error) {
     console.error(`Endpoint ${endpoint.endpointId} status check failed:`, error)
-    return '检查失败'
+    return 'check_failed'
   }
 }
 
@@ -43,15 +45,15 @@ export const checkHttpEndpoint = async (url: string): Promise<string> => {
     clearTimeout(timeoutId)
 
     if (response.ok) {
-      return '运行正常'
+      return 'running'
     } else {
       return `HTTP ${response.status}`
     }
   } catch (error: any) {
     if (error.name === 'AbortError') {
-      return '请求超时'
+      return 'request_timeout'
     }
-    return '连接失败'
+    return 'connection_failed'
   }
 }
 
@@ -64,7 +66,7 @@ export const checkWebSocketEndpoint = async (url: string): Promise<string> => {
       const timeoutId = setTimeout(() => {
         if (!resolved) {
           ws.close()
-          resolve('连接超时')
+          resolve('connection_timeout')
         }
       }, 5000)
 
@@ -72,38 +74,38 @@ export const checkWebSocketEndpoint = async (url: string): Promise<string> => {
         resolved = true
         clearTimeout(timeoutId)
         ws.close()
-        resolve('运行正常')
+        resolve('running')
       }
 
       ws.onerror = () => {
         resolved = true
         clearTimeout(timeoutId)
-        resolve('连接失败')
+        resolve('connection_failed')
       }
 
       ws.onclose = () => {
         if (!resolved) {
           resolved = true
           clearTimeout(timeoutId)
-          resolve('连接关闭')
+          resolve('connection_closed')
         }
       }
     } catch (error) {
-      resolve('连接失败')
+      resolve('connection_failed')
     }
   })
 }
 
 export const checkGrpcEndpoint = async (url: string): Promise<string> => {
-  return '未测试'
+  return 'untested'
 }
 
 export const checkIpfsEndpoint = async (url: string): Promise<string> => {
   try {
     const testUrl = url.replace(/\/ipfs\/[^/]+$/, '/ipfs/QmUNLLsPACCz1vLxQVkXqqLX5R1X345qqfHbsf67hvA3Nn')
     const response = await fetch(testUrl, { method: 'HEAD' })
-    return response.ok ? '运行正常' : '连接失败'
+    return response.ok ? 'running' : 'connection_failed'
   } catch (error) {
-    return '连接失败'
+    return 'connection_failed'
   }
 }

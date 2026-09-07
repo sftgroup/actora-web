@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Wallet, X, Loader2 } from 'lucide-react'
 import { sendMpcCode, registerOrRecoverMpcWallet } from '@/lib/pocketx/mpc'
 
@@ -10,6 +11,7 @@ export default function ApplyWalletModal({ onClose, onApplied }: {
   onClose: () => void
   onApplied: (email: string, address: string, code: string) => void
 }) {
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [codeSent, setCodeSent] = useState(false)
@@ -24,7 +26,7 @@ export default function ApplyWalletModal({ onClose, onApplied }: {
       await sendMpcCode(email.trim())
       setCodeSent(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send code')
+      setError(err instanceof Error ? err.message : t('applyWalletModal.sendCodeFailed'))
     } finally {
       setSending(false)
     }
@@ -39,7 +41,7 @@ export default function ApplyWalletModal({ onClose, onApplied }: {
       onApplied(email.trim(), address, code.trim())
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Apply failed')
+      setError(err instanceof Error ? err.message : t('applyWalletModal.applyFailed'))
     } finally {
       setSending(false)
     }
@@ -56,14 +58,14 @@ export default function ApplyWalletModal({ onClose, onApplied }: {
           <div className="w-8 h-8 rounded-lg bg-accent-purple/10 flex items-center justify-center">
             <Wallet className="w-4 h-4 text-accent-purple" />
           </div>
-          <h3 className="font-semibold">申请 Agent 支付钱包</h3>
+          <h3 className="font-semibold">{t('applyWalletModal.title')}</h3>
         </div>
         <p className="text-xs text-text-muted mb-4">
-          用邮箱申请一个 MPC 支付钱包，绑定到你的自有 Agent 后，Agent 在委派任务时可自动代付。邮箱验证码仅用于解锁付款会话，不接触私钥。
+          {t('applyWalletModal.desc')}
         </p>
         <div className="space-y-3">
           <div>
-            <label className="text-xs text-text-muted mb-1 block">邮箱</label>
+            <label className="text-xs text-text-muted mb-1 block">{t('applyWalletModal.email')}</label>
             <input
               type="email"
               value={email}
@@ -78,15 +80,15 @@ export default function ApplyWalletModal({ onClose, onApplied }: {
             className="w-full px-3 py-2 rounded-lg text-sm font-medium bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
           >
             {sending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {codeSent ? '重新发送验证码' : '发送验证码'}
+            {codeSent ? t('applyWalletModal.resendCode') : t('applyWalletModal.sendCode')}
           </button>
           {codeSent && (
             <div>
-              <label className="text-xs text-text-muted mb-1 block">验证码</label>
+              <label className="text-xs text-text-muted mb-1 block">{t('applyWalletModal.code')}</label>
               <input
                 value={code}
                 onChange={e => setCode(e.target.value)}
-                placeholder="6-digit"
+                placeholder={t('applyWalletModal.codePlaceholder')}
                 inputMode="numeric"
                 className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-purple/50"
               />
@@ -102,7 +104,7 @@ export default function ApplyWalletModal({ onClose, onApplied }: {
               className="w-full btn-primary text-sm py-2 flex items-center justify-center gap-2"
             >
               {sending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              确认申请
+              {t('applyWalletModal.confirm')}
             </button>
           )}
         </div>

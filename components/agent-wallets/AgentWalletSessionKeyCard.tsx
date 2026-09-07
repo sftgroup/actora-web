@@ -16,6 +16,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Loader2, KeyRound, AlertCircle, ShieldCheck } from 'lucide-react'
 import { SESSION_KEY_VALID_DAYS, useSessionKeyAuthorization } from '@/hooks/useSessionKeyAuthorization'
 import { SessionKeyBudgetPicker } from '@/components/a2a/SessionKeyBudgetPicker'
@@ -25,6 +26,7 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
   userAddress?: `0x${string}`
   onChanged?: () => void
 }) {
+  const { t } = useTranslation()
   const { info, status, busy, signing, step, error, walletClient, authorize } =
     useSessionKeyAuthorization({ gatewayUrl: GATEWAY_URL, userAddress })
 
@@ -48,11 +50,10 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
   return (
     <div className="rounded-xl border border-accent-cyan/20 bg-accent-cyan/5 p-4 space-y-3">
       <div className="flex items-center gap-2 text-sm font-medium text-accent-cyan">
-        <KeyRound className="w-4 h-4" /> Session Key 免确认自动代付
+        <KeyRound className="w-4 h-4" /> {t('agentWalletSessionKeyCard.title')}
       </div>
       <p className="text-xs text-text-muted leading-relaxed">
-        一次性授权 + 充值预算后，自有 Agent 委派任务余额不足时由平台自动代付，无需再手动预存。
-        仅允许向 Actora 收款钱包转账、限额定次、有效期 {SESSION_KEY_VALID_DAYS} 天。
+        {t('agentWalletSessionKeyCard.desc', { days: SESSION_KEY_VALID_DAYS })}
       </p>
 
       {error && (
@@ -63,34 +64,34 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
 
       {done && (
         <div className="rounded-lg bg-green-400/10 text-xs text-green-400 p-2 flex items-start gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" /> 授权成功——后续委派将自动代付，无需手动操作。
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {t('agentWalletSessionKeyCard.authorized')}
         </div>
       )}
 
       {alreadyAuthorized ? (
         <div className="space-y-2">
           <div className="text-[11px] text-text-muted break-all">
-            已有授权会话 <span className="font-mono text-accent-cyan">{status!.sessionAddress!.slice(0, 10)}…</span>
-            {' · 已用 '}
+            {t('agentWalletSessionKeyCard.existingSession', { addr: status!.sessionAddress!.slice(0, 10) })}
+            {' · '}{t('agentWalletSessionKeyCard.used')}{' '}
             <span className="font-mono text-text-primary">{status!.totalSpent ?? '0'}</span>
             {' / '}
             <span className="font-mono text-text-primary">{status!.maxTotal} OXA</span>
           </div>
-          <div className="text-[10px] text-text-muted">已授权即自动生效；如需调整预算或撤销，请联系平台侧（授权到期自动失效）。</div>
+          <div className="text-[10px] text-text-muted">{t('agentWalletSessionKeyCard.alreadyAutoHint')}</div>
         </div>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] text-text-muted flex-wrap">
-            预算为累计上限（授权后自动扣至上限）
+            {t('agentWalletSessionKeyCard.budgetHint')}
           </div>
           <SessionKeyBudgetPicker budget={budget} customBudget={customBudget} onBudget={setBudget} onCustom={setCustomBudget} />
           <button onClick={handleAuthorize} disabled={busy || signing || !walletClient || !userAddress}
             className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">
             {(busy || signing) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-            {busy || signing ? (step || '处理中…') : '授权 Session Key 并一次性充值'}
+            {busy || signing ? (step || t('agentWalletSessionKeyCard.processing')) : t('agentWalletSessionKeyCard.authorizeAndFund')}
           </button>
           <div className="text-[10px] text-text-muted leading-relaxed">
-            一次性签名授权 + 充值预算（含手续费储备）；签名需连接钱包，充值资金来自你的连接钱包。
+            {t('agentWalletSessionKeyCard.signHint')}
           </div>
         </div>
       )}

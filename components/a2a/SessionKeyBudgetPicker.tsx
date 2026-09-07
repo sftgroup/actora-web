@@ -7,6 +7,7 @@
 
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { SESSION_KEY_BUDGET_PRESETS } from '@/hooks/useSessionKeyAuthorization'
 
 export function SessionKeyBudgetPicker({ budget, customBudget, onBudget, onCustom }: {
@@ -15,6 +16,7 @@ export function SessionKeyBudgetPicker({ budget, customBudget, onBudget, onCusto
   onBudget: (v: number) => void
   onCustom: (v: string) => void
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       {SESSION_KEY_BUDGET_PRESETS.map(p => (
@@ -30,7 +32,7 @@ export function SessionKeyBudgetPicker({ budget, customBudget, onBudget, onCusto
       <input
         value={customBudget}
         onChange={e => { onCustom(e.target.value); if (e.target.value) onBudget(0) }}
-        placeholder="自定义 OXA"
+        placeholder={t('sessionKeyBudgetPicker.customPlaceholder')}
         inputMode="numeric"
         className="w-24 px-2 py-1 rounded-lg text-xs bg-black/30 border border-white/10 focus:border-accent-cyan outline-none"
       />

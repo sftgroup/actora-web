@@ -2,6 +2,7 @@
 // R7 拆分：单个配置项卡片（展示 + 操作，纯展示组件）
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { Edit, Trash2, Copy, Eye, EyeOff } from 'lucide-react'
 import type { ConfigEntry } from '../hooks/useConfiguration'
 import {
@@ -30,6 +31,7 @@ export function ConfigEntryCard({
   onToggleVisibility,
   onCopy
 }: ConfigEntryCardProps) {
+  const { t } = useTranslation()
   const isSensitive = isSensitiveConfigKey(config.configKey)
 
   return (
@@ -48,7 +50,7 @@ export function ConfigEntryCard({
                 ? 'bg-green-100 text-green-800'
                 : 'bg-gray-100 text-gray-800'
             }`}>
-              {config.isActive ? '活跃' : '未激活'}
+              {config.isActive ? t('configEntryCard.active') : t('configEntryCard.inactive')}
             </span>
           </div>
 
@@ -66,7 +68,7 @@ export function ConfigEntryCard({
                   <button
                     onClick={() => onToggleVisibility(config.configKey)}
                     className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
-                    title={showValue ? '隐藏值' : '显示值'}
+                    title={showValue ? t('configEntryCard.hideValue') : t('configEntryCard.showValue')}
                   >
                     {showValue ? (
                       <EyeOff className="w-4 h-4" />
@@ -78,7 +80,7 @@ export function ConfigEntryCard({
                 <button
                   onClick={() => onCopy(config.configValue)}
                   className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
-                  title="复制值"
+                  title={t('configEntryCard.copyValue')}
                 >
                   <Copy className="w-4 h-4" />
                 </button>
@@ -89,7 +91,7 @@ export function ConfigEntryCard({
           {/* 完整值预览 */}
           <details className="text-sm">
             <summary className="cursor-pointer text-gray-500 hover:text-gray-700 transition-colors">
-              查看完整值
+              {t('configEntryCard.viewFullValue')}
             </summary>
             <pre className="mt-2 p-3 bg-gray-900 text-gray-100 rounded-lg overflow-x-auto text-xs">
               {formatConfigValue(config.configValue, config.dataType)}
@@ -97,8 +99,8 @@ export function ConfigEntryCard({
           </details>
 
           <div className="flex items-center gap-4 text-xs text-gray-400 mt-3">
-            <span>创建于: {new Date(Number(config.createdAt) * 1000).toLocaleDateString('zh-CN')}</span>
-            <span>更新于: {new Date(Number(config.updatedAt) * 1000).toLocaleDateString('zh-CN')}</span>
+            <span>{t('configEntryCard.createdAt', { date: new Date(Number(config.createdAt) * 1000).toLocaleDateString('zh-CN') })}</span>
+            <span>{t('configEntryCard.updatedAt', { date: new Date(Number(config.updatedAt) * 1000).toLocaleDateString('zh-CN') })}</span>
           </div>
         </div>
 
@@ -106,7 +108,7 @@ export function ConfigEntryCard({
           <button
             onClick={() => onEdit(config)}
             className="p-2 text-gray-400 hover:text-blue-600 transition-colors disabled:opacity-50"
-            title="编辑配置"
+            title={t('configEntryCard.edit')}
             disabled={isBusy}
           >
             <Edit className="w-4 h-4" />
@@ -115,7 +117,7 @@ export function ConfigEntryCard({
           <button
             onClick={() => onDelete(config)}
             className="p-2 text-gray-400 hover:text-red-600 transition-colors disabled:opacity-50"
-            title="删除配置"
+            title={t('configEntryCard.delete')}
             disabled={isBusy}
           >
             <Trash2 className="w-4 h-4" />

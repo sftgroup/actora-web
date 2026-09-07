@@ -10,6 +10,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useWalletClient } from 'wagmi'
 import { Loader2, Wallet, AlertCircle, ArrowRight } from 'lucide-react'
 import { SessionKeyAuthorizeCard } from '@/components/a2a/SessionKeyAuthorizeCard'
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOptions, userAddress, onResumed }: Props) {
+  const { t } = useTranslation()
   const { data: walletClient } = useWalletClient()
   const [chain, setChain] = useState('oxachain')
   const [escrowAddress, setEscrowAddress] = useState<string | null>(null)
@@ -120,29 +122,29 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
       }
       await resumeTask()
     } catch (e: any) {
-      setError(e.message || '付款失败')
+      setError(e.message || t('taskPaymentCard.payFailed'))
     } finally {
       setBusy(false)
     }
-  }, [walletClient, payTo, userAddress, missingWei, escrowAddress, chain, gatewayUrl, resumeTask])
+  }, [walletClient, payTo, userAddress, missingWei, escrowAddress, chain, gatewayUrl, resumeTask, t])
 
   return (
     <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-3 space-y-3 mt-2">
       <div className="flex items-center gap-2 text-sm font-medium text-yellow-300">
-        <Wallet className="w-4 h-4" /> 需要付款才能继续
+        <Wallet className="w-4 h-4" /> {t('taskPaymentCard.paymentRequired')}
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-lg bg-black/30 p-2">
-          <div className="text-text-muted">应付金额</div>
+          <div className="text-text-muted">{t('taskPaymentCard.amountDue')}</div>
           <div className="font-mono text-yellow-300 mt-0.5">{formatOxa(String(requiredWei))} OXA</div>
         </div>
         <div className="rounded-lg bg-black/30 p-2">
-          <div className="text-text-muted">当前余额</div>
+          <div className="text-text-muted">{t('taskPaymentCard.currentBalance')}</div>
           <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{formatOxa(balance)} OXA</div>
         </div>
       </div>
       <div className="text-[11px] text-text-muted break-all">
-        收款钱包：<span className="font-mono text-accent-cyan">{payTo}</span>
+        {t('taskPaymentCard.payToWallet')}：<span className="font-mono text-accent-cyan">{payTo}</span>
       </div>
 
       {error && (
@@ -152,7 +154,7 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
       )}
       {txHash && (
         <div className="rounded-lg bg-green-400/10 text-xs text-green-400 p-2">
-          充值成功：{txHash.slice(0, 10)}…（已入账，正在恢复任务）
+          {t('taskPaymentCard.topUpSuccess', { tx: txHash.slice(0, 10) })}
         </div>
       )}
 
@@ -164,8 +166,8 @@ export function TaskPaymentCard({ gatewayUrl, taskId, payTo, priceWei, payOption
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
           {balanceSufficient
-            ? `直接付款 ${formatOxa(String(requiredWei))} OXA`
-            : `充值并付款（补 ${formatOxa(String(missingWei))} OXA）`}
+            ? t('taskPaymentCard.payDirect', { amount: formatOxa(String(requiredWei)) })
+            : t('taskPaymentCard.topUpAndPay', { amount: formatOxa(String(missingWei)) })}
         </button>
       )}
 

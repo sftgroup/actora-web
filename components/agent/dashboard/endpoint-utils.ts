@@ -1,6 +1,7 @@
 // components/agent/dashboard/endpoint-utils.ts
 // R7 拆分：EndpointManager 的类型、常量与纯函数（供主组件与子组件引用）
 import { Server, Zap, Globe, Shield, type LucideIcon } from 'lucide-react'
+import i18n from '@/lib/i18n'
 
 export interface EndpointFormData {
   name: string
@@ -23,10 +24,10 @@ export interface ValidationResult {
 }
 
 export const ENDPOINT_TYPES: { value: string; label: string; icon: LucideIcon }[] = [
-  { value: 'API', label: 'API端点', icon: Server },
-  { value: 'WebSocket', label: 'WebSocket', icon: Zap },
-  { value: 'gRPC', label: 'gRPC', icon: Globe },
-  { value: 'A2A', label: 'A2A协议', icon: Shield }
+  { value: 'API', label: 'endpointUtils.typeApi', icon: Server },
+  { value: 'WebSocket', label: 'endpointUtils.typeWebSocket', icon: Zap },
+  { value: 'gRPC', label: 'endpointUtils.typeGrpc', icon: Globe },
+  { value: 'A2A', label: 'endpointUtils.typeA2A', icon: Shield }
 ]
 
 export const PROTOCOLS: { value: string; label: string }[] = [
@@ -39,25 +40,25 @@ export const PROTOCOLS: { value: string; label: string }[] = [
 
 export const validateForm = (formData: EndpointFormData): ValidationResult => {
   if (!formData.name.trim()) {
-    return { isValid: false, message: '端点名称不能为空' }
+    return { isValid: false, message: i18n.t('endpointUtils.endpointNameRequired') }
   }
 
   if (!formData.endpointType.trim()) {
-    return { isValid: false, message: '端点类型不能为空' }
+    return { isValid: false, message: i18n.t('endpointUtils.endpointTypeRequired') }
   }
 
   if (!formData.protocol.trim()) {
-    return { isValid: false, message: '协议不能为空' }
+    return { isValid: false, message: i18n.t('endpointUtils.protocolRequired') }
   }
 
   if (!formData.url.trim()) {
-    return { isValid: false, message: 'URL不能为空' }
+    return { isValid: false, message: i18n.t('endpointUtils.urlRequired') }
   }
 
   try {
     new URL(formData.url)
   } catch {
-    return { isValid: false, message: '无效的URL格式' }
+    return { isValid: false, message: i18n.t('endpointUtils.invalidUrl') }
   }
 
   return { isValid: true, message: '' }

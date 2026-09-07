@@ -9,6 +9,7 @@ import {
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
+import i18n from '@/lib/i18n'
 
 import { validateAddress } from './contract-address'
 
@@ -208,28 +209,28 @@ export function useConfiguration(): UseConfigurationReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useConfiguration.connectWalletFirst'))
       }
 
       if (agentId <= 0) {
-        throw new Error('无效的Agent ID')
+        throw new Error(i18n.t('useConfiguration.invalidAgentId'))
       }
 
       if (!configKey || configKey.trim().length === 0) {
-        throw new Error('配置键不能为空')
+        throw new Error(i18n.t('useConfiguration.configKeyRequired'))
       }
 
       if (!configValue || configValue.trim().length === 0) {
-        throw new Error('配置值不能为空')
+        throw new Error(i18n.t('useConfiguration.configValueRequired'))
       }
 
       if (!dataType || !getSupportedDataTypes().includes(dataType)) {
-        throw new Error('无效的数据类型')
+        throw new Error(i18n.t('useConfiguration.invalidDataType'))
       }
 
       // 验证配置值
       if (!validateConfigValue(configValue, dataType)) {
-        throw new Error(`配置值不符合数据类型 ${dataType} 的要求`)
+        throw new Error(i18n.t('useConfiguration.configValueTypeMismatch', { dataType }))
       }
 
       setError(null)
@@ -251,7 +252,7 @@ export function useConfiguration(): UseConfigurationReturn {
       setCurrentAgentId(agentId)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('设置配置失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useConfiguration.setConfigFailed'))
       setError(error)
       console.error('Set config error:', err)
       return undefined
@@ -265,19 +266,19 @@ export function useConfiguration(): UseConfigurationReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useConfiguration.connectWalletFirst'))
       }
 
       if (agentId <= 0) {
-        throw new Error('无效的Agent ID')
+        throw new Error(i18n.t('useConfiguration.invalidAgentId'))
       }
 
       if (!configs || configs.length === 0) {
-        throw new Error('配置列表不能为空')
+        throw new Error(i18n.t('useConfiguration.configListRequired'))
       }
 
       if (configs.length > 50) {
-        throw new Error('批量配置数量不能超过50个')
+        throw new Error(i18n.t('useConfiguration.configBulkLimit'))
       }
 
       // 验证所有配置
@@ -288,19 +289,19 @@ export function useConfiguration(): UseConfigurationReturn {
 
       for (const config of configs) {
         if (!config.configKey || config.configKey.trim().length === 0) {
-          throw new Error('配置键不能为空')
+          throw new Error(i18n.t('useConfiguration.configKeyRequired'))
         }
 
         if (!config.configValue || config.configValue.trim().length === 0) {
-          throw new Error('配置值不能为空')
+          throw new Error(i18n.t('useConfiguration.configValueRequired'))
         }
 
         if (!config.dataType || !getSupportedDataTypes().includes(config.dataType)) {
-          throw new Error(`无效的数据类型: ${config.dataType}`)
+          throw new Error(i18n.t('useConfiguration.invalidDataTypeWithValue', { dataType: config.dataType }))
         }
 
         if (!validateConfigValue(config.configValue, config.dataType)) {
-          throw new Error(`配置值 ${config.configKey} 不符合数据类型 ${config.dataType} 的要求`)
+          throw new Error(i18n.t('useConfiguration.configValueTypeMismatchWithKey', { configKey: config.configKey, dataType: config.dataType }))
         }
 
         configKeys.push(config.configKey.trim())
@@ -328,7 +329,7 @@ export function useConfiguration(): UseConfigurationReturn {
       setCurrentAgentId(agentId)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('批量设置配置失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useConfiguration.setConfigsBulkFailed'))
       setError(error)
       console.error('Set configs bulk error:', err)
       return undefined
@@ -342,15 +343,15 @@ export function useConfiguration(): UseConfigurationReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useConfiguration.connectWalletFirst'))
       }
 
       if (agentId <= 0) {
-        throw new Error('无效的Agent ID')
+        throw new Error(i18n.t('useConfiguration.invalidAgentId'))
       }
 
       if (!configKey || configKey.trim().length === 0) {
-        throw new Error('配置键不能为空')
+        throw new Error(i18n.t('useConfiguration.configKeyRequired'))
       }
 
       setError(null)
@@ -366,7 +367,7 @@ export function useConfiguration(): UseConfigurationReturn {
       setCurrentAgentId(agentId)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('删除配置失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useConfiguration.removeConfigFailed'))
       setError(error)
       console.error('Remove config error:', err)
       return undefined

@@ -19,6 +19,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Loader2, KeyRound, AlertCircle, ArrowRight } from 'lucide-react'
 import { SESSION_KEY_VALID_DAYS, useSessionKeyAuthorization } from '@/hooks/useSessionKeyAuthorization'
 import { SessionKeyBudgetPicker } from '@/components/a2a/SessionKeyBudgetPicker'
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, userAddress, onAuthorized }: Props) {
+  const { t } = useTranslation()
   const { info, status, busy, signing, step, error, walletClient, authorize, setStep, setError, setBusy } =
     useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo, priceWei })
 
@@ -44,7 +46,7 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
   const [done, setDone] = useState(false)
 
   const retryTask = useCallback(async (): Promise<boolean> => {
-    setBusy(true); setError(null); setStep('正在恢复任务…')
+    setBusy(true); setError(null); setStep(t('sessionKeyAuthorizeCard.resuming'))
     try {
       const r = await fetch(`${gatewayUrl}/api/v1/a2a/tasks/${taskId}/retry`, {
         method: 'POST',
@@ -55,21 +57,21 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
       onAuthorized()
       return true
     } catch (e: any) {
-      setError(e.message || '恢复失败')
+      setError(e.message || t('sessionKeyAuthorizeCard.resumeFailed'))
       return false
     } finally {
       setBusy(false); setStep(null)
     }
-  }, [gatewayUrl, taskId, userAddress, onAuthorized, setBusy, setError, setStep])
+  }, [gatewayUrl, taskId, userAddress, onAuthorized, setBusy, setError, setStep, t])
 
   const handleAuthorize = useCallback(async () => {
     const maxTotal = customBudget.trim() !== '' ? Math.max(1, Math.floor(Number(customBudget) || 0)) : budget
     const address = await authorize(maxTotal)
     if (!address) return
     setSessionAddress(address)
-    setStep('已充值，正在恢复任务…')
+    setStep(t('sessionKeyAuthorizeCard.fundedResuming'))
     if (await retryTask()) setDone(true)
-  }, [budget, customBudget, authorize, retryTask, setStep])
+  }, [budget, customBudget, authorize, retryTask, setStep, t])
 
   // Hooks 全部调用后，再做能力开关的条件返回（不违反 Rules of Hooks）。
   if (!info?.enabled) return null
@@ -77,7 +79,7 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
   return (
     <div className="rounded-lg border border-accent-cyan/20 bg-accent-cyan/5 p-2.5 space-y-2.5">
       <div className="flex items-center gap-2 text-xs font-medium text-accent-cyan">
-        <KeyRound className="w-3.5 h-3.5" /> 自动扣费：授权 Session Key（一次授权，多次免预存）
+        <KeyRound className="w-3.5 h-3.5" /> {t('sessionKeyAuthorizeCard.autoPayTitle')}
       </div>
 
       {error && (
@@ -88,15 +90,15 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
 
       {done && sessionAddress && (
         <div className="rounded-lg bg-green-400/10 text-xs text-green-400 p-2 break-all">
-          已授权并充值：<span className="font-mono">{sessionAddress.slice(0, 10)}…</span>（正在自动恢复任务）
+          {t('sessionKeyAuthorizeCard.authorizedAndFunded', { addr: sessionAddress.slice(0, 10) })}
         </div>
       )}
 
       {status?.authorized && status.sessionAddress ? (
         <div className="space-y-2">
           <div className="text-[11px] text-text-muted break-all">
-            已有授权会话 <span className="font-mono text-accent-cyan">{status.sessionAddress.slice(0, 10)}…</span>
-            {' · 已用 '}
+            {t('sessionKeyAuthorizeCard.existingSession', { addr: status.sessionAddress.slice(0, 10) })}
+            {' · '}{t('sessionKeyAuthorizeCard.used')}{' '}
             <span className="font-mono text-text-primary">{status.totalSpent ?? '0'}</span>
             {' / '}
             <span className="font-mono text-text-primary">{status.maxTotal} OXA</span>
@@ -104,23 +106,23 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
           <button onClick={retryTask} disabled={busy}
             className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
-            使用授权自动扣费并恢复任务
+            {t('sessionKeyAuthorizeCard.resumeWithAuth')}
           </button>
         </div>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] text-text-muted flex-wrap">
-            单次费用 <span className="font-mono text-text-primary">{formatOxa(priceWei)} OXA</span>
-            <span>· 预算是累计上限（授权后 Gateway 自动扣至上限）</span>
+            {t('sessionKeyAuthorizeCard.singleFee', { price: formatOxa(priceWei) })}
+            {' · '}{t('sessionKeyAuthorizeCard.budgetHint')}
           </div>
           <SessionKeyBudgetPicker budget={budget} customBudget={customBudget} onBudget={setBudget} onCustom={setCustomBudget} />
           <button onClick={handleAuthorize} disabled={busy || signing || !walletClient || !userAddress}
             className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">
             {(busy || signing) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-            {busy || signing ? (step || '处理中…') : '授权 Session Key 并一次性充值'}
+            {busy || signing ? (step || t('sessionKeyAuthorizeCard.processing')) : t('sessionKeyAuthorizeCard.authorizeAndFund')}
           </button>
           <div className="text-[10px] text-text-muted leading-relaxed">
-            一次性签名授权 + 充值预算（含手续费储备），有效期 {SESSION_KEY_VALID_DAYS} 天；仅允许向 Actora 收款钱包转账、限额定次、可随时撤销。
+            {t('sessionKeyAuthorizeCard.authorizeHint', { days: SESSION_KEY_VALID_DAYS })}
           </div>
         </div>
       )}

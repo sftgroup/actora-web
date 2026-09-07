@@ -4,6 +4,7 @@
 // legacy scoped-key JWT 会被 v3 拒绝（401 Not Authorized），而 legacy
 // pinning API（pinJSONToIPFS）接受。
 import { NextRequest, NextResponse } from 'next/server'
+import i18n from '@/lib/i18n'
 
 const PINATA_PIN_JSON = 'https://api.pinata.cloud/pinning/pinJSONToIPFS'
 
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
 
     if (!body) {
       return NextResponse.json(
-        { error: '未提供JSON数据' },
+        { error: i18n.t('ipfs.noJsonData') },
         { status: 400 }
       )
     }
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
     const jwt = process.env.PINATA_JWT ?? ''
     if (!jwt) {
       return NextResponse.json(
-        { error: '服务器未配置 PINATA_JWT' },
+        { error: i18n.t('ipfs.noPinataJwt') },
         { status: 503 }
       )
     }
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
     if (!res.ok) {
       console.error('IPFS JSON上传错误:', data)
       return NextResponse.json(
-        { error: `Pinata 上传失败: ${JSON.stringify(data)}` },
+        { error: i18n.t('ipfs.pinataFailed', { detail: JSON.stringify(data) }) },
         { status: 502 }
       )
     }
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('IPFS JSON上传错误:', error)
     return NextResponse.json(
-      { error: `服务器错误: ${error instanceof Error ? error.message : '未知错误'}` },
+      { error: i18n.t('ipfs.serverError', { error: error instanceof Error ? error.message : i18n.t('ipfs.unknownError') }) },
       { status: 500 }
     )
   }

@@ -2,6 +2,7 @@
 // R7 拆分：端点创建/编辑弹窗（纯展示组件）
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CheckCircle, Plus } from 'lucide-react'
 import type { Endpoint } from '../hooks/useMultiEndpoint'
 import { ENDPOINT_TYPES, PROTOCOLS, type EndpointFormData, type ValidationResult } from './endpoint-utils'
@@ -33,6 +34,7 @@ export function EndpointFormModal({
   onSubmit,
   onCancel
 }: EndpointFormModalProps) {
+  const { t } = useTranslation()
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
@@ -45,7 +47,7 @@ export function EndpointFormModal({
               <ArrowLeft className="w-5 h-5" />
             </button>
             <h3 className="text-xl font-semibold text-gray-900">
-              {editingEndpoint ? '编辑端点' : '创建端点'}
+              {editingEndpoint ? t('endpointFormModal.editTitle') : t('endpointFormModal.createTitle')}
             </h3>
           </div>
 
@@ -53,14 +55,14 @@ export function EndpointFormModal({
             <div className="grid grid-cols-1 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  端点名称 *
+                  {t('endpointFormModal.nameLabel')}
                 </label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="例如：主要API端点"
+                  placeholder={t('endpointFormModal.namePlaceholder')}
                   required
                   disabled={isFormLoading}
                 />
@@ -69,7 +71,7 @@ export function EndpointFormModal({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    端点类型 *
+                    {t('endpointFormModal.typeLabel')}
                   </label>
                   <select
                     value={formData.endpointType}
@@ -79,7 +81,7 @@ export function EndpointFormModal({
                   >
                     {ENDPOINT_TYPES.map(type => (
                       <option key={type.value} value={type.value}>
-                        {type.label}
+                        {t(type.label)}
                       </option>
                     ))}
                   </select>
@@ -87,7 +89,7 @@ export function EndpointFormModal({
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    协议 *
+                    {t('endpointFormModal.protocolLabel')}
                   </label>
                   <select
                     value={formData.protocol}
@@ -106,7 +108,7 @@ export function EndpointFormModal({
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  端点URL *
+                  {t('endpointFormModal.urlLabel')}
                 </label>
                 <input
                   type="url"
@@ -124,14 +126,14 @@ export function EndpointFormModal({
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  描述
+                  {t('endpointFormModal.descriptionLabel')}
                 </label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                   rows={3}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="描述此端点的用途和功能"
+                  placeholder={t('endpointFormModal.descriptionPlaceholder')}
                   disabled={isFormLoading}
                 />
               </div>
@@ -144,12 +146,12 @@ export function EndpointFormModal({
                   {isConfirming ? (
                     <>
                       <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" />
-                      <span>交易确认中...</span>
+                      <span>{t('endpointFormModal.txConfirming')}</span>
                     </>
                   ) : isConfirmed ? (
                     <>
                       <CheckCircle className="w-4 h-4" />
-                      <span>交易已确认</span>
+                      <span>{t('endpointFormModal.txConfirmed')}</span>
                     </>
                   ) : null}
                 </div>
@@ -168,7 +170,7 @@ export function EndpointFormModal({
                 className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors font-medium"
                 disabled={isFormLoading}
               >
-                取消
+                {t('endpointFormModal.cancel')}
               </button>
               <button
                 type="submit"
@@ -178,12 +180,12 @@ export function EndpointFormModal({
                 {isFormLoading ? (
                   <>
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    {isConfirming ? '确认中...' : '保存中...'}
+                    {isConfirming ? t('endpointFormModal.confirming') : t('endpointFormModal.saving')}
                   </>
                 ) : (
                   <>
                     <Plus className="w-5 h-5" />
-                    {editingEndpoint ? '更新端点' : '创建端点'}
+                    {editingEndpoint ? t('endpointFormModal.update') : t('endpointFormModal.create')}
                   </>
                 )}
               </button>

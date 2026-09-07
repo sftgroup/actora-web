@@ -3,12 +3,14 @@
 'use client'
 
 import { RefreshCw, Download, XCircle, Eye, DollarSign, CreditCard, FileText, Users } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useRevenueDisplay } from './hooks/useRevenueDisplay'
 import { RevenueStatsSection } from './RevenueStatsSection'
 import { RevenuePaymentTable } from './RevenuePaymentTable'
 import { RevenueChartSection } from './RevenueChartSection'
 
 export function RevenueDisplay() {
+  const { t } = useTranslation()
   const ctx = useRevenueDisplay()
 
   return (
@@ -16,28 +18,28 @@ export function RevenueDisplay() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">收益管理</h2>
-          <p className="text-gray-600 mt-1">查看和管理您的Agent收益数据</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t('revenueDisplay.title')}</h2>
+          <p className="text-gray-600 mt-1">{t('revenueDisplay.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button onClick={ctx.loadRevenueData}
             className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 disabled:opacity-50 transition-colors"
             disabled={ctx.isLoading || !ctx.isConnected}>
             <RefreshCw className={`w-4 h-4 ${ctx.isLoading ? 'animate-spin' : ''}`} />
-            {ctx.isLoading ? '加载中...' : '刷新'}
+            {ctx.isLoading ? t('revenueDisplay.loading') : t('revenueDisplay.refresh')}
           </button>
           <select value={ctx.selectedTimeRange}
             onChange={(e) => ctx.setSelectedTimeRange(e.target.value)}
             className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm transition-colors"
             disabled={!ctx.isConnected || ctx.isLoading}>
             {ctx.timeRanges.map(range => (
-              <option key={range.value} value={range.value}>{range.label}</option>
+              <option key={range.value} value={range.value}>{t(range.label)}</option>
             ))}
           </select>
           <button onClick={ctx.exportToCSV}
             className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 flex items-center gap-2 disabled:opacity-50 transition-colors"
             disabled={(ctx.filteredPayments.length === 0 && ctx.filteredSubscriptions.length === 0) || !ctx.isConnected || ctx.isLoading}>
-            <Download className="w-4 h-4" />导出CSV
+            <Download className="w-4 h-4" />{t('revenueDisplay.exportCsv')}
           </button>
         </div>
       </div>
@@ -46,7 +48,7 @@ export function RevenueDisplay() {
       {!ctx.isConnected && (
         <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
           <div className="flex items-center gap-2 text-yellow-800">
-            <XCircle className="w-4 h-4" /><span>请先连接钱包以查看收益数据</span>
+            <XCircle className="w-4 h-4" /><span>{t('revenueDisplay.connectWalletFirst')}</span>
           </div>
         </div>
       )}
@@ -55,12 +57,12 @@ export function RevenueDisplay() {
       {ctx.isConnected && ctx.allPayments.length === 0 && ctx.userSubscriptions.length === 0 && !ctx.isLoading && (
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl">
           <div className="flex items-center gap-2 text-blue-800">
-            <Eye className="w-4 h-4" /><span>暂无收益数据，请确保您的Agent有支付记录或订阅</span>
+            <Eye className="w-4 h-4" /><span>{t('revenueDisplay.noData')}</span>
           </div>
           <div className="mt-2 text-sm text-blue-600">
-            <p>• 检查您的Agent是否已注册</p>
-            <p>• 确认有用户向您的Agent支付费用</p>
-            <p>• 查看订阅管理设置订阅计划</p>
+            <p>• {t('revenueDisplay.noDataHint1')}</p>
+            <p>• {t('revenueDisplay.noDataHint2')}</p>
+            <p>• {t('revenueDisplay.noDataHint3')}</p>
           </div>
         </div>
       )}
@@ -70,7 +72,7 @@ export function RevenueDisplay() {
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl">
           <div className="flex items-center gap-2 text-red-700">
             <XCircle className="w-4 h-4" />
-            <span>数据加载失败: {(ctx.paymentError || ctx.subscriptionError)?.message}</span>
+            <span>{t('revenueDisplay.loadFailed', { message: (ctx.paymentError || ctx.subscriptionError)?.message })}</span>
           </div>
         </div>
       )}
@@ -82,7 +84,7 @@ export function RevenueDisplay() {
             <div className="flex items-center">
               <DollarSign className="w-8 h-8 text-green-600 mr-4" />
               <div>
-                <p className="text-sm font-medium text-green-600">总收益</p>
+                <p className="text-sm font-medium text-green-600">{t('revenueDisplay.totalEarnings')}</p>
                 <p className="text-2xl font-bold text-green-900">{ctx.formatCurrency(ctx.statsData.totalEarnings)}</p>
               </div>
             </div>
@@ -91,7 +93,7 @@ export function RevenueDisplay() {
             <div className="flex items-center">
               <CreditCard className="w-8 h-8 text-blue-600 mr-4" />
               <div>
-                <p className="text-sm font-medium text-blue-600">支付收益</p>
+                <p className="text-sm font-medium text-blue-600">{t('revenueDisplay.paymentRevenue')}</p>
                 <p className="text-2xl font-bold text-blue-900">{ctx.formatCurrency(ctx.statsData.paymentRevenue)}</p>
               </div>
             </div>
@@ -100,7 +102,7 @@ export function RevenueDisplay() {
             <div className="flex items-center">
               <FileText className="w-8 h-8 text-purple-600 mr-4" />
               <div>
-                <p className="text-sm font-medium text-purple-600">订阅收益</p>
+                <p className="text-sm font-medium text-purple-600">{t('revenueDisplay.subscriptionRevenue')}</p>
                 <p className="text-2xl font-bold text-purple-900">{ctx.formatCurrency(ctx.statsData.subscriptionRevenue)}</p>
               </div>
             </div>
@@ -109,7 +111,7 @@ export function RevenueDisplay() {
             <div className="flex items-center">
               <Users className="w-8 h-8 text-orange-600 mr-4" />
               <div>
-                <p className="text-sm font-medium text-orange-600">活跃订阅</p>
+                <p className="text-sm font-medium text-orange-600">{t('revenueDisplay.activeSubscriptions')}</p>
                 <p className="text-2xl font-bold text-orange-900">{ctx.statsData.activeSubscriptions}</p>
               </div>
             </div>
@@ -124,7 +126,7 @@ export function RevenueDisplay() {
             onClick={() => ctx.setSelectedView(view)}
             className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${ctx.selectedView === view ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
             disabled={!ctx.isConnected}>
-            {{ overview: '概览', details: '详细记录', analytics: '分析' }[view]}
+            {{ overview: t('revenueDisplay.viewOverview'), details: t('revenueDisplay.viewDetails'), analytics: t('revenueDisplay.viewAnalytics') }[view]}
           </button>
         ))}
       </div>
@@ -132,7 +134,7 @@ export function RevenueDisplay() {
       {ctx.isLoading ? (
         <div className="flex justify-center items-center py-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-          <span className="ml-3 text-gray-600">加载收益数据中...</span>
+          <span className="ml-3 text-gray-600">{t('revenueDisplay.loadingRevenue')}</span>
         </div>
       ) : (
         <>
@@ -166,27 +168,27 @@ export function RevenueDisplay() {
               />
               {/* 关键指标 */}
               <div className="bg-white rounded-xl border border-gray-200 p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">关键指标</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('revenueDisplay.keyMetrics')}</h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
                   <div className="bg-gray-50 rounded-xl p-4">
                     <p className="text-2xl font-bold text-gray-900">
                       {ctx.statsData.completedPayments > 0 ? (ctx.statsData.paymentRevenue / ctx.statsData.completedPayments).toFixed(4) : '0'}
                     </p>
-                    <p className="text-sm text-gray-600">平均支付额 (ETH)</p>
+                    <p className="text-sm text-gray-600">{t('revenueDisplay.avgPayment')}</p>
                   </div>
                   <div className="bg-gray-50 rounded-xl p-4">
                     <p className="text-2xl font-bold text-gray-900">
                       {ctx.filteredPayments.length > 0 ? ((ctx.statsData.completedPayments / ctx.filteredPayments.length) * 100).toFixed(0) : '0'}%
                     </p>
-                    <p className="text-sm text-gray-600">支付成功率</p>
+                    <p className="text-sm text-gray-600">{t('revenueDisplay.paymentSuccessRate')}</p>
                   </div>
                   <div className="bg-gray-50 rounded-xl p-4">
                     <p className="text-2xl font-bold text-gray-900">{ctx.filteredPayments.length + ctx.filteredSubscriptions.length}</p>
-                    <p className="text-sm text-gray-600">总交易数</p>
+                    <p className="text-sm text-gray-600">{t('revenueDisplay.totalTransactions')}</p>
                   </div>
                   <div className="bg-gray-50 rounded-xl p-4">
                     <p className="text-2xl font-bold text-gray-900">{ctx.topAgents.length}</p>
-                    <p className="text-sm text-gray-600">活跃Agent</p>
+                    <p className="text-sm text-gray-600">{t('revenueDisplay.activeAgents')}</p>
                   </div>
                 </div>
               </div>

@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useAccount } from 'wagmi'
@@ -30,6 +31,7 @@ import {
 type PanelTab = 'market' | 'my' | 'chat' | 'schedules' | 'subscriptions'
 
 export default function AgentPanelPage() {
+  const { t } = useTranslation()
   const { isConnected } = useAccount()
   const { accessToken } = useGatewayAuth(GATEWAY_URL)
   const [tab, setTab] = useState<PanelTab>('market')
@@ -47,11 +49,11 @@ export default function AgentPanelPage() {
   }
 
   const tabs: { key: PanelTab; label: string; icon: typeof ShoppingBag }[] = [
-    { key: 'market', label: '市场', icon: ShoppingBag },
-    { key: 'my', label: '我的 Agent', icon: Brain },
-    { key: 'chat', label: '对话', icon: MessageSquare },
-    { key: 'schedules', label: '定时任务', icon: CalendarClock },
-    { key: 'subscriptions', label: '订阅', icon: CreditCard },
+    { key: 'market', label: t('agentPage.tabMarket'), icon: ShoppingBag },
+    { key: 'my', label: t('agentPage.tabMyAgents'), icon: Brain },
+    { key: 'chat', label: t('agentPage.tabChat'), icon: MessageSquare },
+    { key: 'schedules', label: t('agentPage.tabSchedules'), icon: CalendarClock },
+    { key: 'subscriptions', label: t('agentPage.tabSubscriptions'), icon: CreditCard },
   ]
 
   return (
@@ -65,7 +67,7 @@ export default function AgentPanelPage() {
             </div>
             <div>
               <div className="text-sm font-bold text-text-primary group-hover:text-accent-purple transition-colors">Actora</div>
-              <div className="text-[10px] text-text-muted">Agent 面板</div>
+              <div className="text-[10px] text-text-muted">{t('agentPage.brandSubtitle')}</div>
             </div>
           </Link>
         </div>
@@ -92,13 +94,13 @@ export default function AgentPanelPage() {
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-text-secondary hover:bg-white/5 hover:text-text-primary transition-all"
           >
             <Wallet className="w-4 h-4 flex-shrink-0" />
-            Agent 钱包
+            {t('agentPage.walletLink')}
           </Link>
         </nav>
         <div className="p-3 border-t border-white/5 space-y-2">
           <div className="flex items-center justify-center"><WalletConnect /></div>
           <Link href="/" className="block text-center text-[11px] text-text-muted hover:text-text-secondary transition-colors">
-            打开完整站点 →
+            {t('agentPage.openFullSite')}
           </Link>
         </div>
       </aside>
@@ -111,17 +113,17 @@ export default function AgentPanelPage() {
             <div>
               <h1 className="heading-md">{tabs.find(t => t.key === tab)?.label}</h1>
               <p className="text-sm text-text-secondary mt-0.5">
-                {isConnected ? '管理你的 Agent 与工具' : '连接钱包后管理你的 Agent'}
+                {isConnected ? t('agentPage.manageDesc') : t('agentPage.manageDescConnect')}
               </p>
             </div>
             {tab === 'my' && (
-              <Link href="/studio" className="btn-primary text-sm py-2"><Plus className="w-4 h-4" /> 创建 Agent</Link>
+              <Link href="/studio" className="btn-primary text-sm py-2"><Plus className="w-4 h-4" /> {t('agentPage.createAgent')}</Link>
             )}
             {tab === 'chat' && (
-              <Link href="/user/chat" className="btn-primary text-sm py-2"><MessageSquare className="w-4 h-4" /> 新建对话</Link>
+              <Link href="/user/chat" className="btn-primary text-sm py-2"><MessageSquare className="w-4 h-4" /> {t('agentPage.newChat')}</Link>
             )}
             {tab === 'schedules' && (
-              <Link href="/user/schedules" className="btn-primary text-sm py-2"><Plus className="w-4 h-4" /> 新建定时任务</Link>
+              <Link href="/user/schedules" className="btn-primary text-sm py-2"><Plus className="w-4 h-4" /> {t('agentPage.newSchedule')}</Link>
             )}
           </div>
 

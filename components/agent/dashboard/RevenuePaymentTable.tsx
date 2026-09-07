@@ -2,6 +2,7 @@
 // 支付记录 + 订阅记录表格
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { CreditCard, FileText } from 'lucide-react'
 import type { Payment, Subscription } from './hooks/useRevenueDisplay'
 
@@ -19,14 +20,15 @@ export function RevenuePaymentTable({
   filteredPayments, filteredSubscriptions, formatCurrency, formatDate,
   getTokenSymbol, getPaymentStatusDisplay, getSubscriptionStatusDisplay,
 }: RevenuePaymentTableProps) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-6">
       {/* 支付记录 */}
       <div className="bg-white rounded-xl border border-gray-200">
         <div className="p-6 border-b border-gray-200">
           <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold text-gray-900">支付记录</h3>
-            <p className="text-sm text-gray-600">{filteredPayments.length} 条记录</p>
+            <h3 className="text-lg font-semibold text-gray-900">{t('revenuePaymentTable.paymentRecords')}</h3>
+            <p className="text-sm text-gray-600">{t('revenuePaymentTable.recordCount', { count: filteredPayments.length })}</p>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -34,12 +36,12 @@ export function RevenuePaymentTable({
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">支付ID</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">金额</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">时间</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">客户</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.paymentId')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.agent')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.amount')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.status')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.time')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.client')}</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -67,7 +69,7 @@ export function RevenuePaymentTable({
           ) : (
             <div className="text-center py-12">
               <CreditCard className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600">暂无支付记录</p>
+              <p className="text-gray-600">{t('revenuePaymentTable.noPayments')}</p>
             </div>
           )}
         </div>
@@ -77,8 +79,8 @@ export function RevenuePaymentTable({
       <div className="bg-white rounded-xl border border-gray-200">
         <div className="p-6 border-b border-gray-200">
           <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold text-gray-900">订阅记录</h3>
-            <p className="text-sm text-gray-600">{filteredSubscriptions.length} 条记录</p>
+            <h3 className="text-lg font-semibold text-gray-900">{t('revenuePaymentTable.subscriptionRecords')}</h3>
+            <p className="text-sm text-gray-600">{t('revenuePaymentTable.recordCount', { count: filteredSubscriptions.length })}</p>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -86,12 +88,12 @@ export function RevenuePaymentTable({
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">订阅ID</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agent</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">总支付</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">开始时间</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">下次续费</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.subscriptionId')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.agent')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.totalPaid')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.status')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.startTime')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('revenuePaymentTable.nextBilling')}</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -117,7 +119,7 @@ export function RevenuePaymentTable({
           ) : (
             <div className="text-center py-12">
               <FileText className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600">暂无订阅记录</p>
+              <p className="text-gray-600">{t('revenuePaymentTable.noSubscriptions')}</p>
             </div>
           )}
         </div>

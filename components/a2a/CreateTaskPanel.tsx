@@ -63,9 +63,9 @@ export function CreateTaskPanel({ agents, subscribedIds, creating, createTxHash,
                     <span className="text-sm text-text-primary">{a.name}</span>
                     <span className="text-xs text-text-muted ml-2">#{a.id}</span>
                     {subscribedIds?.has(a.id) ? (
-                      <span className="text-[10px] px-1.5 py-0.5 ml-1.5 rounded bg-green-400/10 text-green-400 align-middle">免费</span>
+                      <span className="text-[10px] px-1.5 py-0.5 ml-1.5 rounded bg-green-400/10 text-green-400 align-middle">{t('common.free')}</span>
                     ) : (
-                      <span className="text-[10px] px-1.5 py-0.5 ml-1.5 rounded bg-yellow-400/10 text-yellow-400 align-middle">按次付费</span>
+                      <span className="text-[10px] px-1.5 py-0.5 ml-1.5 rounded bg-yellow-400/10 text-yellow-400 align-middle">{t('common.payPerUse')}</span>
                     )}
                   </div>
                   <ArrowRight className="w-4 h-4 text-text-muted opacity-0 group-hover:opacity-100" />

@@ -67,7 +67,7 @@ export default function AgentDetailPage() {
       }
       setSubscribeSuccess(true)
       setTimeout(() => { getAgentPlans(agentId); getUserSubscriptions() }, 2000)
-    } catch (e: any) { setSubscribeError(e.message || 'Subscription failed') }
+    } catch (e: any) { setSubscribeError(e.message || t('agentDetail.subscriptionFailed')) }
     finally { setTimeout(() => setSubscribingPlanId(null), 2000) }
   }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402])
 
@@ -90,8 +90,13 @@ export default function AgentDetailPage() {
   // 计划周期展示：链上计划用 billingPeriod 枚举，中心化计划用 period 字符串。
   const planPeriodLabel = (plan: any): string => {
     const periodStr = plan.period || BillingPeriod[plan.billingPeriod]?.toLowerCase() || ''
-    if (!periodStr) return 'period'
-    const map: Record<string, string> = { day: 'day', week: 'week', month: 'month', year: 'year', daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }
+    if (!periodStr) return t('agentDetail.period')
+    const map: Record<string, string> = {
+      day: t('agentDetail.periodDay'), week: t('agentDetail.periodWeek'),
+      month: t('agentDetail.periodMonth'), year: t('agentDetail.periodYear'),
+      daily: t('agentDetail.periodDay'), weekly: t('agentDetail.periodWeek'),
+      monthly: t('agentDetail.periodMonth'), yearly: t('agentDetail.periodYear'),
+    }
     return map[periodStr] || periodStr
   }
 
@@ -132,8 +137,8 @@ export default function AgentDetailPage() {
               <p className="body text-text-secondary mb-4">{meta.description || t('agentDetail.noDescription')}</p>
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="flex items-center gap-1 text-yellow-400"><Star className="w-3.5 h-3.5 fill-current" /> {rating} ({count} {t('agentDetail.reviews')})</span>
-                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || 'OXA'}{price.type === 'subscription' ? '/mo' : '/use'}</span>}
-                {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">中心化</span>}
+                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || 'OXA'}{price.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')}</span>}
+                {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
                 {tags.slice(0, 5).map((t: string) => <span key={t} className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t}</span>)}
                 {hasActiveSub && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-400/10 text-green-400"><CheckCircle className="w-3 h-3" /> {t('agentDetail.subscribed')}</span>}
               </div>
@@ -265,7 +270,7 @@ export default function AgentDetailPage() {
             {/* Rating summary */}
             <div className="glass-card p-6 text-center">
               <div className="text-4xl font-bold mb-1">⭐ {rating || '—'}</div>
-              <div className="text-sm text-text-muted">{count ? `${count} total reviews` : t('agentDetail.noReviews')}</div>
+              <div className="text-sm text-text-muted">{count ? t('agentDetail.totalReviews', { count }) : t('agentDetail.noReviews')}</div>
               {!hasActiveSub && count === 0 && (
                 <p className="text-xs text-text-muted mt-3">{t('agentDetail.subToReview')}</p>
               )}
@@ -336,11 +341,11 @@ export default function AgentDetailPage() {
                 return (
                   <div key={planId} className="glass-card glass-card-hover p-6">
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="font-semibold">{plan.name || (isCentral ? 'Central Plan' : 'Subscription')}</h3>
-                      {isCentral && <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.centralBadge') || 'Central'}</span>}
+                      <h3 className="font-semibold">{plan.name || (isCentral ? t('agentDetail.centralPlan') : t('agentDetail.plan'))}</h3>
+                      {isCentral && <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
                     </div>
                     <div className="text-3xl font-bold mb-1">{Number(plan.price) / 1e18} ETH</div>
-                    <div className="text-xs text-text-muted mb-4">per {periodLabel}</div>
+                    <div className="text-xs text-text-muted mb-4">{t('agentDetail.perPeriod', { period: periodLabel })}</div>
                     <button onClick={() => handleSubscribe(planId)} disabled={hasActiveSub || isLoading || !isConnected}
                       className={`w-full py-2 text-sm rounded-xl transition-colors disabled:opacity-40 ${hasActiveSub ? 'bg-green-400/20 border border-green-400/20 text-green-400' : 'btn-primary'}`}>
                       {isLoading ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}{label}

@@ -9,17 +9,19 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ArrowRight, CalendarClock, Loader2, Plus, Play, Pause, Trash2, X } from 'lucide-react'
 import type { ScheduleRow } from '@/hooks/user/useSchedules'
 import type { AgentInfo } from '@/hooks/aimarket/useAgentRegistry'
 import { fmtDate, type AgentNameFn } from './shared'
 import ScheduleForm, { type ScheduleSubmitParams } from './ScheduleForm'
 
-const fmtInterval = (sec: number | null) => {
+const fmtInterval = (sec: number | null, t: TFunction) => {
   if (!sec) return '—'
-  if (sec % 86400 === 0) return `${sec / 86400} 天`
-  if (sec % 3600 === 0) return `${sec / 3600} 小时`
-  return `${sec} 秒`
+  if (sec % 86400 === 0) return t('schedulesTab.intervalDays', { n: sec / 86400 })
+  if (sec % 3600 === 0) return t('schedulesTab.intervalHours', { n: sec / 3600 })
+  return t('schedulesTab.intervalSeconds', { n: sec })
 }
 
 export default function SchedulesTab({ schedules, loading, error, agentName, agents, create, toggle, remove }: {
@@ -39,6 +41,7 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
   toggle: (scheduleId: number, enabled: boolean) => Promise<void>
   remove: (scheduleId: number) => Promise<void>
 }) {
+  const { t } = useTranslation()
   const [showForm, setShowForm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -48,20 +51,20 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
     try {
       await create(params)
       setShowForm(false)
-    } catch (e: any) { setActionError(e.message || '创建失败') }
+    } catch (e: any) { setActionError(e.message || t('schedulesTab.createFailed')) }
     finally { setBusy(false) }
   }
 
   const handleToggle = async (s: ScheduleRow) => {
     setBusy(true); setActionError(null)
-    try { await toggle(s.id, !s.enabled) } catch (e: any) { setActionError(e.message || '操作失败') }
+    try { await toggle(s.id, !s.enabled) } catch (e: any) { setActionError(e.message || t('schedulesTab.operationFailed')) }
     finally { setBusy(false) }
   }
 
   const handleRemove = async (s: ScheduleRow) => {
-    if (!window.confirm(`删除定时任务「${s.title || `#${s.id}`}」？运行历史将保留。`)) return
+    if (!window.confirm(t('schedulesTab.deleteConfirm', { title: s.title || `#${s.id}` }))) return
     setBusy(true); setActionError(null)
-    try { await remove(s.id) } catch (e: any) { setActionError(e.message || '删除失败') }
+    try { await remove(s.id) } catch (e: any) { setActionError(e.message || t('schedulesTab.deleteFailed')) }
     finally { setBusy(false) }
   }
 
@@ -79,9 +82,9 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-text-muted">到点自动创建并执行对话任务，面板内可直接管理</p>
+        <p className="text-xs text-text-muted">{t('schedulesTab.panelHint')}</p>
         <button onClick={() => setShowForm(v => !v)} className="btn-primary text-sm py-2">
-          {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />} {showForm ? '收起' : '新建定时任务'}
+          {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />} {showForm ? t('schedulesTab.collapse') : t('schedulesTab.newSchedule')}
         </button>
       </div>
 
@@ -101,8 +104,8 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
       {schedules.length === 0 ? (
         <div className="text-center py-16 glass-card">
           <CalendarClock className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-          <p className="text-text-secondary mb-4">还没有定时任务</p>
-          <button onClick={() => setShowForm(true)} className="btn-primary text-sm inline-block"><Plus className="w-4 h-4" /> 新建定时任务</button>
+          <p className="text-text-secondary mb-4">{t('schedulesTab.noSchedules')}</p>
+          <button onClick={() => setShowForm(true)} className="btn-primary text-sm inline-block"><Plus className="w-4 h-4" /> {t('schedulesTab.newSchedule')}</button>
         </div>
       ) : (
         <div className="space-y-3">
@@ -114,23 +117,23 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
                     <CalendarClock className="w-4 h-4 text-yellow-400" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-medium text-sm truncate">{s.title || `定时任务 #${s.id}`}</div>
+                    <div className="font-medium text-sm truncate">{s.title || t('schedulesTab.scheduleFallback', { id: s.id })}</div>
                     <div className="text-xs text-text-muted line-clamp-1 mt-0.5">
                       Agent: {agentName(s.agent_id)} · {s.schedule_type === 'interval'
-                        ? `每 ${fmtInterval(s.interval_seconds)}`
-                        : `一次 ${fmtDate(s.run_at)}`}
-                      {s.next_run_at && <span className="ml-2">下次: {fmtDate(s.next_run_at)}</span>}
+                        ? t('schedulesTab.everyInterval', { interval: fmtInterval(s.interval_seconds, t) })
+                        : t('schedulesTab.onceAt', { date: fmtDate(s.run_at) })}
+                      {s.next_run_at && <span className="ml-2">{t('schedulesTab.nextRun', { date: fmtDate(s.next_run_at) })}</span>}
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className={`text-xs px-2 py-0.5 rounded-full ${s.enabled ? 'bg-green-400/10 text-green-400' : 'bg-text-muted/10 text-text-muted'}`}>
-                    {s.enabled ? '已启用' : '已停用'}
+                    {s.enabled ? t('schedulesTab.enabled') : t('schedulesTab.disabled')}
                   </span>
                   <button
                     onClick={() => handleToggle(s)}
                     disabled={busy}
-                    title={s.enabled ? '停用' : '启用'}
+                    title={s.enabled ? t('schedulesTab.disable') : t('schedulesTab.enable')}
                     className="p-2 rounded-lg hover:bg-white/5 text-text-muted hover:text-text-primary transition-colors disabled:opacity-30"
                   >
                     {s.enabled ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
@@ -138,7 +141,7 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
                   <button
                     onClick={() => handleRemove(s)}
                     disabled={busy}
-                    title="删除"
+                    title={t('schedulesTab.delete')}
                     className="p-2 rounded-lg hover:bg-red-500/10 text-text-muted hover:text-red-400 transition-colors disabled:opacity-30"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -149,7 +152,7 @@ export default function SchedulesTab({ schedules, loading, error, agentName, age
           ))}
           <div className="flex justify-center">
             <Link href="/user/schedules" className="btn-secondary text-sm py-2 inline-flex items-center gap-1.5">
-              高级管理（运行历史） <ArrowRight className="w-3.5 h-3.5" />
+              {t('schedulesTab.advancedManage')} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>

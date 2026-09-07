@@ -10,6 +10,7 @@ import {
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
+import i18n from '@/lib/i18n'
 
 // R7 拆分：类型、常量与纯工具函数移入独立模块
 import { MULTI_ENDPOINT_ADDRESS, tupleToEndpointStats } from './multi-endpoint-types'
@@ -231,34 +232,34 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useMultiEndpoint.connectWalletFirst'))
       }
 
       if (agentId <= 0) {
-        throw new Error('无效的Agent ID')
+        throw new Error(i18n.t('useMultiEndpoint.invalidAgentId'))
       }
 
       if (!name || name.trim().length === 0) {
-        throw new Error('端点名称不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.endpointNameRequired'))
       }
 
       if (!endpointType || endpointType.trim().length === 0) {
-        throw new Error('端点类型不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.endpointTypeRequired'))
       }
 
       if (!protocol || protocol.trim().length === 0) {
-        throw new Error('协议不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.protocolRequired'))
       }
 
       if (!url || url.trim().length === 0) {
-        throw new Error('URL不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.urlRequired'))
       }
 
       // 验证URL格式
       try {
         new URL(url)
       } catch {
-        throw new Error('无效的URL格式')
+        throw new Error(i18n.t('useMultiEndpoint.invalidUrl'))
       }
 
       setError(null)
@@ -281,7 +282,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('创建端点失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useMultiEndpoint.createEndpointFailed'))
       setError(error)
       console.error('Create endpoint error:', err)
       return undefined
@@ -299,34 +300,34 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useMultiEndpoint.connectWalletFirst'))
       }
 
       if (endpointId <= 0) {
-        throw new Error('无效的端点ID')
+        throw new Error(i18n.t('useMultiEndpoint.invalidEndpointId'))
       }
 
       if (!name || name.trim().length === 0) {
-        throw new Error('端点名称不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.endpointNameRequired'))
       }
 
       if (!endpointType || endpointType.trim().length === 0) {
-        throw new Error('端点类型不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.endpointTypeRequired'))
       }
 
       if (!protocol || protocol.trim().length === 0) {
-        throw new Error('协议不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.protocolRequired'))
       }
 
       if (!url || url.trim().length === 0) {
-        throw new Error('URL不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.urlRequired'))
       }
 
       // 验证URL格式
       try {
         new URL(url)
       } catch {
-        throw new Error('无效的URL格式')
+        throw new Error(i18n.t('useMultiEndpoint.invalidUrl'))
       }
 
       setError(null)
@@ -349,7 +350,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('更新端点失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useMultiEndpoint.updateEndpointFailed'))
       setError(error)
       console.error('Update endpoint error:', err)
       return undefined
@@ -362,11 +363,11 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useMultiEndpoint.connectWalletFirst'))
       }
 
       if (endpointId <= 0) {
-        throw new Error('无效的端点ID')
+        throw new Error(i18n.t('useMultiEndpoint.invalidEndpointId'))
       }
 
       setError(null)
@@ -382,7 +383,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('停用端点失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useMultiEndpoint.deactivateEndpointFailed'))
       setError(error)
       console.error('Deactivate endpoint error:', err)
       return undefined
@@ -397,15 +398,15 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useMultiEndpoint.connectWalletFirst'))
       }
 
       if (!protocol || protocol.trim().length === 0) {
-        throw new Error('协议名称不能为空')
+        throw new Error(i18n.t('useMultiEndpoint.protocolNameRequired'))
       }
 
       if (maxEndpointsPerAgent <= 0) {
-        throw new Error('每个Agent的最大端点数必须大于0')
+        throw new Error(i18n.t('useMultiEndpoint.maxEndpointsPositive'))
       }
 
       setError(null)
@@ -425,7 +426,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('添加协议支持失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useMultiEndpoint.addProtocolSupportFailed'))
       setError(error)
       console.error('Add protocol support error:', err)
       return undefined

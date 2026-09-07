@@ -12,6 +12,7 @@ import {
 } from '../../hooks/useA2AProtocol'
 import { useOnChainAgentRegistry as useAgentRegistry } from '../../hooks/useAgentRegistry'
 import { ZERO_ADDRESS } from '../../hooks/contract-address'
+import i18n from '@/lib/i18n'
 
 interface AgentCardForm {
   name: string
@@ -47,14 +48,14 @@ const uploadJSONToIPFS = async (metadata: any): Promise<string> => {
 
     if (!response.ok) {
       const errorData = await response.json()
-      throw new Error(errorData.error || '卡片元数据上传失败')
+      throw new Error(errorData.error || i18n.t('useAgentCards.cardMetadataUploadFailed'))
     }
 
     const data = await response.json()
     return data.IpfsHash
   } catch (error) {
     console.error('IPFS卡片上传失败:', error)
-    throw new Error(`卡片上传失败: ${error instanceof Error ? error.message : '未知错误'}`)
+    throw new Error(i18n.t('useAgentCards.cardUploadFailed', { error: error instanceof Error ? error.message : i18n.t('useAgentCards.unknownError') }))
   }
 }
 
@@ -113,11 +114,11 @@ export function useAgentCards() {
 
   // ---- Validation ----
   const validateForm = useCallback((): ValidationResult => {
-    if (!formData.name.trim()) return { isValid: false, message: '卡片名称不能为空' }
-    if (!formData.description.trim()) return { isValid: false, message: '卡片描述不能为空' }
-    if (!formData.cardURI.trim()) return { isValid: false, message: '卡片URI不能为空' }
+    if (!formData.name.trim()) return { isValid: false, message: i18n.t('useAgentCards.validationNameRequired') }
+    if (!formData.description.trim()) return { isValid: false, message: i18n.t('useAgentCards.validationDescriptionRequired') }
+    if (!formData.cardURI.trim()) return { isValid: false, message: i18n.t('useAgentCards.validationUriRequired') }
     if (!formData.cardURI.startsWith('ipfs://') && !formData.cardURI.startsWith('https://')) {
-      return { isValid: false, message: '卡片URI必须以ipfs://或https://开头' }
+      return { isValid: false, message: i18n.t('useAgentCards.validationUriPrefix') }
     }
     return { isValid: true, message: '' }
   }, [formData.name, formData.description, formData.cardURI])
@@ -178,7 +179,7 @@ export function useAgentCards() {
 
   const handleUploadToIPFS = useCallback(async () => {
     if (!formData.name || !formData.description) {
-      alert('请先填写卡片名称和描述')
+      alert(i18n.t('useAgentCards.fillNameAndDescription'))
       return
     }
 
@@ -203,10 +204,10 @@ export function useAgentCards() {
 
       const metadataCID = await uploadJSONToIPFS(cardMetadata)
       setFormData(prev => ({ ...prev, cardURI: `ipfs://${metadataCID}` }))
-      setSuccessMessage(`卡片已上传到IPFS! CID: ${metadataCID}`)
+      setSuccessMessage(i18n.t('useAgentCards.cardUploaded', { cid: metadataCID }))
     } catch (err) {
       console.error('Failed to upload card to IPFS:', err)
-      alert(`上传失败: ${err instanceof Error ? err.message : '请重试'}`)
+      alert(i18n.t('useAgentCards.uploadFailed', { error: err instanceof Error ? err.message : i18n.t('useAgentCards.retry') }))
     } finally {
       setIsUploading(false)
     }
@@ -215,8 +216,8 @@ export function useAgentCards() {
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!selectedAgentId) { alert('请选择Agent'); return }
-    if (!isConnected || !address) { alert('请先连接钱包'); return }
+    if (!selectedAgentId) { alert(i18n.t('useAgentCards.selectAgent')); return }
+    if (!isConnected || !address) { alert(i18n.t('useAgentCards.connectWalletFirst')); return }
 
     const validationResult = validateForm()
     if (!validationResult.isValid) { setValidation(validationResult); return }
@@ -233,11 +234,11 @@ export function useAgentCards() {
         setShowForm(false)
         setEditingCard(null)
         setFormData(DEFAULT_FORM)
-        setSuccessMessage('Agent卡片创建成功！')
+        setSuccessMessage(i18n.t('useAgentCards.cardCreated'))
       }, 3000)
     } catch (err) {
       console.error('❌ 创建Agent卡片失败:', err)
-      alert(`创建失败: ${err instanceof Error ? err.message : '未知错误'}`)
+      alert(i18n.t('useAgentCards.createFailed', { error: err instanceof Error ? err.message : i18n.t('useAgentCards.unknownError') }))
     }
   }, [selectedAgentId, isConnected, address, formData, createAgentCard, validateForm, loadAgentData])
 
@@ -290,9 +291,9 @@ export function useAgentCards() {
   const handleSubmitSkillConfig = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!selectedAgentId) { alert('请先选择Agent'); return }
-    if (!isConnected || !address) { alert('请先连接钱包'); return }
-    if (!skillConfigData.skillEndpoint.trim()) { alert('请填写服务端点'); return }
+    if (!selectedAgentId) { alert(i18n.t('useAgentCards.selectAgent')); return }
+    if (!isConnected || !address) { alert(i18n.t('useAgentCards.connectWalletFirst')); return }
+    if (!skillConfigData.skillEndpoint.trim()) { alert(i18n.t('useAgentCards.endpointRequired')); return }
 
     try {
       await addAgentSkill(
@@ -307,11 +308,11 @@ export function useAgentCards() {
         setIsEditingSkill(false)
         setEditingSkill(null)
         setSkillConfigData(DEFAULT_SKILL_CONFIG)
-        setSuccessMessage(isEditingSkill ? '技能配置更新成功！' : '技能端点配置成功！')
+        setSuccessMessage(isEditingSkill ? i18n.t('useAgentCards.skillConfigUpdated') : i18n.t('useAgentCards.skillEndpointConfigured'))
       }, 2000)
     } catch (err) {
       console.error('❌ 配置技能端点失败:', err)
-      alert(`配置失败: ${err instanceof Error ? err.message : '未知错误'}`)
+      alert(i18n.t('useAgentCards.configureFailed', { error: err instanceof Error ? err.message : i18n.t('useAgentCards.unknownError') }))
     }
   }, [selectedAgentId, isConnected, address, skillConfigData, addAgentSkill, getAgentSkills, isEditingSkill])
 
@@ -330,8 +331,8 @@ export function useAgentCards() {
 
   const copyToClipboard = useCallback((text: string) => {
     navigator.clipboard.writeText(text).then(
-      () => setSuccessMessage('已复制到剪贴板'),
-      () => alert('复制失败，请手动复制')
+      () => setSuccessMessage(i18n.t('useAgentCards.copied')),
+      () => alert(i18n.t('useAgentCards.copyFailed'))
     )
   }, [])
 

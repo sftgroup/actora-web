@@ -2,6 +2,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Search, Filter, X, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { SearchFilters as SearchFiltersType } from '@/hooks/aimarket/useAgentSearch'
 
@@ -34,6 +35,7 @@ export function SearchFilters({
   hasActiveFilters,
   resultStats
 }: SearchFiltersProps) {
+  const { t } = useTranslation()
   const [showFilters, setShowFilters] = useState(false)
   const [selectedTags, setSelectedTags] = useState<string[]>(filters.tags)
 
@@ -53,26 +55,26 @@ export function SearchFilters({
   }
 
   const sortOptions = [
-    { value: 'newest', label: '最新发布' },
-    { value: 'oldest', label: '最早发布' },
-    { value: 'name', label: '名称 A-Z' },
-    { value: 'name_desc', label: '名称 Z-A' }
+    { value: 'newest', label: t('searchFilters.sortNewest') },
+    { value: 'oldest', label: t('searchFilters.sortOldest') },
+    { value: 'name', label: t('searchFilters.sortNameAsc') },
+    { value: 'name_desc', label: t('searchFilters.sortNameDesc') }
   ]
 
   const pricingTypeOptions = [
-    { value: 'all', label: '所有类型' },
-    { value: 'subscription', label: '订阅制' },
-    { value: 'pay_per_use', label: '按次付费' }
+    { value: 'all', label: t('searchFilters.typeAll') },
+    { value: 'subscription', label: t('searchFilters.typeSubscription') },
+    { value: 'pay_per_use', label: t('searchFilters.typePayPerUse') }
   ]
 
   // 结果统计文本
   const resultsText = useMemo(() => {
     if (resultStats.filtered === resultStats.total) {
-      return `显示全部 ${resultStats.total} 个 Agent`
+      return t('searchFilters.showAll', { count: resultStats.total })
     } else {
-      return `显示 ${resultStats.filtered} 个结果（共 ${resultStats.total} 个）`
+      return t('searchFilters.showResults', { filtered: resultStats.filtered, total: resultStats.total })
     }
-  }, [resultStats])
+  }, [resultStats, t])
 
   return (
     <div className="space-y-4">
@@ -83,7 +85,7 @@ export function SearchFilters({
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
             <input
               type="text"
-              placeholder="搜索 AI Agent 名称、描述或标签..."
+              placeholder={t('searchFilters.searchPlaceholder')}
               value={filters.query}
               onChange={(e) => onQueryChange(e.target.value)}
               className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
@@ -118,7 +120,7 @@ export function SearchFilters({
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
-            <span>筛选</span>
+            <span>{t('searchFilters.filter')}</span>
             {hasActiveFilters && (
               <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
             )}
@@ -130,7 +132,7 @@ export function SearchFilters({
               className="flex items-center justify-center gap-2 px-4 py-3 text-gray-600 hover:text-gray-800 hover:bg-gray-50 border border-gray-300 rounded-lg transition-colors"
             >
               <X className="w-4 h-4" />
-              <span>清除</span>
+              <span>{t('searchFilters.clear')}</span>
             </button>
           )}
         </div>
@@ -141,7 +143,7 @@ export function SearchFilters({
         {resultsText}
         {resultStats.visible < resultStats.filtered && (
           <span className="text-gray-400 ml-2">
-            （显示前 {resultStats.visible} 个）
+            {t('searchFilters.showFirst', { count: resultStats.visible })}
           </span>
         )}
       </div>
@@ -151,7 +153,7 @@ export function SearchFilters({
         <div className="card p-6 space-y-6 animate-in fade-in duration-200">
           {/* 价格类型过滤 */}
           <div>
-            <h4 className="font-medium text-gray-900 mb-3">价格类型</h4>
+            <h4 className="font-medium text-gray-900 mb-3">{t('searchFilters.pricingType')}</h4>
             <div className="flex flex-wrap gap-3">
               {pricingTypeOptions.map((type) => (
                 <button
@@ -173,7 +175,7 @@ export function SearchFilters({
           {availableTags.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h4 className="font-medium text-gray-900">标签</h4>
+                <h4 className="font-medium text-gray-900">{t('searchFilters.tags')}</h4>
                 {selectedTags.length > 0 && (
                   <button
                     onClick={() => {
@@ -182,7 +184,7 @@ export function SearchFilters({
                     }}
                     className="text-sm text-blue-600 hover:text-blue-800"
                   >
-                    清除选择
+                    {t('searchFilters.clearSelection')}
                   </button>
                 )}
               </div>
@@ -203,7 +205,7 @@ export function SearchFilters({
               </div>
               {availableTags.length === 0 && (
                 <p className="text-sm text-gray-500 text-center py-4">
-                  暂无可用标签
+                  {t('searchFilters.noAvailableTags')}
                 </p>
               )}
             </div>
@@ -212,9 +214,9 @@ export function SearchFilters({
           {/* 可用价格类型提示 */}
           {availablePricingTypes.length > 0 && (
             <div className="text-xs text-gray-500">
-              当前可用的价格类型: {availablePricingTypes.map(type => 
-                type === 'subscription' ? '订阅制' : '按次付费'
-              ).join(', ')}
+              {t('searchFilters.availablePricingTypes', { types: availablePricingTypes.map(type =>
+                type === 'subscription' ? t('searchFilters.typeSubscription') : t('searchFilters.typePayPerUse')
+              ).join(', ') })}
             </div>
           )}
         </div>

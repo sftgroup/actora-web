@@ -4,6 +4,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAccount } from 'wagmi'
 import {
   Settings,
@@ -19,6 +20,7 @@ import { ConfigEntryCard } from './ConfigEntryCard'
 import { ConfigFormModal } from './ConfigFormModal'
 
 export function ConfigurationManager() {
+  const { t } = useTranslation()
   const { address, isConnected } = useAccount()
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null)
   const [showForm, setShowForm] = useState(false)
@@ -102,12 +104,12 @@ export function ConfigurationManager() {
     e.preventDefault()
 
     if (!selectedAgentId) {
-      alert('请选择Agent')
+      alert(t('configurationManager.selectAgentPrompt'))
       return
     }
 
     if (!isConnected || !address) {
-      alert('请先连接钱包')
+      alert(t('configurationManager.connectWalletFirst'))
       return
     }
 
@@ -123,7 +125,7 @@ export function ConfigurationManager() {
         if (exists) {
           setValidation({
             isValid: false,
-            message: `配置键 "${formData.configKey}" 已存在`
+            message: t('configurationManager.configKeyExists', { key: formData.configKey })
           })
           return
         }
@@ -155,12 +157,12 @@ export function ConfigurationManager() {
   }
 
   const handleDelete = async (config: ConfigEntry) => {
-    if (!window.confirm(`确定要删除配置 "${config.configKey}" 吗？`)) {
+    if (!window.confirm(t('configurationManager.confirmDelete', { key: config.configKey }))) {
       return
     }
 
     if (!selectedAgentId) {
-      alert('请选择Agent')
+      alert(t('configurationManager.selectAgentPrompt'))
       return
     }
 
@@ -203,9 +205,9 @@ export function ConfigurationManager() {
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text).then(() => {
-      setSuccessMessage('已复制到剪贴板')
+      setSuccessMessage(t('configurationManager.copied'))
     }).catch(() => {
-      alert('复制失败，请手动复制')
+      alert(t('configurationManager.copyFailed'))
     })
   }
 
@@ -216,8 +218,8 @@ export function ConfigurationManager() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">配置管理</h2>
-          <p className="text-gray-600 mt-1">管理您的Agent配置参数</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t('configurationManager.title')}</h2>
+          <p className="text-gray-600 mt-1">{t('configurationManager.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -226,12 +228,12 @@ export function ConfigurationManager() {
               {isConfirming ? (
                 <div className="flex items-center gap-2 text-blue-600">
                   <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" />
-                  交易确认中...
+                  {t('configurationManager.txConfirming')}
                 </div>
               ) : isConfirmed ? (
                 <div className="flex items-center gap-2 text-green-600">
                   <CheckCircle className="w-4 h-4" />
-                  交易已确认
+                  {t('configurationManager.txConfirmed')}
                 </div>
               ) : null}
             </div>
@@ -243,7 +245,7 @@ export function ConfigurationManager() {
             disabled={!selectedAgentId || !isConnected}
           >
             <Plus className="w-4 h-4" />
-            添加配置
+            {t('configurationManager.addConfig')}
           </button>
         </div>
       </div>
@@ -253,7 +255,7 @@ export function ConfigurationManager() {
         <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
           <div className="flex items-center gap-2 text-yellow-800">
             <XCircle className="w-4 h-4" />
-            <span>请先连接钱包以管理配置</span>
+            <span>{t('configurationManager.connectWalletHint')}</span>
           </div>
         </div>
       )}
@@ -270,7 +272,7 @@ export function ConfigurationManager() {
       {/* Agent选择 */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          选择Agent
+          {t('configurationManager.selectAgent')}
         </label>
         <select
           value={selectedAgentId || ''}
@@ -278,7 +280,7 @@ export function ConfigurationManager() {
           className="w-full max-w-md px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
           disabled={!isConnected}
         >
-          <option value="">请选择Agent</option>
+          <option value="">{t('configurationManager.selectAgentPrompt')}</option>
           {userAgents.map((agentId) => (
             <option key={agentId} value={agentId}>
               Agent #{agentId}
@@ -291,10 +293,10 @@ export function ConfigurationManager() {
       {selectedAgentId && isConnected && (
         <div className="space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold text-gray-900">配置列表</h3>
+            <h3 className="text-lg font-semibold text-gray-900">{t('configurationManager.configList')}</h3>
             <div className="flex items-center gap-4">
               <div className="text-sm text-gray-600">
-                {configCount} 个配置
+                {t('configurationManager.configCount', { count: configCount })}
               </div>
               <button
                 onClick={() => selectedAgentId && loadConfigs(selectedAgentId)}
@@ -302,7 +304,7 @@ export function ConfigurationManager() {
                 disabled={isSettingConfig || isRemovingConfig}
               >
                 <RefreshCw className="w-4 h-4" />
-                刷新
+                {t('configurationManager.refresh')}
               </button>
             </div>
           </div>
@@ -310,13 +312,13 @@ export function ConfigurationManager() {
           {agentConfigs.length === 0 ? (
             <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300">
               <Settings className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600 mb-2">暂无配置</p>
-              <p className="text-sm text-gray-500 mb-4">为您的Agent添加配置参数</p>
+              <p className="text-gray-600 mb-2">{t('configurationManager.noConfigs')}</p>
+              <p className="text-sm text-gray-500 mb-4">{t('configurationManager.noConfigsHint')}</p>
               <button
                 onClick={() => setShowForm(true)}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
               >
-                添加配置
+                {t('configurationManager.addConfig')}
               </button>
             </div>
           ) : (
@@ -363,7 +365,7 @@ export function ConfigurationManager() {
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl">
           <div className="flex items-center gap-2 text-red-700">
             <XCircle className="w-4 h-4" />
-            <span>操作失败: {error.message}</span>
+            <span>{t('configurationManager.operationFailed', { message: error.message })}</span>
           </div>
         </div>
       )}

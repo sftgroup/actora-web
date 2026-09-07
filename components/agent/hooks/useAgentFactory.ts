@@ -10,6 +10,7 @@ import {
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
+import i18n from '@/lib/i18n'
 
 // R7 拆分：类型、常量与合约地址移入独立模块
 import { AGENT_FACTORY_ADDRESS } from './agent-factory-types'
@@ -143,8 +144,8 @@ export function useAgentFactory(): UseAgentFactoryReturn {
           // 确保所有字段都有默认值，避免 undefined
           const processedTemplate = {
             templateId: Number(template.templateId) || index + 1,
-            name: template.name || `模板 ${index + 1}`,
-            description: template.description || '暂无描述',
+            name: template.name || i18n.t('useAgentFactory.templateFallbackName', { index: index + 1 }),
+            description: template.description || i18n.t('useAgentFactory.noDescription'),
             baseURI: template.baseURI || '',
             endpointTypes: Array.isArray(template.endpointTypes) ? template.endpointTypes : [],
             endpointURIs: Array.isArray(template.endpointURIs) ? template.endpointURIs : [],
@@ -208,27 +209,27 @@ export function useAgentFactory(): UseAgentFactoryReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentFactory.connectWalletFirst'))
       }
 
       // 验证模板数据
       if (!templateData.name.trim()) {
-        throw new Error('模板名称不能为空')
+        throw new Error(i18n.t('useAgentFactory.templateNameRequired'))
       }
 
       if (!templateData.description.trim()) {
-        throw new Error('模板描述不能为空')
+        throw new Error(i18n.t('useAgentFactory.templateDescriptionRequired'))
       }
 
       if (templateData.endpointTypes.length !== templateData.endpointURIs.length ||
           templateData.endpointTypes.length !== templateData.protocols.length ||
           templateData.endpointTypes.length !== templateData.endpointNames.length) {
-        throw new Error('端点配置数组长度不匹配')
+        throw new Error(i18n.t('useAgentFactory.endpointArraysMismatch'))
       }
 
       if (templateData.configKeys.length !== templateData.configValues.length ||
           templateData.configKeys.length !== templateData.dataTypes.length) {
-        throw new Error('配置参数数组长度不匹配')
+        throw new Error(i18n.t('useAgentFactory.configArraysMismatch'))
       }
 
       setError(null)
@@ -254,7 +255,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('创建模板失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentFactory.createTemplateFailed'))
       setError(error)
       console.error('❌ Create template error:', err)
       return undefined
@@ -268,20 +269,20 @@ export function useAgentFactory(): UseAgentFactoryReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentFactory.connectWalletFirst'))
       }
 
       if (templateId <= 0) {
-        throw new Error('无效的模板ID')
+        throw new Error(i18n.t('useAgentFactory.invalidTemplateId'))
       }
 
       // 验证模板数据
       if (!templateData.name.trim()) {
-        throw new Error('模板名称不能为空')
+        throw new Error(i18n.t('useAgentFactory.templateNameRequired'))
       }
 
       if (!templateData.description.trim()) {
-        throw new Error('模板描述不能为空')
+        throw new Error(i18n.t('useAgentFactory.templateDescriptionRequired'))
       }
 
       setError(null)
@@ -308,7 +309,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('更新模板失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentFactory.updateTemplateFailed'))
       setError(error)
       console.error('❌ Update template error:', err)
       return undefined
@@ -322,11 +323,11 @@ export function useAgentFactory(): UseAgentFactoryReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentFactory.connectWalletFirst'))
       }
 
       if (templateId <= 0) {
-        throw new Error('无效的模板ID')
+        throw new Error(i18n.t('useAgentFactory.invalidTemplateId'))
       }
 
       setError(null)
@@ -341,7 +342,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('设置模板激活状态失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentFactory.setTemplateActiveFailed'))
       setError(error)
       console.error('❌ Set template active error:', err)
       return undefined
@@ -354,17 +355,17 @@ export function useAgentFactory(): UseAgentFactoryReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentFactory.connectWalletFirst'))
       }
 
       if (templateId <= 0) {
-        throw new Error('无效的模板ID')
+        throw new Error(i18n.t('useAgentFactory.invalidTemplateId'))
       }
 
       // 验证模板是否存在且活跃
       const templateExists = await checkTemplateExists(templateId)
       if (!templateExists) {
-        throw new Error('模板不存在')
+        throw new Error(i18n.t('useAgentFactory.templateNotFound'))
       }
 
       setError(null)
@@ -380,7 +381,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('从模板创建 Agent 失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentFactory.createAgentFromTemplateFailed'))
       setError(error)
       console.error('❌ Create agent from template error:', err)
       return undefined
@@ -394,21 +395,21 @@ export function useAgentFactory(): UseAgentFactoryReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentFactory.connectWalletFirst'))
       }
 
       if (templateId <= 0) {
-        throw new Error('无效的模板ID')
+        throw new Error(i18n.t('useAgentFactory.invalidTemplateId'))
       }
 
       if (count <= 0 || count > 10) {
-        throw new Error('创建数量必须在 1-10 之间')
+        throw new Error(i18n.t('useAgentFactory.countRange'))
       }
 
       // 验证模板是否存在且活跃
       const templateExists = await checkTemplateExists(templateId)
       if (!templateExists) {
-        throw new Error('模板不存在')
+        throw new Error(i18n.t('useAgentFactory.templateNotFound'))
       }
 
       setError(null)
@@ -428,7 +429,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('批量创建 Agents 失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentFactory.batchCreateAgentsFailed'))
       setError(error)
       console.error('❌ Create agents from template error:', err)
       return undefined

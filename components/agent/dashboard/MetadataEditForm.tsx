@@ -2,6 +2,7 @@
 // 元数据编辑弹窗
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { Plus, XCircle, Info, FileText, RefreshCw } from 'lucide-react'
 import type { MetadataEntry } from './hooks/useAgentRegistration'
 
@@ -39,6 +40,7 @@ export function MetadataEditForm({
   validation, isSettingMetadata, isConfirming, isLoadingMetadata, transactionHash,
   onSubmit, onCancel, onAddMetadata, onRemoveMetadata, onEditExisting, onRemoveExisting,
 }: MetadataEditFormProps) {
+  const { t } = useTranslation()
   const isBusy = isSettingMetadata || isConfirming
 
   return (
@@ -46,7 +48,7 @@ export function MetadataEditForm({
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="text-xl font-semibold text-gray-900">编辑 Agent #{selectedAgentId} 元数据</h3>
+            <h3 className="text-xl font-semibold text-gray-900">{t('metadataEditForm.editTitle', { id: selectedAgentId })}</h3>
             <button onClick={onCancel} disabled={isBusy}
               className="p-1 text-gray-400 hover:text-gray-600 transition-colors">
               <XCircle className="w-5 h-5" />
@@ -56,18 +58,18 @@ export function MetadataEditForm({
           <form onSubmit={onSubmit} className="space-y-6">
             <div className="bg-blue-50 rounded-xl p-4">
               <div className="flex items-center gap-2 text-blue-800 mb-2">
-                <Info className="w-4 h-4" /><span className="text-sm font-medium">元数据说明</span>
+                <Info className="w-4 h-4" /><span className="text-sm font-medium">{t('metadataEditForm.infoTitle')}</span>
               </div>
               <p className="text-sm text-blue-700">
-                元数据用于存储 Agent 的附加信息，如名称、描述、版本等。这些信息将永久存储在区块链上。
-                <strong className="block mt-1">注意：Token URI 是 ERC721 标准的一部分，无法通过此界面修改。</strong>
+                {t('metadataEditForm.infoDesc')}
+                <strong className="block mt-1">{t('metadataEditForm.tokenUriNote')}</strong>
               </p>
             </div>
 
             {/* 现有元数据 */}
             {agentMetadata.existingMetadata.length > 0 && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-3">现有元数据</label>
+                <label className="block text-sm font-medium text-gray-700 mb-3">{t('metadataEditForm.existingMetadata')}</label>
                 <div className="space-y-2 max-h-40 overflow-y-auto">
                   {agentMetadata.existingMetadata.map((meta, index) => (
                     <div key={index} className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
@@ -77,11 +79,11 @@ export function MetadataEditForm({
                       </div>
                       <div className="flex items-center gap-1">
                         <button type="button" onClick={() => onEditExisting(index)}
-                          className="p-1 text-blue-400 hover:text-blue-600 transition-colors" title="编辑" disabled={isBusy}>
+                          className="p-1 text-blue-400 hover:text-blue-600 transition-colors" title={t('metadataEditForm.edit')} disabled={isBusy}>
                           <FileText className="w-4 h-4" />
                         </button>
                         <button type="button" onClick={() => onRemoveExisting(index)}
-                          className="p-1 text-red-400 hover:text-red-600 transition-colors" title="删除" disabled={isBusy}>
+                          className="p-1 text-red-400 hover:text-red-600 transition-colors" title={t('metadataEditForm.delete')} disabled={isBusy}>
                           <XCircle className="w-4 h-4" />
                         </button>
                       </div>
@@ -95,7 +97,7 @@ export function MetadataEditForm({
             {isLoadingMetadata && (
               <div className="flex items-center justify-center py-4">
                 <div className="flex items-center gap-2 text-gray-600">
-                  <RefreshCw className="w-4 h-4 animate-spin" />加载现有元数据中...
+                  <RefreshCw className="w-4 h-4 animate-spin" />{t('metadataEditForm.loadingMetadata')}
                 </div>
               </div>
             )}
@@ -103,18 +105,18 @@ export function MetadataEditForm({
             {/* 添加/修改 */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-3">
-                {currentMetadata.key ? '修改元数据' : '添加新元数据'}
+                {currentMetadata.key ? t('metadataEditForm.editMetadata') : t('metadataEditForm.addMetadata')}
               </label>
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <input type="text" value={currentMetadata.key}
                   onChange={(e) => setCurrentMetadata(prev => ({ ...prev, key: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-                  placeholder="键名 (例如: name, description, tag, version, prompt)" disabled={isBusy} />
+                  placeholder={t('metadataEditForm.keyPlaceholder')} disabled={isBusy} />
                 <div className="flex gap-2">
                   <input type="text" value={currentMetadata.value}
                     onChange={(e) => setCurrentMetadata(prev => ({ ...prev, value: e.target.value }))}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-                    placeholder="值" disabled={isBusy} />
+                    placeholder={t('metadataEditForm.valuePlaceholder')} disabled={isBusy} />
                   <button type="button" onClick={onAddMetadata}
                     className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
                     disabled={isBusy || !currentMetadata.key.trim() || !currentMetadata.value.trim()}>
@@ -142,7 +144,7 @@ export function MetadataEditForm({
               {agentMetadata.metadata.length === 0 && (
                 <div className="text-center py-4 border-2 border-dashed border-gray-300 rounded-lg">
                   <FileText className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-500">暂无待保存的元数据</p>
+                  <p className="text-sm text-gray-500">{t('metadataEditForm.noPendingMetadata')}</p>
                 </div>
               )}
             </div>
@@ -154,13 +156,13 @@ export function MetadataEditForm({
                   {(isConfirming || isSettingMetadata) && (
                     <><div className="w-3 h-3 bg-blue-600 rounded-full animate-pulse" />
                       <div className="flex-1">
-                        <p className="text-sm font-medium text-blue-800">{isConfirming ? '交易确认中...' : '提交交易中...'}</p>
-                        <p className="text-xs text-blue-600">{isConfirming ? '请等待交易在区块链上确认' : '正在向区块链提交元数据更新请求'}</p>
+                        <p className="text-sm font-medium text-blue-800">{isConfirming ? t('metadataEditForm.txConfirming') : t('metadataEditForm.submitting')}</p>
+                        <p className="text-xs text-blue-600">{isConfirming ? t('metadataEditForm.txConfirmingHint') : t('metadataEditForm.submittingHint')}</p>
                       </div></>
                   )}
                 </div>
                 {transactionHash && (
-                  <div className="mt-2"><p className="text-xs text-blue-600 font-mono break-all">交易哈希: {transactionHash}</p></div>
+                  <div className="mt-2"><p className="text-xs text-blue-600 font-mono break-all">{t('metadataEditForm.txHash', { hash: transactionHash })}</p></div>
                 )}
               </div>
             )}
@@ -177,13 +179,13 @@ export function MetadataEditForm({
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
               <button type="button" onClick={onCancel}
                 className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
-                disabled={isBusy}>取消</button>
+                disabled={isBusy}>{t('metadataEditForm.cancel')}</button>
               <button type="submit" disabled={isBusy}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium">
                 {isBusy ? (
-                  <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />{isConfirming ? '确认中...' : '保存中...'}</>
+                  <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />{isConfirming ? t('metadataEditForm.confirming') : t('metadataEditForm.saving')}</>
                 ) : (
-                  <><FileText className="w-4 h-4" />保存元数据</>
+                  <><FileText className="w-4 h-4" />{t('metadataEditForm.saveMetadata')}</>
                 )}
               </button>
             </div>

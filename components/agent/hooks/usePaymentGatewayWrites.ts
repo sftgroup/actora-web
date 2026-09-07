@@ -8,6 +8,7 @@ import {
 } from 'wagmi'
 import { useState, useCallback } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
+import i18n from '@/lib/i18n'
 
 import { PAYMENT_GATEWAY_ADDRESS } from './payment-gateway-types'
 import { PAYMENT_GATEWAY_ABI } from '@/abis/PaymentGateway'
@@ -134,7 +135,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
 
   const guard = useCallback((): void => {
     if (!isConnected || !address) {
-      throw new Error('请先连接钱包')
+      throw new Error(i18n.t('usePaymentGatewayWrites.connectWalletFirst'))
     }
   }, [isConnected, address])
 
@@ -151,19 +152,19 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (agentId <= 0) {
-        throw new Error('无效的Agent ID')
+        throw new Error(i18n.t('usePaymentGatewayWrites.invalidAgentId'))
       }
 
       if (!token || token.length === 0) {
-        throw new Error('代币地址不能为空')
+        throw new Error(i18n.t('usePaymentGatewayWrites.tokenRequired'))
       }
 
       if (amount <= 0) {
-        throw new Error('金额必须大于0')
+        throw new Error(i18n.t('usePaymentGatewayWrites.amountPositive'))
       }
 
       if (!serviceDescription || serviceDescription.trim().length === 0) {
-        throw new Error('服务描述不能为空')
+        throw new Error(i18n.t('usePaymentGatewayWrites.serviceDescriptionRequired'))
       }
 
       onError(null)
@@ -185,7 +186,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('创建支付失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.createPaymentFailed'))
       onError(error)
       console.error('❌ Create payment error:', err)
       return undefined
@@ -200,7 +201,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (paymentId <= 0) {
-        throw new Error('无效的支付ID')
+        throw new Error(i18n.t('usePaymentGatewayWrites.invalidPaymentId'))
       }
 
       onError(null)
@@ -215,7 +216,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('完成支付失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.completePaymentFailed'))
       onError(error)
       console.error('Complete payment error:', err)
       return undefined
@@ -230,7 +231,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (paymentId <= 0) {
-        throw new Error('无效的支付ID')
+        throw new Error(i18n.t('usePaymentGatewayWrites.invalidPaymentId'))
       }
 
       onError(null)
@@ -245,7 +246,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('释放托管失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.releaseEscrowFailed'))
       onError(error)
       console.error('Release escrow error:', err)
       return undefined
@@ -261,11 +262,11 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (paymentId <= 0) {
-        throw new Error('无效的支付ID')
+        throw new Error(i18n.t('usePaymentGatewayWrites.invalidPaymentId'))
       }
 
       if (!reason || reason.trim().length === 0) {
-        throw new Error('争议原因不能为空')
+        throw new Error(i18n.t('usePaymentGatewayWrites.disputeReasonRequired'))
       }
 
       onError(null)
@@ -280,7 +281,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('提出争议失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.raiseDisputeFailed'))
       onError(error)
       console.error('Raise dispute error:', err)
       return undefined
@@ -296,7 +297,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (disputeId <= 0) {
-        throw new Error('无效的争议ID')
+        throw new Error(i18n.t('usePaymentGatewayWrites.invalidDisputeId'))
       }
 
       onError(null)
@@ -311,7 +312,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('解决争议失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.resolveDisputeFailed'))
       onError(error)
       console.error('Resolve dispute error:', err)
       return undefined
@@ -326,7 +327,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (newFee < 0 || newFee > 10000) {
-        throw new Error('平台费用必须在0-10000基点之间')
+        throw new Error(i18n.t('usePaymentGatewayWrites.platformFeeRange'))
       }
 
       onError(null)
@@ -341,7 +342,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('设置平台费用失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.setPlatformFeeFailed'))
       onError(error)
       console.error('Set platform fee error:', err)
       return undefined
@@ -356,7 +357,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (!newCollector || !newCollector.startsWith('0x') || newCollector.length !== 42) {
-        throw new Error('无效的费用收集器地址')
+        throw new Error(i18n.t('usePaymentGatewayWrites.invalidFeeCollector'))
       }
 
       onError(null)
@@ -371,7 +372,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('设置费用收集器失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.setFeeCollectorFailed'))
       onError(error)
       console.error('Set fee collector error:', err)
       return undefined
@@ -386,7 +387,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       guard()
 
       if (newPeriod <= 0) {
-        throw new Error('托管周期必须大于0')
+        throw new Error(i18n.t('usePaymentGatewayWrites.escrowPeriodPositive'))
       }
 
       onError(null)
@@ -401,7 +402,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('设置托管周期失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('usePaymentGatewayWrites.setEscrowPeriodFailed'))
       onError(error)
       console.error('Set escrow period error:', err)
       return undefined

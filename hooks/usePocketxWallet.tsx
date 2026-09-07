@@ -32,6 +32,7 @@ import type {
 import { registerOrRecoverMpcWallet, sendMpcCode } from '@/lib/pocketx/mpc'
 import { POCKETX_SESSION_KEY } from '@/lib/pocketx/config'
 import { resolveWalletFeatures, toggleWalletFeature, type WalletFeatureId } from '@/lib/pocketx/features'
+import i18n from '@/lib/i18n'
 import {
   enableSessionKey,
   disableSessionKey,
@@ -226,7 +227,7 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (cancelled) return
         clearSession()
-        setError('Failed to restore PocketX session')
+        setError(i18n.t('usePocketxWallet.restoreFailed'))
       })
     return () => {
       cancelled = true
@@ -250,7 +251,7 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
       setAddress(addr)
       saveSession(mail, addr)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'PocketX connect failed')
+      setError(err instanceof Error ? err.message : i18n.t('usePocketxWallet.connectFailed'))
       throw err
     } finally {
       setIsLoading(false)
@@ -272,7 +273,7 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
   /** 智能账户转账（A-4）：复用 MPC 签名器，签名全程在 MPC 服务侧完成 */
   const transfer = useCallback(async (params: Omit<SmartAccountTransferParams, 'signer'>) => {
     const signer = signerRef.current
-    if (!signer) throw new Error('PocketX not connected')
+    if (!signer) throw new Error(i18n.t('usePocketxWallet.notConnected'))
     const result = await transferFromSmartAccount({ ...params, signer, chainConfig })
     // 转账完成后刷新余额
     if (smartAccount) refreshBalance()
@@ -282,9 +283,9 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
   /** 钱包内 SessionKey 授权（B-1）：owner MPC 签名 enable digest，授权后保存记录 */
   const enableSession = useCallback(async (params: Omit<EnableSessionKeyParams, 'ownerSigner' | 'chainConfig' | 'account'>) => {
     const signer = signerRef.current
-    if (!signer) throw new Error('PocketX not connected')
-    if (!smartAccount) throw new Error('Smart account not ready')
-    if (!address) throw new Error('PocketX not connected')
+    if (!signer) throw new Error(i18n.t('usePocketxWallet.notConnected'))
+    if (!smartAccount) throw new Error(i18n.t('usePocketxWallet.smartAccountNotReady'))
+    if (!address) throw new Error(i18n.t('usePocketxWallet.notConnected'))
     const result = await enableSessionKey({
       ...params,
       ownerSigner: signer,
@@ -293,7 +294,7 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
     })
     // 上链失败（收到 failed 回执）不保存记录，向上抛错
     if (result.receiptStatus === 'failed') {
-      throw new Error('Session enable failed on-chain')
+      throw new Error(i18n.t('usePocketxWallet.sessionEnableFailed'))
     }
     const now = Math.floor(Date.now() / 1000)
     const record: WalletSessionRecord = {
@@ -320,9 +321,9 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
   /** 撤销 SessionKey（B-1）：owner MPC 签名 disable op，更新记录状态 */
   const disableSession = useCallback(async (sessionId: string) => {
     const signer = signerRef.current
-    if (!signer) throw new Error('PocketX not connected')
-    if (!smartAccount) throw new Error('Smart account not ready')
-    if (!address) throw new Error('PocketX not connected')
+    if (!signer) throw new Error(i18n.t('usePocketxWallet.notConnected'))
+    if (!smartAccount) throw new Error(i18n.t('usePocketxWallet.smartAccountNotReady'))
+    if (!address) throw new Error(i18n.t('usePocketxWallet.notConnected'))
     const result = await disableSessionKey({
       ownerSigner: signer,
       chainConfig,
@@ -356,7 +357,7 @@ export function PocketxWalletProvider({ children }: { children: ReactNode }) {
       ? {
           address,
           signMessage: (message: string) => {
-            if (!signerRef.current) return Promise.reject(new Error('No PocketX signer'))
+            if (!signerRef.current) return Promise.reject(new Error(i18n.t('usePocketxWallet.noSigner')))
             return signChallenge(signerRef.current, message)
           },
         }

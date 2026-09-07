@@ -1,5 +1,7 @@
 // lib/aimarket/ipfsDataFetcher.ts
 
+import i18n from '@/lib/i18n'
+
 export interface AgentMetadata {
   name: string
   description: string
@@ -132,7 +134,7 @@ export class IPFSDataFetcher {
             // 对于失败的 CID，创建一个基础元数据对象
             const fallbackMetadata: AgentMetadata = {
               name: `Agent ${cid.slice(0, 8)}...`,
-              description: '元数据加载失败',
+              description: i18n.t('ipfsDataFetcher.metadataLoadFailed'),
               tags: ['metadata-failed'],
               capabilities: []
             }
@@ -145,7 +147,7 @@ export class IPFSDataFetcher {
           // 即使失败也创建基础元数据
           const fallbackMetadata: AgentMetadata = {
             name: `Agent ${cid.slice(0, 8)}...`,
-            description: '元数据加载异常',
+            description: i18n.t('ipfsDataFetcher.metadataLoadError'),
             tags: ['metadata-error'],
             capabilities: []
           }
@@ -264,7 +266,7 @@ export class IPFSDataFetcher {
       description: this.getRequiredStringValue([
         attributes?.description,  // 优先级1: attributes.description
         data.description,         // 优先级2: 根级别的description
-        '这个 Agent 没有提供描述信息' // 默认值
+        i18n.t('ipfsDataFetcher.noDescription') // 默认值
       ]),
     };
 

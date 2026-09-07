@@ -4,6 +4,7 @@
 // PlanPickerCard (x402 rail; Stripe once credentials exist).
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useWalletClient } from 'wagmi'
@@ -15,6 +16,7 @@ import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
 import { WalletConnect } from '@/components/wallet/WalletConnect'
 
 export default function UserBillingPage() {
+  const { t } = useTranslation()
   const { isConnected, isLoading, error, context, authenticate } = usePartnerGatewayAuth({ intent: 'user' })
   const { data: walletClient } = useWalletClient()
   const [showPlans, setShowPlans] = useState(false)
@@ -30,8 +32,8 @@ export default function UserBillingPage() {
       <div className="max-w-3xl">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="heading-lg">Billing</h1>
-            <p className="body text-text-secondary">Platform plan, token usage and upgrades for your LLM access.</p>
+            <h1 className="heading-lg">{t('userBilling.title')}</h1>
+            <p className="body text-text-secondary">{t('userBilling.subtitle')}</p>
           </div>
           <WalletConnect />
         </div>
@@ -39,22 +41,22 @@ export default function UserBillingPage() {
         {!isConnected && (
           <div className="glass-card p-8 rounded-2xl text-center space-y-4">
             <Wallet className="w-8 h-8 text-accent-cyan mx-auto" />
-            <div className="font-semibold">Connect your wallet to view billing</div>
-            <p className="text-sm text-text-muted">Use the Connect Wallet button above. Your plan and usage live on the Gateway.</p>
+            <div className="font-semibold">{t('userBilling.connectTitle')}</div>
+            <p className="text-sm text-text-muted">{t('userBilling.connectDesc')}</p>
           </div>
         )}
 
         {isConnected && isLoading && (
           <div className="text-center py-16 text-text-muted flex flex-col items-center gap-3">
             <Loader2 className="w-6 h-6 animate-spin text-accent-purple" />
-            <span className="text-sm">Loading your plan…</span>
+            <span className="text-sm">{t('userBilling.loadingPlan')}</span>
           </div>
         )}
 
         {isConnected && !isLoading && error && !context && (
           <div className="glass-card p-6 rounded-2xl text-center space-y-3">
             <ShieldAlert className="w-8 h-8 text-red-400 mx-auto" />
-            <div className="font-semibold">Could not load billing</div>
+            <div className="font-semibold">{t('userBilling.loadError')}</div>
             <p className="text-sm text-text-muted">{error}</p>
           </div>
         )}
@@ -66,26 +68,26 @@ export default function UserBillingPage() {
               {!plan ? (
                 <div className="rounded-2xl border border-yellow-500/20 bg-yellow-500/5 p-5 space-y-3">
                   <div className="flex items-center gap-2 text-yellow-300 font-semibold">
-                    <Sparkles className="w-5 h-5" /> No active plan
+                    <Sparkles className="w-5 h-5" /> {t('userBilling.noPlan')}
                   </div>
                   <p className="text-sm text-text-muted">
-                    Platform LLM usage requires a subscription. Subscribe below to unlock metered token access.
+                    {t('userBilling.noPlanDesc')}
                   </p>
                 </div>
               ) : (
                 <>
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-xs text-text-muted uppercase tracking-wider">Plan</div>
+                      <div className="text-xs text-text-muted uppercase tracking-wider">{t('userBilling.planLabel')}</div>
                       <div className="font-semibold text-lg">{plan.name}</div>
                     </div>
                     <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-accent-purple/15 text-accent-purple border border-accent-purple/20">
-                      {plan.platform_models?.length ?? 0} platform models
+                      {t('userBilling.platformModels', { count: plan.platform_models?.length ?? 0 })}
                     </span>
                   </div>
                   <div>
                     <div className="flex justify-between text-xs text-text-muted mb-1.5">
-                      <span>Daily token usage</span>
+                      <span>{t('userBilling.dailyTokenUsage')}</span>
                       <span className="font-mono text-text-primary">
                         {plan.quota_used.toLocaleString()} / {plan.quota_daily.toLocaleString()} ({pct}%)
                       </span>
@@ -100,15 +102,15 @@ export default function UserBillingPage() {
                   <div className="grid grid-cols-3 gap-3 text-center">
                     <div className="rounded-xl bg-white/5 p-3">
                       <div className="font-mono text-sm text-text-primary">{plan.rate_limit_rpm}</div>
-                      <div className="text-[11px] text-text-muted mt-0.5">RPM</div>
+                      <div className="text-[11px] text-text-muted mt-0.5">{t('userBilling.rpm')}</div>
                     </div>
                     <div className="rounded-xl bg-white/5 p-3">
                       <div className="font-mono text-sm text-text-primary">{plan.max_concurrent}</div>
-                      <div className="text-[11px] text-text-muted mt-0.5">Concurrent</div>
+                      <div className="text-[11px] text-text-muted mt-0.5">{t('userBilling.concurrent')}</div>
                     </div>
                     <div className="rounded-xl bg-white/5 p-3">
                       <div className="font-mono text-sm text-text-primary">{usage.total_tool_calls}</div>
-                      <div className="text-[11px] text-text-muted mt-0.5">Tool calls</div>
+                      <div className="text-[11px] text-text-muted mt-0.5">{t('userBilling.toolCalls')}</div>
                     </div>
                   </div>
                 </>
@@ -122,7 +124,7 @@ export default function UserBillingPage() {
                 className="btn-primary w-full py-2.5 text-sm flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-4 h-4" />
-                {showPlans ? 'Hide plans' : (plan ? 'Manage / upgrade plan' : 'Choose a plan')}
+                {showPlans ? t('userBilling.hidePlans') : (plan ? t('userBilling.manageUpgrade') : t('userBilling.choosePlan'))}
                 <ArrowRight className="w-4 h-4" />
               </button>
               {showPlans && (
@@ -134,9 +136,8 @@ export default function UserBillingPage() {
                 />
               )}
               <p className="text-xs text-text-muted">
-                Payments go through the x402 rail (native token to the platform wallet). Stripe checkout is coming once
-                merchant credentials are configured. Agent subscriptions are managed on the{' '}
-                <Link href="/user/subscriptions" className="text-accent-cyan hover:underline">subscriptions page</Link>.
+                {t('userBilling.paymentsNote')}{' '}
+                <Link href="/user/subscriptions" className="text-accent-cyan hover:underline">{t('userBilling.subscriptionsPage')}</Link>.
               </p>
             </div>
 

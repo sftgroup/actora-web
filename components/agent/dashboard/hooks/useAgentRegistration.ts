@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAccount } from 'wagmi'
 import { useOnChainAgentRegistry as useAgentRegistry } from '../../hooks/useAgentRegistry'
 import { uploadJSONToIPFS, uploadToIPFS, getIPFSUrl, testPinataConnection } from '@/lib/ipfs'
+import i18n from '@/lib/i18n'
 
 export interface MetadataEntry {
   key: string
@@ -36,7 +37,7 @@ interface PinataStatus {
 
 const DEFAULT_REGISTRATION: RegistrationForm = { tokenURI: '', metadata: [] }
 const DEFAULT_AGENT_META: AgentMetadata = { agentId: 0, metadata: [], existingMetadata: [] }
-const DEFAULT_PINATA: PinataStatus = { checked: false, working: false, message: '检查 Pinata 连接中...' }
+const DEFAULT_PINATA: PinataStatus = { checked: false, working: false, message: i18n.t('useAgentRegistration.checkingPinata') }
 
 export function useAgentRegistration() {
   const { address, isConnected } = useAccount()
@@ -80,7 +81,7 @@ export function useAgentRegistration() {
         const result = await testPinataConnection()
         setPinataStatus({ checked: true, working: result.success, message: result.message })
       } catch (err) {
-        setPinataStatus({ checked: true, working: false, message: `检查失败: ${err instanceof Error ? err.message : '未知错误'}` })
+        setPinataStatus({ checked: true, working: false, message: i18n.t('useAgentRegistration.checkFailed', { error: err instanceof Error ? err.message : i18n.t('useAgentRegistration.unknownError') }) })
       }
     }
     checkPinata()
@@ -89,7 +90,7 @@ export function useAgentRegistration() {
   // ---- Registration confirmation ----
   useEffect(() => {
     if (!isConfirmed || !transactionHash) return
-    setSuccessMessage('Agent 注册成功！正在自动刷新数据...')
+    setSuccessMessage(i18n.t('useAgentRegistration.registeredRefreshing'))
     setShowRegistrationForm(false)
     setRegistrationForm(DEFAULT_REGISTRATION)
     setCurrentMetadata({ key: '', value: '' })
@@ -114,7 +115,7 @@ export function useAgentRegistration() {
   // ---- Metadata update confirmation ----
   useEffect(() => {
     if (!isConfirmed || !transactionHash || !showMetadataForm || isSettingMetadata) return
-    setSuccessMessage('元数据更新成功！正在刷新数据...')
+    setSuccessMessage(i18n.t('useAgentRegistration.metadataUpdated'))
     setShowMetadataForm(false)
     setSelectedAgentId(null)
     setAgentMetadata(DEFAULT_AGENT_META)
@@ -140,20 +141,20 @@ export function useAgentRegistration() {
   useEffect(() => {
     if (error) {
       console.error('❌ Registration error:', error)
-      setValidation({ isValid: false, message: error.message || '注册失败，请重试' })
+      setValidation({ isValid: false, message: error.message || i18n.t('useAgentRegistration.registerFailedRetry') })
     }
   }, [error])
 
   // ---- Validation ----
   const validateForm = useCallback((): ValidationResult => {
-    if (!registrationForm.tokenURI.trim()) return { isValid: false, message: 'Token URI 不能为空' }
-    if (registrationForm.metadata.length === 0) return { isValid: false, message: '至少需要添加一条元数据' }
+    if (!registrationForm.tokenURI.trim()) return { isValid: false, message: i18n.t('useAgentRegistration.tokenUriRequired') }
+    if (registrationForm.metadata.length === 0) return { isValid: false, message: i18n.t('useAgentRegistration.metadataRequired') }
     const hasName = registrationForm.metadata.some(meta => meta.key === 'name' && meta.value.trim())
     const hasDescription = registrationForm.metadata.some(meta => meta.key === 'description' && meta.value.trim())
-    if (!hasName) return { isValid: false, message: '必须包含名称 (name) 元数据' }
-    if (!hasDescription) return { isValid: false, message: '必须包含描述 (description) 元数据' }
+    if (!hasName) return { isValid: false, message: i18n.t('useAgentRegistration.nameMetadataRequired') }
+    if (!hasDescription) return { isValid: false, message: i18n.t('useAgentRegistration.descriptionMetadataRequired') }
     for (const meta of registrationForm.metadata) {
-      if (!meta.key.trim() || !meta.value.trim()) return { isValid: false, message: '元数据的键和值都不能为空' }
+      if (!meta.key.trim() || !meta.value.trim()) return { isValid: false, message: i18n.t('useAgentRegistration.metadataKeyValueRequired') }
     }
     return { isValid: true, message: '' }
   }, [registrationForm.tokenURI, registrationForm.metadata])
@@ -220,14 +221,14 @@ export function useAgentRegistration() {
           const ipfsUrl = getIPFSUrl(cid)
           setUploadProgress(100)
           setRegistrationForm(prev => ({ ...prev, tokenURI: ipfsUrl }))
-          setValidation({ isValid: true, message: `文件上传成功！IPFS CID: ${cid}` })
+          setValidation({ isValid: true, message: i18n.t('useAgentRegistration.fileUploaded', { cid }) })
           if (validationMessageTimerRef.current) { clearTimeout(validationMessageTimerRef.current) }
           validationMessageTimerRef.current = setTimeout(() => {
             setValidation({ isValid: true, message: '' })
             validationMessageTimerRef.current = null
           }, 3000)
         } catch (err) {
-          setValidation({ isValid: false, message: `文件上传失败: ${err instanceof Error ? err.message : '未知错误'}` })
+          setValidation({ isValid: false, message: i18n.t('useAgentRegistration.fileUploadFailed', { error: err instanceof Error ? err.message : i18n.t('useAgentRegistration.unknownError') }) })
         } finally {
           setIsUploading(false)
           setUploadProgress(0)
@@ -263,7 +264,7 @@ export function useAgentRegistration() {
       const ipfsUrl = getIPFSUrl(cid)
       setUploadProgress(100)
       setRegistrationForm(prev => ({ ...prev, tokenURI: ipfsUrl }))
-      setValidation({ isValid: true, message: `元数据上传成功！IPFS CID: ${cid}` })
+      setValidation({ isValid: true, message: i18n.t('useAgentRegistration.metadataUploaded', { cid }) })
 
       if (validationMessageTimerRef.current) { clearTimeout(validationMessageTimerRef.current) }
       validationMessageTimerRef.current = setTimeout(() => {
@@ -271,7 +272,7 @@ export function useAgentRegistration() {
         validationMessageTimerRef.current = null
       }, 3000)
     } catch (err) {
-      setValidation({ isValid: false, message: `元数据上传失败: ${err instanceof Error ? err.message : '未知错误'}` })
+      setValidation({ isValid: false, message: i18n.t('useAgentRegistration.metadataUploadFailed', { error: err instanceof Error ? err.message : i18n.t('useAgentRegistration.unknownError') }) })
     } finally {
       setIsUploading(false)
       setUploadProgress(0)
@@ -281,7 +282,7 @@ export function useAgentRegistration() {
   // ---- Submit handlers ----
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isConnected || !address) { setValidation({ isValid: false, message: '请先连接钱包' }); return }
+    if (!isConnected || !address) { setValidation({ isValid: false, message: i18n.t('useAgentRegistration.connectWalletFirst') }); return }
     const vr = validateForm()
     if (!vr.isValid) { setValidation(vr); return }
     try {
@@ -318,10 +319,10 @@ export function useAgentRegistration() {
 
   const handleMetadataSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isConnected || !address) { setValidation({ isValid: false, message: '请先连接钱包' }); return }
-    if (!selectedAgentId) { setValidation({ isValid: false, message: '请选择 Agent' }); return }
+    if (!isConnected || !address) { setValidation({ isValid: false, message: i18n.t('useAgentRegistration.connectWalletFirst') }); return }
+    if (!selectedAgentId) { setValidation({ isValid: false, message: i18n.t('useAgentRegistration.selectAgent') }); return }
     if (agentMetadata.metadata.length === 0 && agentMetadata.existingMetadata.length === 0) {
-      setValidation({ isValid: false, message: '没有需要保存的元数据' }); return
+      setValidation({ isValid: false, message: i18n.t('useAgentRegistration.noMetadataToSave') }); return
     }
     try {
       setValidation({ isValid: true, message: '' })

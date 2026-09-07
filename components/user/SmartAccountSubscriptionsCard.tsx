@@ -9,6 +9,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAccount, usePublicClient } from 'wagmi'
 import { Loader2, ShieldCheck, Wallet } from 'lucide-react'
 import { GATEWAY_URL } from '@/lib/gateway'
@@ -25,6 +26,7 @@ interface SmartSub {
 }
 
 export function SmartAccountSubscriptionsCard() {
+  const { t } = useTranslation()
   const { address } = useAccount()
   const publicClient = usePublicClient()
   const { accessToken, isLoading: authLoading, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
@@ -100,13 +102,13 @@ export function SmartAccountSubscriptionsCard() {
     return (
       <div className="glass-card p-4 rounded-2xl space-y-2">
         <div className="flex items-center gap-2 text-sm font-medium text-text-secondary">
-          <ShieldCheck className="w-4 h-4 text-accent-purple" /> Smart account subscriptions
+          <ShieldCheck className="w-4 h-4 text-accent-purple" /> {t('smartAccountSubscriptionsCard.title')}
         </div>
         <p className="text-xs text-text-muted leading-relaxed">
-          Subscriptions renewed automatically belong to your smart account. Sign in to view them alongside your own.
+          {t('smartAccountSubscriptionsCard.unauthDesc')}
         </p>
         <button onClick={() => void authenticate()} className="btn-secondary text-sm px-4 py-1.5">
-          {authLoading ? <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Signing in…</span> : 'Sign in to view'}
+          {authLoading ? <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {t('smartAccountSubscriptionsCard.signingIn')}</span> : t('smartAccountSubscriptionsCard.signInToView')}
         </button>
       </div>
     )
@@ -115,7 +117,7 @@ export function SmartAccountSubscriptionsCard() {
   if (authLoading || loading) {
     return (
       <div className="glass-card p-4 rounded-2xl flex items-center gap-3 text-sm text-text-muted">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading smart account subscriptions…
+        <Loader2 className="w-4 h-4 animate-spin" /> {t('smartAccountSubscriptionsCard.loading')}
       </div>
     )
   }
@@ -128,9 +130,9 @@ export function SmartAccountSubscriptionsCard() {
     <div className="glass-card p-4 rounded-2xl space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-medium text-text-secondary">
-          <ShieldCheck className="w-4 h-4 text-accent-purple" /> Smart account subscriptions (auto-renew)
+          <ShieldCheck className="w-4 h-4 text-accent-purple" /> {t('smartAccountSubscriptionsCard.titleAutoRenew')}
         </div>
-        <span className="text-xs text-text-muted">{totalActive} active</span>
+        <span className="text-xs text-text-muted">{t('smartAccountSubscriptionsCard.activeCount', { n: totalActive })}</span>
       </div>
       {error && <div className="text-xs text-red-400/90">⚠ {error}</div>}
       <div className="space-y-2">
@@ -144,17 +146,17 @@ export function SmartAccountSubscriptionsCard() {
                 <code className="font-mono text-text-secondary break-all flex-1">
                   {acc.slice(0, 10)}…{acc.slice(-6)}
                 </code>
-                <span className="text-text-muted shrink-0">{subs.length} sub{subs.length === 1 ? '' : 's'} · {active.length} active</span>
+                <span className="text-text-muted shrink-0">{t('smartAccountSubscriptionsCard.subsActive', { subs: subs.length, active: active.length })}</span>
               </div>
               {active.map(s => (
                 <div key={s.subscriptionId.toString()} className="text-xs text-text-muted flex items-center gap-2 pl-5">
                   <span className="text-green-400">●</span>
-                  <span>Agent #{s.agentId.toString()}</span>
-                  <span className="text-text-muted/70">ends {new Date(Number(s.expiresAt) * 1000).toLocaleDateString()}</span>
+                  <span>{t('smartAccountSubscriptionsCard.agentId', { id: s.agentId.toString() })}</span>
+                  <span className="text-text-muted/70">{t('smartAccountSubscriptionsCard.endsOn', { date: new Date(Number(s.expiresAt) * 1000).toLocaleDateString() })}</span>
                 </div>
               ))}
               {subs.length > 0 && active.length === 0 && (
-                <div className="text-xs text-text-muted/70 pl-5">No active subscription on this account.</div>
+                <div className="text-xs text-text-muted/70 pl-5">{t('smartAccountSubscriptionsCard.noActive')}</div>
               )}
             </div>
           )

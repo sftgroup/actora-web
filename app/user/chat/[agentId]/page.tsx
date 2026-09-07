@@ -1,6 +1,7 @@
 // app/user/chat/[agentId]/page.tsx — Chat with Agent (SSE Streaming + AgentLoop fallback)
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -21,6 +22,7 @@ import { ModelOption, HISTORY_KEY_PREFIX, llmApiKeyFromLocalStorage } from './ch
 import { GATEWAY_URL_OPTIONAL as gatewayUrl } from '@/lib/gateway'
 
 export default function ChatPage() {
+  const { t } = useTranslation()
   const params = useParams()
   const agentId = Number(params.agentId)
   const historyKey = `${HISTORY_KEY_PREFIX}${agentId}`
@@ -219,7 +221,7 @@ export default function ChatPage() {
         setSseMessages(prev => [...prev, {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
-          content: 'No AI model configured. Please add an API key in Settings.',
+          content: t('userChat.noModelConfigured'),
           timestamp: Date.now(),
         }])
         return
@@ -324,7 +326,7 @@ export default function ChatPage() {
       const history = sseMessages.slice(-20)
         .filter(m => m.role === 'user' || m.role === 'assistant')
         .map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }))
-      await sendSseMessage(`${question}\n我的回答：${answer}`, {
+      await sendSseMessage(`${question}\n${t('userChat.myAnswer', { answer })}`, {
         agentId,
         gatewayUrl,
         accessToken: gatewayCtx.accessToken,
@@ -358,8 +360,8 @@ export default function ChatPage() {
       <AppLayout>
         <div className="max-w-4xl mx-auto text-center py-20">
           <AlertCircle className="w-16 h-16 text-red-400/40 mx-auto mb-4" />
-          <h2 className="heading-md mb-3">Agent Not Found</h2>
-          <Link href="/marketplace" className="btn-primary inline-block mt-4">Back to Marketplace</Link>
+          <h2 className="heading-md mb-3">{t('userChat.agentNotFound')}</h2>
+          <Link href="/marketplace" className="btn-primary inline-block mt-4">{t('userChat.backToMarketplace')}</Link>
         </div>
       </AppLayout>
     )
@@ -387,7 +389,7 @@ export default function ChatPage() {
                     : agent?.metadata?.name || `Agent #${agentId}`}
                 </h1>
                 <p className="text-xs text-text-muted truncate">
-                  {useSseStreaming ? '⚡ SSE Streaming' : ctx ? '🔐 E2E Encrypted (Direct)' : isLoadingCtx ? 'Decrypting...' : agent?.metadata?.description}
+                  {useSseStreaming ? t('userChat.sseStreaming') : ctx ? t('userChat.e2eDirect') : isLoadingCtx ? t('userChat.decrypting') : agent?.metadata?.description}
                 </p>
               </div>
             </div>
@@ -416,8 +418,8 @@ export default function ChatPage() {
               <div className="flex items-center gap-3">
                 <AlertCircle className="w-5 h-5 text-yellow-400 shrink-0" />
                 <div>
-                  <div className="text-sm font-semibold text-yellow-300">Daily quota exceeded</div>
-                  <p className="text-xs text-text-muted mt-0.5">Your plan&apos;s daily token quota is exhausted.</p>
+                  <div className="text-sm font-semibold text-yellow-300">{t('userChat.quotaExceeded')}</div>
+                  <p className="text-xs text-text-muted mt-0.5">{t('userChat.quotaExceededDesc')}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -439,9 +441,9 @@ export default function ChatPage() {
             {tasks.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-text-muted">Parallel Tasks</span>
+                  <span className="text-xs font-medium text-text-muted">{t('userChat.parallelTasks')}</span>
                   <span className={`text-[11px] ${parallelEnabled === false ? 'text-text-muted' : 'text-accent-cyan'}`}>
-                    {parallelEnabled === false ? 'single-turn only' : 'multi-task enabled'}
+                    {parallelEnabled === false ? t('userChat.singleTurn') : t('userChat.multiTask')}
                   </span>
                 </div>
                 <div className="space-y-2">
@@ -456,12 +458,12 @@ export default function ChatPage() {
                 <div className="w-16 h-16 rounded-2xl bg-accent-purple/10 flex items-center justify-center mx-auto mb-4">
                   <Brain className="w-8 h-8 text-accent-purple" />
                 </div>
-                <h3 className="text-xl font-semibold mb-2">Start the Conversation</h3>
-                <p className="body text-text-secondary mb-6">Chat with {agent?.metadata?.name}</p>
+                <h3 className="text-xl font-semibold mb-2">{t('userChat.startConversation')}</h3>
+                <p className="body text-text-secondary mb-6">{t('userChat.chatWithAgent', { name: agent?.metadata?.name })}</p>
                 {skills.length > 0 && (
                   <div className="glass-card-hover p-4 max-w-md mx-auto rounded-xl text-left">
                     <div className="flex items-center gap-2 mb-2 text-sm font-medium text-accent-cyan">
-                      <Wrench className="w-4 h-4" /> Agent Skills
+                      <Wrench className="w-4 h-4" /> {t('userChat.agentSkills')}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {skills.slice(0, 6).map((s: RunnableSkill) => (
@@ -472,8 +474,8 @@ export default function ChatPage() {
                 )}
                 {ctxError && (
                   <div className="mt-4 p-4 max-w-md mx-auto rounded-xl bg-red-400/5 border border-red-400/10">
-                    <p className="text-xs text-red-400">Decryption warning: {ctxError.message}</p>
-                    <p className="text-xs text-text-muted mt-1">Chat may be limited. Check your subscription.</p>
+                    <p className="text-xs text-red-400">{t('userChat.decryptionWarning', { message: ctxError.message })}</p>
+                    <p className="text-xs text-text-muted mt-1">{t('userChat.chatLimited')}</p>
                   </div>
                 )}
               </div>
@@ -495,16 +497,16 @@ export default function ChatPage() {
             {clarification && (
               <div className="flex justify-start">
                 <div className="max-w-2xl rounded-2xl px-4 py-3 bg-accent-cyan/10 border border-accent-cyan/20">
-                  <div className="text-sm font-medium text-accent-cyan mb-1">Clarification needed</div>
+                  <div className="text-sm font-medium text-accent-cyan mb-1">{t('userChat.clarificationNeeded')}</div>
                   <div className="whitespace-pre-wrap text-sm leading-relaxed mb-3">{clarification}</div>
                   <div className="flex gap-2">
                     <input value={clarificationAnswer} onChange={e => setClarificationAnswer(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && handleClarificationSubmit()}
-                      placeholder="Type your answer..."
+                      placeholder={t('userChat.clarifyPlaceholder')}
                       className="flex-1 px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40 placeholder:text-text-muted" />
                     <button onClick={handleClarificationSubmit} disabled={!clarificationAnswer.trim()}
                       className="px-4 py-2 bg-accent-cyan/20 hover:bg-accent-cyan/30 text-accent-cyan rounded-lg text-sm transition-colors disabled:opacity-30">
-                      Answer
+                      {t('userChat.answer')}
                     </button>
                   </div>
                 </div>
@@ -537,19 +539,19 @@ export default function ChatPage() {
               {useSseStreaming ? (
                 <span className="flex items-center gap-1">
                   <div className={`w-1.5 h-1.5 rounded-full ${parallelEnabled === false ? 'bg-amber-400' : 'bg-green-400'}`} />
-                  {parallelEnabled === false ? 'Single-turn streaming' : 'Parallel tasks'} · Memory enabled
+                  {parallelEnabled === false ? t('userChat.singleTurnStreaming') : t('userChat.parallelTasksMode')} · {t('userChat.memoryEnabled')}
                 </span>
               ) : selectedModel ? (
                 <span className="flex items-center gap-1">
                   <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                  {selectedModel.source === 'platform' ? 'Platform' : 'Own Key'} · {selectedModel.model}
+                  {selectedModel.source === 'platform' ? t('userChat.platformModel') : t('userChat.ownKey')} · {selectedModel.model}
                 </span>
-              ) : <span>Select a model above</span>}
+              ) : <span>{t('userChat.selectModelAbove')}</span>}
               <span className="flex items-center gap-3">
-                {displayMessages.length > 0 && <span>{displayMessages.length} messages</span>}
+                {displayMessages.length > 0 && <span>{t('userChat.messageCount', { count: displayMessages.length })}</span>}
                 {isGatewayAuth && gatewayCtx?.plan && (
                   <span className="text-accent-cyan">
-                    {gatewayCtx.usageToday.total_tokens.toLocaleString()} / {(gatewayCtx.plan.quota_daily || 0).toLocaleString()} tokens
+                    {t('userChat.tokenUsage', { used: gatewayCtx.usageToday.total_tokens.toLocaleString(), quota: (gatewayCtx.plan.quota_daily || 0).toLocaleString() })}
                   </span>
                 )}
                 {ctx && !useSseStreaming && <span className="text-accent-purple">🔐 E2E</span>}

@@ -141,7 +141,7 @@ export default function A2ATasksPage() {
         } catch { /* skip */ }
       }
       setTasks(results.reverse())
-    } catch (e: any) { setError(e.message || 'Failed') }
+    } catch (e: any) { setError(e.message || t('a2a.loadFailed')) }
     finally { setLoading(false) }
   }, [address])
 

@@ -2,6 +2,7 @@
 // 卡片管理 — 协调器组件，逻辑见 hooks/useAgentCards.ts
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { RefreshCw, Plus, AlertCircle, CheckCircle, XCircle } from 'lucide-react'
 import { useAgentCards } from './hooks/useAgentCards'
 import { AgentCardForm } from './AgentCardForm'
@@ -9,6 +10,7 @@ import { AgentCardList } from './AgentCardList'
 import { SkillConfigForm } from './SkillConfigForm'
 
 export function AgentCardManager() {
+  const { t } = useTranslation()
   const ctx = useAgentCards()
 
   return (
@@ -16,8 +18,8 @@ export function AgentCardManager() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">卡片管理</h2>
-          <p className="text-gray-600 mt-1">管理您的Agent服务卡片和技能配置</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t('agentCardManager.title')}</h2>
+          <p className="text-gray-600 mt-1">{t('agentCardManager.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -26,7 +28,7 @@ export function AgentCardManager() {
             className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 disabled:opacity-50 transition-colors"
             disabled={!ctx.selectedAgentId || ctx.isLoading}
           >
-            <RefreshCw className={`w-4 h-4 ${ctx.isLoading ? 'animate-spin' : ''}`} />刷新数据
+            <RefreshCw className={`w-4 h-4 ${ctx.isLoading ? 'animate-spin' : ''}`} />{t('agentCardManager.refreshData')}
           </button>
 
           <button
@@ -34,7 +36,7 @@ export function AgentCardManager() {
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 disabled:opacity-50 transition-colors font-medium"
             disabled={!ctx.selectedAgentId || !ctx.isConnected}
           >
-            <Plus className="w-4 h-4" />创建卡片
+            <Plus className="w-4 h-4" />{t('agentCardManager.createCard')}
           </button>
         </div>
       </div>
@@ -44,7 +46,7 @@ export function AgentCardManager() {
         <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
           <div className="flex items-center gap-2 text-yellow-800">
             <AlertCircle className="w-5 h-5" />
-            <span>请先连接钱包以管理Agent卡片和技能</span>
+            <span>{t('agentCardManager.connectWalletHint')}</span>
           </div>
         </div>
       )}
@@ -62,16 +64,16 @@ export function AgentCardManager() {
       <div className="bg-white rounded-xl border border-gray-200">
         {/* Agent选择 */}
         <div className="p-6 border-b border-gray-200">
-          <label className="block text-sm font-medium text-gray-700 mb-3">选择Agent</label>
+          <label className="block text-sm font-medium text-gray-700 mb-3">{t('agentCardManager.selectAgent')}</label>
           <select
             value={ctx.selectedAgentId || ''}
             onChange={(e) => ctx.setSelectedAgentId(e.target.value ? Number(e.target.value) : null)}
             className="w-full max-w-md px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
             disabled={!ctx.isConnected}
           >
-            <option value="">请选择要管理的Agent</option>
+            <option value="">{t('agentCardManager.selectAgentPlaceholder')}</option>
             {ctx.userAgents.map((agentId) => (
-              <option key={agentId} value={agentId}>Agent #{agentId}</option>
+              <option key={agentId} value={agentId}>{t('agentCardManager.agentOption', { id: agentId })}</option>
             ))}
           </select>
         </div>
@@ -138,8 +140,8 @@ export function AgentCardManager() {
           <div className="flex items-center gap-2 text-red-700">
             <XCircle className="w-5 h-5 flex-shrink-0" />
             <div>
-              <span className="font-medium">操作失败:</span>
-              <span className="ml-1">{ctx.error.message || '未知错误'}</span>
+              <span className="font-medium">{t('agentCardManager.operationFailed')}:</span>
+              <span className="ml-1">{ctx.error.message || t('agentCardManager.unknownError')}</span>
             </div>
           </div>
         </div>

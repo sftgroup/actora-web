@@ -2,6 +2,8 @@
 // IPFS 工具函数 — 统一走服务端代理路由（app/api/ipfs/upload-json、app/api/ipfs/upload）。
 // Pinata JWT 由服务端持有（PINATA_JWT），浏览器端不再接触任何密钥。
 
+import i18n from '@/lib/i18n'
+
 export interface IpfsUploadResponse {
   IpfsHash: string
   PinSize: number
@@ -13,7 +15,7 @@ const UPLOAD_FILE_URL = '/api/ipfs/upload'
 
 async function parseUpload(res: Response): Promise<string> {
   if (!res.ok) {
-    let msg = `IPFS 上传失败 (HTTP ${res.status})`
+    let msg = i18n.t('ipfs.uploadFailed', { status: res.status })
     try {
       const body = (await res.json()) as { error?: string }
       if (body?.error) msg = body.error
@@ -21,7 +23,7 @@ async function parseUpload(res: Response): Promise<string> {
     throw new Error(msg)
   }
   const data = (await res.json()) as IpfsUploadResponse
-  if (!data.IpfsHash) throw new Error('IPFS 返回数据缺少 CID')
+  if (!data.IpfsHash) throw new Error(i18n.t('ipfs.missingCid'))
   return data.IpfsHash
 }
 
@@ -31,7 +33,7 @@ async function parseUpload(res: Response): Promise<string> {
  * 配置的真实有效性由每次上传校验。
  */
 export function checkPinataConfig(): { isValid: boolean; message: string } {
-  return { isValid: true, message: 'IPFS 代理已就绪（JWT 由服务端管理）' }
+  return { isValid: true, message: i18n.t('ipfs.proxyReady') }
 }
 
 /**
@@ -39,8 +41,8 @@ export function checkPinataConfig(): { isValid: boolean; message: string } {
  * @returns CID
  */
 export async function uploadToIPFS(file: File): Promise<string> {
-  if (!isValidFileSize(file)) throw new Error(`文件大小超过限制: ${file.size} bytes`)
-  if (!isValidFileType(file)) throw new Error(`不支持的文件类型: ${file.type}`)
+  if (!isValidFileSize(file)) throw new Error(i18n.t('ipfs.fileTooLarge', { size: file.size }))
+  if (!isValidFileType(file)) throw new Error(i18n.t('ipfs.unsupportedFileType', { type: file.type }))
 
   const formData = new FormData()
   formData.append('file', file)
@@ -66,7 +68,7 @@ export async function uploadJSONToIPFS(metadata: unknown): Promise<string> {
  */
 export async function getFromIPFS(cid: string): Promise<unknown> {
   const res = await fetch(getIPFSUrl(cid))
-  if (!res.ok) throw new Error(`从 IPFS 获取失败: HTTP ${res.status}`)
+  if (!res.ok) throw new Error(i18n.t('ipfs.fetchFailed', { status: res.status }))
   return res.json()
 }
 
@@ -76,9 +78,9 @@ export async function getFromIPFS(cid: string): Promise<unknown> {
 export async function testPinataConnection(): Promise<{ success: boolean; message: string }> {
   try {
     const cid = await uploadJSONToIPFS({ test: 'connection', ts: Date.now() })
-    return { success: true, message: `IPFS 代理正常 - CID: ${cid}` }
+    return { success: true, message: i18n.t('ipfs.proxyOk', { cid }) }
   } catch (error) {
-    return { success: false, message: `IPFS 代理错误: ${error instanceof Error ? error.message : '未知错误'}` }
+    return { success: false, message: i18n.t('ipfs.proxyError', { error: error instanceof Error ? error.message : i18n.t('ipfs.unknownError') }) }
   }
 }
 

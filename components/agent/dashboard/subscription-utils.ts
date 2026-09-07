@@ -2,6 +2,7 @@
 // R7 拆分：SubscriptionManager 的类型、常量与纯函数（供主组件与子组件引用）
 import { type SubscriptionPlan, BillingPeriod } from '../hooks/useSubscription'
 import { KNOWN_TOKEN_META } from '@/lib/wagmi/config'
+import i18n from '@/lib/i18n'
 
 export interface PlanFormData {
   name: string
@@ -18,12 +19,12 @@ export interface ValidationResult {
 }
 
 export const BILLING_PERIODS = [
-  { value: BillingPeriod.Daily, label: '每日', days: 1 },
-  { value: BillingPeriod.Weekly, label: '每周', days: 7 },
-  { value: BillingPeriod.Monthly, label: '每月', days: 30 },
+  { value: BillingPeriod.Daily, label: 'subscriptionUtils.daily', days: 1 },
+  { value: BillingPeriod.Weekly, label: 'subscriptionUtils.weekly', days: 7 },
+  { value: BillingPeriod.Monthly, label: 'subscriptionUtils.monthly', days: 30 },
   // Quarterly intentionally omitted — the on-chain contract only supports
   // day/week/month/year (see BILLING_PERIOD_TO_ONCHAIN).
-  { value: BillingPeriod.Yearly, label: '每年', days: 365 }
+  { value: BillingPeriod.Yearly, label: 'subscriptionUtils.yearly', days: 365 }
 ]
 
 export const TOKENS = Object.entries(KNOWN_TOKEN_META).map(([value, meta]) => ({
@@ -32,19 +33,19 @@ export const TOKENS = Object.entries(KNOWN_TOKEN_META).map(([value, meta]) => ({
 
 export const validateForm = (formData: PlanFormData): ValidationResult => {
   if (!formData.name.trim()) {
-    return { isValid: false, message: '计划名称不能为空' }
+    return { isValid: false, message: i18n.t('subscriptionUtils.nameRequired') }
   }
 
   if (!formData.description.trim()) {
-    return { isValid: false, message: '计划描述不能为空' }
+    return { isValid: false, message: i18n.t('subscriptionUtils.descriptionRequired') }
   }
 
   if (formData.price <= 0) {
-    return { isValid: false, message: '价格必须大于0' }
+    return { isValid: false, message: i18n.t('subscriptionUtils.pricePositive') }
   }
 
   if (formData.maxUsage <= 0) {
-    return { isValid: false, message: '最大使用量必须大于0' }
+    return { isValid: false, message: i18n.t('subscriptionUtils.maxUsagePositive') }
   }
 
   return { isValid: true, message: '' }
@@ -60,20 +61,20 @@ export const formatPrice = (price: bigint, tokenAddress: string): string => {
 
 export const getBillingPeriodLabel = (billingPeriod: BillingPeriod): string => {
   const period = BILLING_PERIODS.find(p => p.value === billingPeriod)
-  return period ? period.label : `${billingPeriod}天`
+  return period ? i18n.t(period.label) : i18n.t('subscriptionUtils.periodDays', { count: billingPeriod })
 }
 
 // v2 plans carry the on-chain period string ('day'/'week'/'month'/'year');
 // fall back to the v1 BillingPeriod label when it is absent.
-const PERIOD_LABELS: Record<string, string> = { day: '每日', week: '每周', month: '每月', year: '每年' }
+const PERIOD_LABELS: Record<string, string> = { day: 'subscriptionUtils.daily', week: 'subscriptionUtils.weekly', month: 'subscriptionUtils.monthly', year: 'subscriptionUtils.yearly' }
 export const getPeriodLabel = (period?: string, fallback?: BillingPeriod): string => {
-  if (period && PERIOD_LABELS[period]) return PERIOD_LABELS[period]
+  if (period && PERIOD_LABELS[period]) return i18n.t(PERIOD_LABELS[period])
   return getBillingPeriodLabel(fallback ?? BillingPeriod.Monthly)
 }
 
 export const getTokenSymbol = (tokenAddress: string): string => {
   const token = TOKENS.find(t => t.value === tokenAddress)
-  return token ? token.label : 'Unknown'
+  return token ? token.label : i18n.t('subscriptionUtils.unknown')
 }
 
 export const formatTimestamp = (timestamp: bigint): string => {

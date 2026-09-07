@@ -11,6 +11,7 @@ import { useSubscription, type Subscription, SubscriptionStatus } from '../../ho
 import { useOnChainAgentRegistry as useAgentRegistry } from '../../hooks/useAgentRegistry'
 import { ZERO_ADDRESS } from '../../hooks/contract-address'
 import { KNOWN_TOKEN_META } from '@/lib/wagmi/config'
+import i18n from '@/lib/i18n'
 
 // Re-export 接口，供同目录组件引用
 export type { Payment } from '../../hooks/usePaymentGateway'
@@ -72,11 +73,11 @@ interface GrowthResult {
 }
 
 const TIME_RANGES: TimeRange[] = [
-  { label: '今天', value: 'today', days: 1 },
-  { label: '本周', value: 'week', days: 7 },
-  { label: '本月', value: 'month', days: 30 },
-  { label: '今年', value: 'year', days: 365 },
-  { label: '全部', value: 'all', days: 0 }
+  { label: 'useRevenueDisplay.today', value: 'today', days: 1 },
+  { label: 'useRevenueDisplay.week', value: 'week', days: 7 },
+  { label: 'useRevenueDisplay.month', value: 'month', days: 30 },
+  { label: 'useRevenueDisplay.year', value: 'year', days: 365 },
+  { label: 'useRevenueDisplay.all', value: 'all', days: 0 }
 ]
 
 // ---- Utility functions ----
@@ -116,23 +117,23 @@ export function useRevenueDisplay() {
 
   const getPaymentStatusDisplay = useCallback((status: PaymentStatus): { text: string; color: string } => {
     const map: Record<PaymentStatus, { text: string; color: string }> = {
-      [PaymentStatus.Pending]: { text: '待处理', color: 'bg-yellow-100 text-yellow-800' },
-      [PaymentStatus.Completed]: { text: '已完成', color: 'bg-green-100 text-green-800' },
-      [PaymentStatus.Refunded]: { text: '已退款', color: 'bg-red-100 text-red-800' },
-      [PaymentStatus.Disputed]: { text: '争议中', color: 'bg-orange-100 text-orange-800' },
-      [PaymentStatus.Cancelled]: { text: '已取消', color: 'bg-gray-100 text-gray-800' }
+      [PaymentStatus.Pending]: { text: i18n.t('useRevenueDisplay.statusPending'), color: 'bg-yellow-100 text-yellow-800' },
+      [PaymentStatus.Completed]: { text: i18n.t('useRevenueDisplay.statusCompleted'), color: 'bg-green-100 text-green-800' },
+      [PaymentStatus.Refunded]: { text: i18n.t('useRevenueDisplay.statusRefunded'), color: 'bg-red-100 text-red-800' },
+      [PaymentStatus.Disputed]: { text: i18n.t('useRevenueDisplay.statusDisputed'), color: 'bg-orange-100 text-orange-800' },
+      [PaymentStatus.Cancelled]: { text: i18n.t('useRevenueDisplay.statusCancelled'), color: 'bg-gray-100 text-gray-800' }
     }
-    return map[status] || { text: '未知', color: 'bg-gray-100 text-gray-800' }
+    return map[status] || { text: i18n.t('useRevenueDisplay.statusUnknown'), color: 'bg-gray-100 text-gray-800' }
   }, [])
 
   const getSubscriptionStatusDisplay = useCallback((status: number): { text: string; color: string } => {
     const map: Record<number, { text: string; color: string }> = {
-      [SubscriptionStatus.Active]: { text: '活跃', color: 'bg-green-100 text-green-800' },
-      [SubscriptionStatus.Cancelled]: { text: '已取消', color: 'bg-red-100 text-red-800' },
-      [SubscriptionStatus.Expired]: { text: '已过期', color: 'bg-gray-100 text-gray-800' },
-      [SubscriptionStatus.PaymentFailed]: { text: '支付失败', color: 'bg-orange-100 text-orange-800' }
+      [SubscriptionStatus.Active]: { text: i18n.t('useRevenueDisplay.subActive'), color: 'bg-green-100 text-green-800' },
+      [SubscriptionStatus.Cancelled]: { text: i18n.t('useRevenueDisplay.subCancelled'), color: 'bg-red-100 text-red-800' },
+      [SubscriptionStatus.Expired]: { text: i18n.t('useRevenueDisplay.subExpired'), color: 'bg-gray-100 text-gray-800' },
+      [SubscriptionStatus.PaymentFailed]: { text: i18n.t('useRevenueDisplay.subPaymentFailed'), color: 'bg-orange-100 text-orange-800' }
     }
-    return map[status] || { text: '未知', color: 'bg-gray-100 text-gray-800' }
+    return map[status] || { text: i18n.t('useRevenueDisplay.subUnknown'), color: 'bg-gray-100 text-gray-800' }
   }, [])
 
   // ---- Filter functions ----
@@ -293,8 +294,8 @@ export function useRevenueDisplay() {
   const calculateRevenueSourceData = useCallback((): RevenueSourceData[] => {
     const statsData = calculateStats()
     return [
-      { name: '支付收入', value: statsData.paymentRevenue, color: '#3B82F6' },
-      { name: '订阅收入', value: statsData.subscriptionRevenue, color: '#8B5CF6' }
+      { name: i18n.t('useRevenueDisplay.sourcePayment'), value: statsData.paymentRevenue, color: '#3B82F6' },
+      { name: i18n.t('useRevenueDisplay.sourceSubscription'), value: statsData.subscriptionRevenue, color: '#8B5CF6' }
     ].filter(item => item.value > 0)
   }, [calculateStats])
 
@@ -303,18 +304,24 @@ export function useRevenueDisplay() {
     const filteredPayments = filterPaymentsByTimeRange(allPayments, selectedTimeRange)
     const filteredSubscriptions = filterSubscriptionsByTimeRange(userSubscriptions, selectedTimeRange)
 
-    const headers = ['类型', 'ID', 'Agent ID', '金额', '代币', '状态', '时间', '客户/订阅者', '描述']
+    const headers = [
+      i18n.t('useRevenueDisplay.csvType'), i18n.t('useRevenueDisplay.csvId'),
+      i18n.t('useRevenueDisplay.csvAgentId'), i18n.t('useRevenueDisplay.csvAmount'),
+      i18n.t('useRevenueDisplay.csvToken'), i18n.t('useRevenueDisplay.csvStatus'),
+      i18n.t('useRevenueDisplay.csvTime'), i18n.t('useRevenueDisplay.csvClient'),
+      i18n.t('useRevenueDisplay.csvDescription')
+    ]
     const paymentData = filteredPayments.map(payment => [
-      '支付', payment.paymentId.toString(), payment.agentId.toString(),
+      i18n.t('useRevenueDisplay.csvPayment'), payment.paymentId.toString(), payment.agentId.toString(),
       (Number(payment.amount) / 1e18).toString(), payment.token,
       getPaymentStatusDisplay(payment.status).text, formatDate(payment.createdAt),
       payment.client.slice(0, 8) + '...', payment.serviceDescription
     ])
     const subscriptionData = filteredSubscriptions.map(subscription => [
-      '订阅', subscription.subscriptionId.toString(), subscription.agentId.toString(),
+      i18n.t('useRevenueDisplay.csvSubscription'), subscription.subscriptionId.toString(), subscription.agentId.toString(),
       (Number(subscription.totalPaid || 0) / 1e18).toString(), 'OXA',
       getSubscriptionStatusDisplay(subscription.status).text, formatDate(BigInt(subscription.createdAt)),
-      subscription.subscriber.slice(0, 8) + '...', `订阅 #${subscription.subscriptionId}`
+      subscription.subscriber.slice(0, 8) + '...', i18n.t('useRevenueDisplay.subscriptionLabel', { id: subscription.subscriptionId })
     ])
 
     const csvContent = [headers.join(','), ...[...paymentData, ...subscriptionData].map(row => row.join(','))].join('\n')

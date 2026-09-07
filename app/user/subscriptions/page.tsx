@@ -1,6 +1,7 @@
 // app/user/subscriptions/page.tsx — My Subscriptions Manager
 'use client'
 
+import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAccount } from 'wagmi'
 import { useUserSubscriptions } from '@/hooks/user/useUserSubscriptions'
@@ -30,6 +31,7 @@ interface SubItem {
 }
 
 export default function SubscriptionsPage() {
+  const { t } = useTranslation()
   const { address, isConnected } = useAccount()
   const { subscriptions, isLoading, refetch } = useUserSubscriptions()
   const { centralSubscriptions, isLoading: isLoadingCentral, refetch: refetchCentral } = useCentralSubscriptions()
@@ -41,6 +43,15 @@ export default function SubscriptionsPage() {
   const [renewError, setRenewError] = useState<string | null>(null)
   const now = Date.now()
   const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000
+
+  const centralPeriodLabel = (period?: string | null): string => {
+    switch (period) {
+      case 'day': return t('userSubscriptions.periodDaily')
+      case 'week': return t('userSubscriptions.periodWeekly')
+      case 'year': return t('userSubscriptions.periodYearly')
+      default: return t('userSubscriptions.periodMonthly')
+    }
+  }
 
   const items = useMemo<SubItem[]>(() => {
     const list: SubItem[] = []
@@ -89,11 +100,11 @@ export default function SubscriptionsPage() {
     setRenewError(null); setRenewingId(cs.id)
     try {
       const plan = await fetchCentralPlan(cs.agentId)
-      if (!plan) throw new Error('No active plan for this agent')
+      if (!plan) throw new Error(t('userSubscriptions.noActivePlan'))
       await subscribeX402({ agentId: cs.agentId, planId: plan.planId, priceWei: plan.priceWei, period: plan.period })
       setTimeout(() => { refetchCentral(); refetch() }, 2000)
     } catch (e: any) {
-      setRenewError(e.message || 'Renewal failed')
+      setRenewError(e.message || t('userSubscriptions.renewalFailed'))
     } finally {
       setTimeout(() => setRenewingId(null), 2000)
     }
@@ -103,8 +114,8 @@ export default function SubscriptionsPage() {
     return (
       <AppLayout><div className="max-w-4xl mx-auto text-center py-20">
         <AlertTriangle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" />
-        <h2 className="heading-md mb-3">Connect Your Wallet</h2>
-        <p className="body text-text-muted">Connect to view your subscriptions.</p>
+        <h2 className="heading-md mb-3">{t('userSubscriptions.connectTitle')}</h2>
+        <p className="body text-text-muted">{t('userSubscriptions.connectDesc')}</p>
       </div></AppLayout>
     )
   }
@@ -116,24 +127,24 @@ export default function SubscriptionsPage() {
           <div>
             <h1 className="heading-md flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-accent-purple/10 flex items-center justify-center"><CreditCard className="w-5 h-5 text-accent-purple" /></div>
-              My Subscriptions
+              {t('userSubscriptions.title')}
             </h1>
-            <p className="body text-text-secondary mt-1">Manage your agent subscriptions</p>
+            <p className="body text-text-secondary mt-1">{t('userSubscriptions.desc')}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => { refetch(); refetchCentral() }} disabled={isLoading || isLoadingCentral} className="btn-secondary text-sm py-2 px-3">
               <RefreshCw className={`w-4 h-4 ${isLoading || isLoadingCentral ? 'animate-spin' : ''}`} />
             </button>
-            <Link href="/marketplace" className="btn-primary text-sm py-2"><Brain className="w-4 h-4" /> Browse</Link>
+            <Link href="/marketplace" className="btn-primary text-sm py-2"><Brain className="w-4 h-4" /> {t('userSubscriptions.browse')}</Link>
           </div>
         </div>
 
         {/* Tabs */}
         <div className="flex gap-1 p-1 bg-white/3 rounded-xl w-fit">
           {[
-            { key: 'active' as TabFilter, label: 'Active' },
-            { key: 'expiring' as TabFilter, label: 'Expiring Soon' },
-            { key: 'expired' as TabFilter, label: 'Expired' },
+            { key: 'active' as TabFilter, label: t('userSubscriptions.tabActive') },
+            { key: 'expiring' as TabFilter, label: t('userSubscriptions.tabExpiring') },
+            { key: 'expired' as TabFilter, label: t('userSubscriptions.tabExpired') },
           ].map(tab => (
             <button key={tab.key} onClick={() => setFilter(tab.key)}
               className={`px-4 py-1.5 rounded-lg text-sm transition-colors ${
@@ -151,13 +162,13 @@ export default function SubscriptionsPage() {
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 glass-card">
             <Brain className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
-            <h3 className="font-semibold mb-1">No {filter} subscriptions</h3>
+            <h3 className="font-semibold mb-1">{filter === 'active' ? t('userSubscriptions.noActiveSubs') : filter === 'expiring' ? t('userSubscriptions.noExpiringSubs') : t('userSubscriptions.noExpiredSubs')}</h3>
             <p className="body text-text-muted mb-4">
-              {filter === 'active' ? 'Subscribe to agents from the marketplace.' :
-               filter === 'expiring' ? 'No subscriptions expiring within 30 days.' :
-               'No expired subscriptions.'}
+              {filter === 'active' ? t('userSubscriptions.emptyActive') :
+               filter === 'expiring' ? t('userSubscriptions.emptyExpiring') :
+               t('userSubscriptions.emptyExpired')}
             </p>
-            <Link href="/marketplace" className="btn-primary text-sm inline-block"><Brain className="w-4 h-4" /> Browse Marketplace</Link>
+            <Link href="/marketplace" className="btn-primary text-sm inline-block"><Brain className="w-4 h-4" /> {t('userSubscriptions.browseMarketplace')}</Link>
           </div>
         ) : (
           <>
@@ -185,35 +196,35 @@ export default function SubscriptionsPage() {
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
                             <h3 className="font-semibold truncate">{agent?.metadata?.name || `Agent #${item.agentId}`}</h3>
                             {item.kind === 'central' && (
-                              <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">中心化</span>
+                              <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('userSubscriptions.central')}</span>
                             )}
                             <span className={`text-xs px-2 py-0.5 rounded-full flex items-center gap-1 ${
                               isActive ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'
                             }`}>
                               {isActive ? <CheckCircle className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                              {isActive ? 'Active' : item.kind === 'central' ? 'Expired' : 'Expired'}
+                              {isActive ? t('userSubscriptions.active') : t('userSubscriptions.expired')}
                             </span>
                           </div>
                           <p className="text-sm text-text-muted line-clamp-1">{agent?.metadata?.description}</p>
                           <div className="flex flex-wrap gap-3 text-xs text-text-muted mt-2">
-                            <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> Started {item.startMs > 0 ? new Date(item.startMs).toLocaleDateString() : '—'}</span>
+                            <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {t('userSubscriptions.started', { date: item.startMs > 0 ? new Date(item.startMs).toLocaleDateString() : '—' })}</span>
                             {isActive && item.endMs > 0 && (
                               <span className={`flex items-center gap-1 ${expiringSoon ? 'text-yellow-400' : ''}`}>
                                 <Clock className="w-3 h-3" />
-                                {expiringSoon ? '⏰' : ''} {daysLeft}d left
+                                {expiringSoon ? '⏰' : ''} {t('userSubscriptions.daysLeft', { count: daysLeft })}
                               </span>
                             )}
                             {item.kind === 'central' && item.central ? (
                               <>
-                                <span className="flex items-center gap-1"><Zap className="w-3 h-3" /> x402 · {item.central.period || 'month'}ly</span>
+                                <span className="flex items-center gap-1"><Zap className="w-3 h-3" /> x402 · {centralPeriodLabel(item.central.period)}</span>
                                 {item.central.amountCents > 0 && (
-                                  <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> ${(item.central.amountCents / 100).toFixed(2)} paid</span>
+                                  <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {t('userSubscriptions.paid', { amount: (item.central.amountCents / 100).toFixed(2) })}</span>
                                 )}
                               </>
                             ) : (
                               <>
-                                <span className="flex items-center gap-1"><BarChart3 className="w-3 h-3" /> {Number(item.chain?.currentUsage) || 0} calls</span>
-                                <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> Ξ{(Number(item.chain?.totalPaid || 0) / 1e18).toFixed(4)} spent</span>
+                                <span className="flex items-center gap-1"><BarChart3 className="w-3 h-3" /> {t('userSubscriptions.calls', { count: Number(item.chain?.currentUsage) || 0 })}</span>
+                                <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {t('userSubscriptions.spent', { amount: (Number(item.chain?.totalPaid || 0) / 1e18).toFixed(4) })}</span>
                               </>
                             )}
                           </div>
@@ -221,7 +232,7 @@ export default function SubscriptionsPage() {
                       </div>
                       <div className="flex gap-2 flex-shrink-0">
                         <Link href={`/user/chat/${item.agentId}`} className="btn-primary text-xs py-1.5 px-3">
-                          <MessageSquare className="w-3.5 h-3.5" /> Chat
+                          <MessageSquare className="w-3.5 h-3.5" /> {t('userSubscriptions.chat')}
                         </Link>
                         {item.kind === 'central' ? (
                           <button
@@ -229,11 +240,11 @@ export default function SubscriptionsPage() {
                             disabled={isRenewing || !item.central}
                             className="btn-secondary text-xs py-1.5 px-3 disabled:opacity-40"
                           >
-                            {isRenewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Zap className="w-3.5 h-3.5" /> Renew</>}
+                            {isRenewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Zap className="w-3.5 h-3.5" /> {t('userSubscriptions.renew')}</>}
                           </button>
                         ) : (
                           <Link href={`/user/subscriptions/${item.chain?.subscriptionId}`} className="btn-secondary text-xs py-1.5 px-3">
-                            <ExternalLink className="w-3.5 h-3.5" /> Details
+                            <ExternalLink className="w-3.5 h-3.5" /> {t('userSubscriptions.details')}
                           </Link>
                         )}
                       </div>
@@ -241,10 +252,10 @@ export default function SubscriptionsPage() {
                     {/* Expiration warning */}
                     {expiringSoon && (
                       <div className="mt-4 p-3 rounded-lg bg-yellow-400/5 border border-yellow-400/10 text-sm text-yellow-400/80 flex items-center justify-between">
-                        <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Expires in {daysLeft} days — {new Date(item.endMs).toLocaleDateString()}</span>
+                        <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {t('userSubscriptions.expiresIn', { count: daysLeft, date: new Date(item.endMs).toLocaleDateString() })}</span>
                         {item.kind === 'central'
-                          ? <button onClick={() => item.central && renewCentral(item.central)} disabled={isRenewing} className="font-medium hover:text-yellow-400 transition-colors">Renew →</button>
-                          : <Link href={`/user/subscriptions/${item.chain?.subscriptionId}`} className="font-medium hover:text-yellow-400 transition-colors">Renew →</Link>}
+                          ? <button onClick={() => item.central && renewCentral(item.central)} disabled={isRenewing} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</button>
+                          : <Link href={`/user/subscriptions/${item.chain?.subscriptionId}`} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</Link>}
                       </div>
                     )}
                   </div>

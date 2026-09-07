@@ -25,10 +25,10 @@ export default function MarketplacePage() {
   const [tagQuery, setTagQuery] = useState('')
 
   const CATEGORY_LABELS: Record<string, string> = {
-    operations: '运营', 'customer-service': '客服', sales: '销售',
-    'personal-assistant': '个人助理', coding: '写代码', 'server-monitoring': '服务器监控',
-    airdrop: '空投', 'quant-trading': '量化', 'data-analysis': '数据分析',
-    content: '内容', security: '安全', finance: '金融', other: '其他',
+    operations: 'marketplace.catOperations', 'customer-service': 'marketplace.catCustomerService', sales: 'marketplace.catSales',
+    'personal-assistant': 'marketplace.catPersonalAssistant', coding: 'marketplace.catCoding', 'server-monitoring': 'marketplace.catServerMonitoring',
+    airdrop: 'marketplace.catAirdrop', 'quant-trading': 'marketplace.catQuantTrading', 'data-analysis': 'marketplace.catDataAnalysis',
+    content: 'marketplace.catContent', security: 'marketplace.catSecurity', finance: 'marketplace.catFinance', other: 'marketplace.catOther',
   }
 
   const handleSearch = (v: string) => { setSearchText(v); setQuery(v) }
@@ -54,7 +54,7 @@ export default function MarketplacePage() {
           <div className="flex items-center justify-center gap-4 mb-4">
             <Link href="/marketplace/skills"
               className="btn-secondary text-sm flex items-center gap-2">
-              <Wrench className="w-4 h-4" /> Skills Marketplace
+              <Wrench className="w-4 h-4" /> {t('marketplace.skillsMarketplace')}
             </Link>
           </div>
           <h1 className="heading-lg mb-3">{t('marketplace.title')} <span className="gradient-text">{t('marketplace.titleHighlight')}</span></h1>
@@ -77,12 +77,12 @@ export default function MarketplacePage() {
         <div className="flex flex-wrap items-center gap-2 justify-center">
           <button onClick={() => setCategory('')}
             className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${!filters.category ? 'bg-accent-purple/20 text-accent-purple border-accent-purple/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
-            全部应用
+            {t('marketplace.allApps')}
           </button>
           {availableCategories.map(cat => (
             <button key={cat} onClick={() => setCategory(cat)}
               className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${filters.category === cat ? 'bg-accent-purple/20 text-accent-purple border-accent-purple/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
-              {CATEGORY_LABELS[cat] || cat}
+              {t(CATEGORY_LABELS[cat] || cat)}
             </button>
           ))}
         </div>
@@ -90,9 +90,9 @@ export default function MarketplacePage() {
         {/* Publish-source tabs (chain vs centralized) */}
         <div className="flex flex-wrap items-center gap-2 justify-center">
           {([
-            { id: 'all' as const, label: '全部方式' },
-            { id: 'chain' as const, label: '链上发布' },
-            { id: 'central' as const, label: '中心化' },
+            { id: 'all' as const, label: t('marketplace.allSources') },
+            { id: 'chain' as const, label: t('marketplace.chainPublish') },
+            { id: 'central' as const, label: t('marketplace.centralPublish') },
           ]).map(s => (
             <button key={s.id} onClick={() => setSource(s.id)}
               className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${filters.source === s.id ? 'bg-accent-cyan/20 text-accent-cyan border-accent-cyan/30' : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary hover:border-white/10'}`}>
@@ -109,11 +109,11 @@ export default function MarketplacePage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted" />
               <input
                 type="text" value={tagQuery} onChange={e => setTagQuery(e.target.value)}
-                placeholder="搜索标签…" aria-label="搜索标签"
+                placeholder={t('marketplace.searchTags')} aria-label={t('marketplace.searchTags')}
                 className="w-full pl-9 pr-8 py-2 bg-white/5 border border-white/5 rounded-full text-xs focus:outline-none focus:border-accent-purple/40 focus:bg-white/8 transition-all placeholder:text-text-muted"
               />
               {tagQuery && (
-                <button onClick={() => setTagQuery('')} aria-label="清除标签搜索"
+                <button onClick={() => setTagQuery('')} aria-label={t('marketplace.clearTagSearch')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary">
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -137,7 +137,7 @@ export default function MarketplacePage() {
                 )}
               </div>
             ) : (
-              <p className="text-center text-xs text-text-muted">未找到匹配的标签</p>
+              <p className="text-center text-xs text-text-muted">{t('marketplace.noMatchingTags')}</p>
             )}
           </div>
         )}
@@ -150,10 +150,10 @@ export default function MarketplacePage() {
               value={filters.sortBy}
               onChange={e => setSortBy(e.target.value as 'newest' | 'oldest' | 'name' | 'name_desc')}
               className="bg-white/5 border border-white/10 rounded-lg text-sm text-text-secondary px-3 py-1.5 focus:outline-none focus:border-accent-purple/40 cursor-pointer">
-              <option value="newest">最新</option>
-              <option value="oldest">最旧</option>
-              <option value="name">名称 A-Z</option>
-              <option value="name_desc">名称 Z-A</option>
+              <option value="newest">{t('marketplace.sortNewest')}</option>
+              <option value="oldest">{t('marketplace.sortOldest')}</option>
+              <option value="name">{t('marketplace.sortNameAsc')}</option>
+              <option value="name_desc">{t('marketplace.sortNameDesc')}</option>
             </select>
           </label>
         </div>
@@ -191,10 +191,10 @@ export default function MarketplacePage() {
                   </div>
                   <div className="flex items-center gap-1.5">
                     {agent.source === 'central' && (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">中心化</span>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('marketplace.central')}</span>
                     )}
                     <span className="text-xs px-2 py-0.5 rounded-full bg-white/8 text-text-secondary">
-                      {CATEGORY_LABELS[agent.metadata?.category || 'other'] || agent.metadata?.category || '其他'}
+                      {t(CATEGORY_LABELS[agent.metadata?.category || 'other'] || agent.metadata?.category || 'marketplace.catOther')}
                     </span>
                     <span className={`text-xs px-2 py-0.5 rounded-full ${
                       agent.metadata?.pricing?.type === 'subscription' ? 'bg-accent-cyan/10 text-accent-cyan' : 'bg-accent-purple/10 text-accent-purple'
@@ -207,7 +207,7 @@ export default function MarketplacePage() {
                   {agent.metadata?.name || `Agent #${agent.id}`}
                 </h3>
                 <p className="text-sm text-text-secondary line-clamp-2 mb-4 min-h-[40px]">
-                  {agent.metadata?.description || 'No description'}
+                  {agent.metadata?.description || t('marketplace.noDescription')}
                 </p>
                 <div className="flex flex-wrap gap-1.5 mb-4">
                   {(agent.metadata?.tags || []).slice(0, 4).map((t: string) => (
@@ -233,18 +233,18 @@ export default function MarketplacePage() {
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage <= 1}
               className="btn-secondary text-sm px-4 py-2 flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
-              <ChevronLeft className="w-4 h-4" /> 上一页
+              <ChevronLeft className="w-4 h-4" /> {t('marketplace.previousPage')}
             </button>
             <span className="text-xs text-text-muted">
-              第 <span className="text-text-secondary font-semibold">{currentPage}</span> / {totalPages} 页
+              {t('marketplace.pageInfo', { current: currentPage, total: totalPages })}
               <span className="mx-1.5 text-white/15">·</span>
-              共 {totalAgents} 个
+              {t('marketplace.totalCount', { count: totalAgents })}
             </span>
             <button
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages}
               className="btn-secondary text-sm px-4 py-2 flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
-              下一页 <ChevronRight className="w-4 h-4" />
+              {t('marketplace.nextPage')} <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         )}

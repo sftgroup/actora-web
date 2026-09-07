@@ -4,6 +4,7 @@
 import { useAccount, usePublicClient, useWriteContract } from 'wagmi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect, useCallback } from 'react'
+import i18n from '@/lib/i18n'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
 
@@ -215,15 +216,15 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
         // 检查是否是合约不存在或方法不存在
         const errorMessage = err instanceof Error ? err.message : 'Unknown error'
         if (errorMessage.includes('execution reverted') || errorMessage.includes('Contract method not found')) {
-          const friendlyError = new Error('订阅合约暂时不可用，请稍后重试')
+          const friendlyError = new Error(i18n.t('subscriptionErrors.contractUnavailable'))
           setError(friendlyError)
           throw friendlyError
         }
         
         const friendlyError = new Error(
           err instanceof Error 
-            ? `获取订阅数据失败: ${err.message}`
-            : '无法连接到订阅合约，请检查网络连接'
+            ? i18n.t('subscriptionErrors.fetchFailed', { message: err.message })
+            : i18n.t('subscriptionErrors.cannotConnect')
         )
         setError(friendlyError)
         throw friendlyError
@@ -311,7 +312,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     planDetails?: SubscriptionPlan
   ): Promise<`0x${string}` | undefined> => {
     if (!address) {
-      throw new Error('请先连接钱包')
+      throw new Error(i18n.t('subscriptionErrors.connectWallet'))
     }
 
     try {
@@ -343,7 +344,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
       return hash
     } catch (err) {
       console.error('❌ 处理支付失败:', err)
-      const error = err instanceof Error ? err : new Error('处理支付失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('subscriptionErrors.paymentFailed'))
       setError(error)
       return undefined
     }
@@ -352,7 +353,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   // 取消订阅
   const cancelSubscription = useCallback(async (subscriptionId: number): Promise<`0x${string}` | undefined> => {
     if (!address) {
-      throw new Error('请先连接钱包')
+      throw new Error(i18n.t('subscriptionErrors.connectWallet'))
     }
 
     try {
@@ -373,7 +374,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
       return hash
     } catch (err) {
       console.error('❌ 取消订阅失败:', err)
-      const error = err instanceof Error ? err : new Error('取消订阅失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('subscriptionErrors.cancelFailed'))
       setError(error)
       return undefined
     }

@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { getGasPrice } from 'viem/actions'
 import { useWalletClient } from 'wagmi'
+import i18n from '@/lib/i18n'
 
 export interface SessionKeyInfo {
   enabled: boolean
@@ -83,28 +84,28 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
    */
   const authorize = useCallback(async (maxTotal: number): Promise<string | null> => {
     if (!walletClient || !info || !userAddress) return null
-    if (!maxTotal || maxTotal < 1) { setError('请输入有效的预算（OXA 整数）'); return null }
+    if (!maxTotal || maxTotal < 1) { setError(i18n.t('useSessionKeyAuthorization.invalidBudget')); return null }
     const payTo = payToProp || info.payTo
-    if (!payTo) { setError('Actora 收款地址未配置'); return null }
+    if (!payTo) { setError(i18n.t('useSessionKeyAuthorization.payToNotConfigured')); return null }
 
     setError(null)
     setBusy(true)
     try {
       // 1. 生成 session keypair（sessionAddress 须进入签名消息）。
-      setStep('生成会话密钥…')
+      setStep(i18n.t('useSessionKeyAuthorization.stepGeneratingKey'))
       const pk = generatePrivateKey()
       const sessionAccount = privateKeyToAccount(pk)
       const sessionAddressLocal = sessionAccount.address
 
       // 2. 引擎 nonce（公开端点）。
-      setStep('获取签名 nonce…')
+      setStep(i18n.t('useSessionKeyAuthorization.stepFetchingNonce'))
       const nonceRes = await fetch(`${info.baseUrl}/api/v1/nonce?user=${encodeURIComponent(userAddress)}`)
       const nonceData = (await nonceRes.json()) as { data?: { nonce?: string } }
       const nonce = nonceData.data?.nonce
-      if (!nonceRes.ok || !nonce) throw new Error('nonce 获取失败')
+      if (!nonceRes.ok || !nonce) throw new Error(i18n.t('useSessionKeyAuthorization.nonceFailed'))
 
       // 3. EIP-712 签名 SessionAuth（域与引擎 eip712.ts 完全一致）。
-      setStep('请在钱包中签名授权…')
+      setStep(i18n.t('useSessionKeyAuthorization.stepSignInWallet'))
       const validUntil = Math.floor(Date.now() / 1000) + SESSION_KEY_VALID_DAYS * 86400
       const acct = walletClient.account ?? userAddress
       setSigning(true)
@@ -138,7 +139,7 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
       }
 
       // 4. 经 Gateway 代理创建会话（引擎 /sessions 需 Bearer token，token 不下发浏览器）。
-      setStep('创建授权会话…')
+      setStep(i18n.t('useSessionKeyAuthorization.stepCreatingSession'))
       const createRes = await fetch(`${gatewayUrl}/api/v1/a2a/session-key/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -163,14 +164,14 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
       }
       if (!createRes.ok) {
         if (createData.errorCode === 'DUPLICATE_SESSION') {
-          throw new Error('已存在活动授权（重复会话）——无需重复授权，或等现有授权到期后重试')
+          throw new Error(i18n.t('useSessionKeyAuthorization.duplicateSession'))
         }
-        throw new Error(createData.message || '创建会话失败')
+        throw new Error(createData.message || i18n.t('useSessionKeyAuthorization.createFailed'))
       }
       const createdAddress = createData.data?.sessionAddress || sessionAddressLocal
 
       // 5. 一次性 fund sessionAddress（预算 + gas 储备，+10% margin）。
-      setStep('一次性充值 sessionAddress（预算 + 手续费储备）…')
+      setStep(i18n.t('useSessionKeyAuthorization.stepFunding'))
       const budgetWei = BigInt(maxTotal) * WEI_PER_TOKEN
       let gasReserveWei = BigInt(0)
       try {
@@ -195,9 +196,9 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
     } catch (e: any) {
       const msg = String(e?.message || e)
       if (msg.includes('User rejected') || msg.includes('denied') || msg.includes('rejected')) {
-        setError('已取消授权签名')
+        setError(i18n.t('useSessionKeyAuthorization.cancelled'))
       } else if (msg.includes('insufficient funds')) {
-        setError('钱包余额不足，无法完成授权充值')
+        setError(i18n.t('useSessionKeyAuthorization.insufficientFunds'))
       } else {
         setError(msg)
       }

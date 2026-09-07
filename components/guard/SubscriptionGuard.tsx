@@ -20,6 +20,7 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAccount, usePublicClient } from 'wagmi'
 import { AlertCircle, Lock, Loader2, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
@@ -83,6 +84,7 @@ export function SubscriptionGuard({
   fallback,
   subscriber: subscriberOverride,
 }: SubscriptionGuardProps) {
+  const { t } = useTranslation()
   const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
 
@@ -121,12 +123,12 @@ export function SubscriptionGuard({
       })
       setIsValid(result as boolean)
     } catch (err) {
-      setError(err instanceof Error ? err : new Error('Subscription check failed'))
+      setError(err instanceof Error ? err : new Error(t('subscriptionGuard.checkFailed')))
       setIsValid(false)
     } finally {
       setIsLoading(false)
     }
-  }, [subscriber, publicClient, isConnected, agentId])
+  }, [subscriber, publicClient, isConnected, agentId, t])
 
   useEffect(() => {
     checkSubscription()
@@ -156,7 +158,7 @@ export function SubscriptionGuard({
     return (
       <div className="max-w-4xl mx-auto text-center py-20">
         <Loader2 className="w-10 h-10 text-accent-purple animate-spin mx-auto mb-4" />
-        <p className="body text-text-secondary">Checking subscription...</p>
+        <p className="body text-text-secondary">{t('subscriptionGuard.checking')}</p>
       </div>
     )
   }
@@ -165,9 +167,9 @@ export function SubscriptionGuard({
     return (
       <div className="max-w-4xl mx-auto text-center py-20">
         <AlertCircle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" />
-        <h2 className="heading-md mb-3">Connect Wallet Required</h2>
+        <h2 className="heading-md mb-3">{t('subscriptionGuard.connectWalletRequired')}</h2>
         <p className="body text-text-muted mb-6">
-          Connect your wallet to verify your subscription status.
+          {t('subscriptionGuard.connectWalletDesc')}
         </p>
       </div>
     )
@@ -176,9 +178,9 @@ export function SubscriptionGuard({
   return (
     <div className="max-w-4xl mx-auto text-center py-20">
       <Lock className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" />
-      <h2 className="heading-md mb-3">Subscription Required</h2>
+      <h2 className="heading-md mb-3">{t('subscriptionGuard.subscriptionRequired')}</h2>
       <p className="body text-text-muted mb-2">
-        You need an active subscription to access this Agent's content.
+        {t('subscriptionGuard.subscriptionRequiredDesc')}
       </p>
       {error && (
         <p className="text-xs text-red-400/60 mb-6">{error.message}</p>
@@ -188,13 +190,13 @@ export function SubscriptionGuard({
           href={`/marketplace/agent/${agentId}`}
           className="px-6 py-3 rounded-xl bg-accent-purple hover:bg-accent-purple/90 text-white transition-colors flex items-center gap-2"
         >
-          <ExternalLink className="w-4 h-4" /> View Plans
+          <ExternalLink className="w-4 h-4" /> {t('subscriptionGuard.viewPlans')}
         </Link>
         <Link
           href="/marketplace"
           className="px-6 py-3 rounded-xl border border-white/10 hover:bg-white/5 text-text-secondary transition-colors"
         >
-          Browse Marketplace
+          {t('subscriptionGuard.browseMarketplace')}
         </Link>
       </div>
     </div>

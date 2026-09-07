@@ -12,6 +12,7 @@ import {
 } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
+import i18n from '@/lib/i18n'
 
 import { validateAddress } from './contract-address'
 
@@ -155,15 +156,15 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
   const getMetadata = useCallback(async (agentId: number, key: string): Promise<string> => {
     try {
       if (!agentId || agentId <= 0) {
-        throw new Error('无效的 Agent ID')
+        throw new Error(i18n.t('useAgentRegistry.invalidAgentId'))
       }
 
       if (!key || key.trim().length === 0) {
-        throw new Error('元数据键不能为空')
+        throw new Error(i18n.t('useAgentRegistry.metadataKeyRequired'))
       }
 
       if (!publicClient) {
-        throw new Error('Public client not available')
+        throw new Error(i18n.t('useAgentRegistry.publicClientUnavailable'))
       }
 
       const result = await publicClient.readContract({
@@ -255,7 +256,7 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
   const registerAgent = useCallback(async (): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentRegistry.connectWalletFirst'))
       }
 
       setError(null)
@@ -270,7 +271,7 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('注册失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentRegistry.registerFailed'))
       setError(error)
       console.error('Register agent error:', err)
       return undefined
@@ -281,11 +282,11 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
   const registerAgentWithTokenURI = useCallback(async (tokenURI: string): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentRegistry.connectWalletFirst'))
       }
 
       if (!tokenURI || tokenURI.trim().length === 0) {
-        throw new Error('Token URI 不能为空')
+        throw new Error(i18n.t('useAgentRegistry.tokenUriRequired'))
       }
 
       setError(null)
@@ -301,7 +302,7 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('注册失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentRegistry.registerFailed'))
       setError(error)
       console.error('Register agent with tokenURI error:', err)
       return undefined
@@ -315,15 +316,15 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentRegistry.connectWalletFirst'))
       }
 
       if (!tokenURI || tokenURI.trim().length === 0) {
-        throw new Error('Token URI 不能为空')
+        throw new Error(i18n.t('useAgentRegistry.tokenUriRequired'))
       }
 
       if (!metadata || metadata.length === 0) {
-        throw new Error('元数据不能为空')
+        throw new Error(i18n.t('useAgentRegistry.metadataRequired'))
       }
 
       // 修复：使用正确的元组类型
@@ -348,7 +349,7 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('注册失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentRegistry.registerFailed'))
       setError(error)
       console.error('Register agent with metadata error:', err)
       return undefined
@@ -363,15 +364,15 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
   ): Promise<`0x${string}` | undefined> => {
     try {
       if (!isConnected || !address) {
-        throw new Error('请先连接钱包')
+        throw new Error(i18n.t('useAgentRegistry.connectWalletFirst'))
       }
 
       if (!agentId || agentId <= 0) {
-        throw new Error('无效的 Agent ID')
+        throw new Error(i18n.t('useAgentRegistry.invalidAgentId'))
       }
 
       if (!key || key.trim().length === 0) {
-        throw new Error('元数据键不能为空')
+        throw new Error(i18n.t('useAgentRegistry.metadataKeyRequired'))
       }
 
       setError(null)
@@ -388,7 +389,7 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('设置元数据失败')
+      const error = err instanceof Error ? err : new Error(i18n.t('useAgentRegistry.setMetadataFailed'))
       setError(error)
       console.error('Set metadata error:', err)
       return undefined
