@@ -394,7 +394,7 @@ export default function ChatPage() {
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <Link href="/a2a" className="btn-secondary text-xs py-1.5 px-2" title={t('userChat.a2aTasks')}>
+              <Link href="/user/dashboard" className="btn-secondary text-xs py-1.5 px-2" title={t('userChat.a2aTasks')}>
                 <Terminal className="w-3.5 h-3.5" />
               </Link>
               {displayMessages.length > 0 && (

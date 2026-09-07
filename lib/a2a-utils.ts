@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
-// Actora — A2A page shared types, constants & helpers
+// Actora — A2A shared types, constants & helpers
 // ---------------------------------------------------------------------------
-// Extracted from app/a2a/page.tsx (R7 split).
+// Extracted from app/a2a/page.tsx (R7 split); moved to lib/ so the user
+// dashboard can reuse the on-chain A2A task view after /a2a was removed.
 // ---------------------------------------------------------------------------
 
 import { createPublicClient, http } from 'viem'

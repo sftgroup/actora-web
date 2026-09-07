@@ -389,7 +389,7 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
             {!isAwaitingPayment && (
               <div className="flex gap-3">
                 <button onClick={onClose} className="btn-secondary text-sm py-2 flex-1">{t('onchainApprovalModal.close')}</button>
-                <a href="/a2a" className="btn-primary text-sm py-2 flex-1 flex items-center justify-center gap-2">
+                <a href="/user/dashboard" className="btn-primary text-sm py-2 flex-1 flex items-center justify-center gap-2">
                   <ExternalLink className="w-4 h-4" />{t('onchainApprovalModal.viewA2ATasks')}
                 </a>
               </div>

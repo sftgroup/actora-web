@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Brain, Loader2, Check, AlertCircle } from 'lucide-react'
-import type { GatewayTaskStatus } from '@/app/a2a/a2a-utils'
+import type { GatewayTaskStatus } from '@/lib/a2a-utils'
 
 interface CompleteTaskModalProps {
   taskId: number

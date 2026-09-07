@@ -2035,7 +2035,8 @@
     "calls": "calls",
     "chat": "Chat",
     "expires": "Expires {{date}}",
-    "renew": "Renew"
+    "renew": "Renew",
+    "a2aTitle": "On-chain A2A Tasks"
   },
   "userPlans": {
     "title": "Subscription Plans",

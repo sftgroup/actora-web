@@ -2035,7 +2035,8 @@
     "calls": "次调用",
     "chat": "对话",
     "expires": "到期 {{date}}",
-    "renew": "续费"
+    "renew": "续费",
+    "a2aTitle": "上链 A2A 任务"
   },
   "userPlans": {
     "title": "订阅套餐",

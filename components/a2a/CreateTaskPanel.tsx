@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search, ArrowRight, AlertCircle, Loader2, Send, X } from 'lucide-react'
-import { TASK_TYPE_PRESETS, type AgentOption } from '@/app/a2a/a2a-utils'
+import { TASK_TYPE_PRESETS, type AgentOption } from '@/lib/a2a-utils'
 
 interface CreateTaskPanelProps {
   agents: AgentOption[]

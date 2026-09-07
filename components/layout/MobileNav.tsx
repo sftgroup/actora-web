@@ -5,7 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
-import { Menu, X, ShoppingBag, Sparkles, BarChart3, Terminal, MessageSquare, BookOpen, Briefcase } from 'lucide-react'
+import { Menu, X, ShoppingBag, Sparkles, BarChart3, MessageSquare, BookOpen, Briefcase } from 'lucide-react'
 
 export function MobileNav() {
   const [open, setOpen] = useState(false)
@@ -18,7 +18,6 @@ export function MobileNav() {
     { name: t('header.dashboard'), href: '/user/dashboard', icon: BarChart3 },
     { name: t('header.business'), href: '/b', icon: Briefcase },
     { name: t('header.myChats'), href: '/user/chat', icon: MessageSquare },
-    { name: t('header.a2aTasks'), href: '/a2a', icon: Terminal },
     { name: t('header.docs'), href: '/docs/sdk', icon: BookOpen },
   ]
 

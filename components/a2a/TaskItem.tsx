@@ -9,7 +9,7 @@
 
 import { useTranslation } from 'react-i18next'
 import { Clock, RefreshCw, CheckCircle, AlertCircle, Loader2, Check } from 'lucide-react'
-import type { A2ATaskDisplay, GatewayTaskStatus } from '@/app/a2a/a2a-utils'
+import type { A2ATaskDisplay, GatewayTaskStatus } from '@/lib/a2a-utils'
 import { TaskPaymentCard } from '@/components/a2a/TaskPaymentCard'
 
 interface TaskItemProps {
