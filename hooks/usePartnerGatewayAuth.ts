@@ -10,7 +10,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAccount, useWalletClient } from 'wagmi'
+import { useWalletClient } from 'wagmi'
+import { usePocketxWallet } from '@/hooks/usePocketxWallet'
 import { GATEWAY_URL } from '@/lib/gateway'
 
 interface AuthState {
@@ -47,14 +48,28 @@ export interface PartnerContext {
 
 export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
   const intent = opts?.intent ?? 'partner'
-  const { address, isConnected } = useAccount()
+  const pocketx = usePocketxWallet()
   const { data: walletClient } = useWalletClient()
   const [state, setState] = useState<AuthState>({ isLoading: false, error: null })
   const [context, setContext] = useState<PartnerContext | null>(null)
   const tokenRef = useRef<string | null>(null)
 
+  // 钱包来源：MPC 邮箱钱包（PocketX）优先；回退 wagmi 注入钱包（兼容遗留调用）。
+  const address = pocketx.address ?? walletClient?.account?.address ?? null
+  const isConnected = pocketx.isConnected || !!address
+
+  const signMessage = useCallback(async (message: string): Promise<string> => {
+    if (pocketx.isConnected && pocketx.signer) {
+      return pocketx.signer.signMessage(message)
+    }
+    if (walletClient?.account) {
+      return walletClient.signMessage({ account: walletClient.account, message })
+    }
+    throw new Error('No wallet connected')
+  }, [pocketx.isConnected, pocketx.signer, walletClient])
+
   const authenticate = useCallback(async () => {
-    if (!isConnected || !address || !walletClient) {
+    if (!isConnected || !address) {
       setContext(null)
       setState({ isLoading: false, error: null })
       return
@@ -64,10 +79,7 @@ export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
       const challengeRes = await fetch(`${GATEWAY_URL}/api/v1/auth/challenge?address=${address}`)
       const { challenge, timestamp } = await challengeRes.json() as { challenge: string; timestamp: number }
 
-      const signature = await walletClient.signMessage({
-        account: walletClient.account!,
-        message: challenge,
-      })
+      const signature = await signMessage(challenge)
 
       const verifyRes = await fetch(`${GATEWAY_URL}/api/v1/auth/verify`, {
         method: 'POST',
@@ -115,7 +127,7 @@ export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
       })
       setContext(null)
     }
-  }, [isConnected, address, walletClient])
+  }, [isConnected, address, signMessage])
 
   useEffect(() => {
     authenticate()
