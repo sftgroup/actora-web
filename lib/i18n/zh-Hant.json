@@ -898,7 +898,12 @@
     "tabMyAgents": "我的 Agent",
     "tabSchedules": "定時任務",
     "tabSubscriptions": "訂閱",
-    "walletLink": "Agent 錢包"
+    "walletLink": "Agent 錢包",
+    "sectionMarketDesc": "瀏覽並探索 Agent",
+    "sectionMyDesc": "管理你擁有的 Agent",
+    "sectionChatDesc": "與你的 Agent 對話",
+    "sectionSchedulesDesc": "自動化定時任務",
+    "sectionSubsDesc": "管理訂閱與帳單"
   },
   "docsSdk": {
     "alwaysReflects": "始終反映最新的",

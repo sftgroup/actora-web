@@ -1327,7 +1327,12 @@
     "tabMyAgents": "My Agents",
     "tabSchedules": "Schedules",
     "tabSubscriptions": "Subscriptions",
-    "walletLink": "Agent Wallet"
+    "walletLink": "Agent Wallet",
+    "sectionMarketDesc": "Browse and discover agents",
+    "sectionMyDesc": "Manage agents you own",
+    "sectionChatDesc": "Chat with your agents",
+    "sectionSchedulesDesc": "Automate recurring tasks",
+    "sectionSubsDesc": "Manage subscriptions and billing"
   },
   "searchFilters": {
     "availablePricingTypes": "Available pricing types: {{types}}",
