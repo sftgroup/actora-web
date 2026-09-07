@@ -2024,7 +2024,18 @@
     "agentNumber": "智能体 #{id}",
     "activeSubs": "活跃订阅",
     "totalCalls": "总调用",
-    "totalSpent": "总支出"
+    "totalSpent": "总支出",
+    "title": "用户仪表板",
+    "plans": "套餐",
+    "schedules": "定时任务",
+    "settings": "设置",
+    "explore": "探索市场",
+    "active": "活跃",
+    "expired": "已过期",
+    "calls": "次调用",
+    "chat": "对话",
+    "expires": "到期 {{date}}",
+    "renew": "续费"
   },
   "userPlans": {
     "title": "订阅套餐",

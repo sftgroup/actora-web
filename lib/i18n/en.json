@@ -2024,7 +2024,18 @@
     "agentNumber": "Agent #{id}",
     "activeSubs": "Active Subs",
     "totalCalls": "Total Calls",
-    "totalSpent": "Total Spent"
+    "totalSpent": "Total Spent",
+    "title": "User Dashboard",
+    "plans": "Plans",
+    "schedules": "Schedules",
+    "settings": "Settings",
+    "explore": "Explore",
+    "active": "Active",
+    "expired": "Expired",
+    "calls": "calls",
+    "chat": "Chat",
+    "expires": "Expires {{date}}",
+    "renew": "Renew"
   },
   "userPlans": {
     "title": "Subscription Plans",
