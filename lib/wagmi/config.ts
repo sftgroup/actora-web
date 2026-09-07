@@ -1,5 +1,5 @@
 import { createConfig, http } from 'wagmi'
-import { injected, metaMask, walletConnect } from 'wagmi/connectors'
+import { injected, metaMask, walletConnect, coinbaseWallet, safe } from 'wagmi/connectors'
 import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
 
 // 全链路统一取值：env 可覆盖，fallback 为生产默认值（链配置唯一来源）。
@@ -44,11 +44,13 @@ export const KNOWN_TOKEN_META: Record<string, { symbol: string; decimals: number
 export const config = createConfig({
   chains: [oxaChain],
   connectors: [
-    injected(),
     metaMask(),
+    injected(),
+    coinbaseWallet({ appName: 'Actora' }),
     walletConnect({
       projectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || 'demo-project-id',
     }),
+    safe(),
   ],
   transports: {
     [oxaChain.id]: http(RPC_URL),
