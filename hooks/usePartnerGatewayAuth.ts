@@ -14,6 +14,25 @@ import { useWalletClient } from 'wagmi'
 import { usePocketxWallet } from '@/hooks/usePocketxWallet'
 import { GATEWAY_URL } from '@/lib/gateway'
 
+// 认证 token 持久化（按 intent+address 区分）：刷新页面时复用，避免每次重新签名
+const TOKEN_KEY = (intent: string, addr: string) => `actora_gateway_token_${intent}_${addr.toLowerCase()}`
+
+function getStoredToken(intent: string, addr: string): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY(intent, addr))
+  } catch {
+    return null
+  }
+}
+
+function storeToken(intent: string, addr: string, token: string) {
+  try {
+    window.localStorage.setItem(TOKEN_KEY(intent, addr), token)
+  } catch {
+    /* ignore */
+  }
+}
+
 interface AuthState {
   isLoading: boolean
   error: string | null
@@ -68,12 +87,45 @@ export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
     throw new Error('No wallet connected')
   }, [pocketx.isConnected, pocketx.signer, walletClient])
 
-  const authenticate = useCallback(async () => {
+  const authenticate = useCallback(async (force = false) => {
     if (!isConnected || !address) {
       setContext(null)
       setState({ isLoading: false, error: null })
       return
     }
+
+    // 复用已持久化 token（同一钱包地址）：校验通过则直接恢复会话，不再弹签名
+    if (!force) {
+      const stored = getStoredToken(intent, address)
+      if (stored) {
+        try {
+          const detailRes = await fetch(`${GATEWAY_URL}/api/v1/tenant/me`, {
+            headers: { Authorization: `Bearer ${stored}` },
+          })
+          if (detailRes.ok) {
+            const detail = await detailRes.json() as {
+              tenant: PartnerContext['tenant']
+              plan: PartnerPlan | null
+              usage_today?: { total_tokens: number; total_tool_calls: number }
+            }
+            tokenRef.current = stored
+            setContext({
+              accessToken: stored,
+              tenant: detail.tenant,
+              plan: detail.plan ?? null,
+              usageToday: detail.usage_today ?? { total_tokens: 0, total_tool_calls: 0 },
+              apiKey: null,
+              isNew: false,
+            })
+            setState({ isLoading: false, error: null })
+            return
+          }
+        } catch {
+          /* token 校验失败则走完整签名流程 */
+        }
+      }
+    }
+
     setState({ isLoading: true, error: null })
     try {
       const challengeRes = await fetch(`${GATEWAY_URL}/api/v1/auth/challenge?address=${address}`)
@@ -102,6 +154,7 @@ export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
       if (!verifyRes.ok) throw new Error(data.error || 'B-end sign-in failed')
 
       tokenRef.current = data.access_token
+      storeToken(intent, address, data.access_token)
 
       const detailRes = await fetch(`${GATEWAY_URL}/api/v1/tenant/me`, {
         headers: { Authorization: `Bearer ${data.access_token}` },
@@ -127,7 +180,7 @@ export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
       })
       setContext(null)
     }
-  }, [isConnected, address, signMessage])
+  }, [intent, isConnected, address, signMessage])
 
   useEffect(() => {
     authenticate()

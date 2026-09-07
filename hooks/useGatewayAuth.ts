@@ -14,6 +14,25 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useWalletClient, useAccount } from 'wagmi'
 import { useOptionalPocketxWallet } from '@/hooks/usePocketxWallet'
 
+// 认证 token 持久化（按地址区分）：刷新页面时复用，避免每次重新签名
+const C_TOKEN_KEY = (addr: string) => `actora_gateway_token_c_${addr.toLowerCase()}`
+
+function getStoredCToken(addr: string): string | null {
+  try {
+    return window.localStorage.getItem(C_TOKEN_KEY(addr))
+  } catch {
+    return null
+  }
+}
+
+function storeCToken(addr: string, token: string) {
+  try {
+    window.localStorage.setItem(C_TOKEN_KEY(addr), token)
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 外部签名器契约（PocketX MPC 钱包等非 wagmi 签名来源） */
 export interface ExternalSigner {
   address: string | null
@@ -105,7 +124,7 @@ export function useGatewayAuth(
   const expiringRef = useRef(false)
   const authInFlightRef = useRef(false)
 
-  const authenticate = useCallback(async () => {
+  const authenticate = useCallback(async (force = false) => {
     // wagmi 路径需要 walletClient；外部签名器路径需要 signMessage
     if (!gatewayUrl || !signerConnected || !signerAddress || (useExternal ? !signMessage : !walletClient)) {
       setState({ accessToken: null, isLoading: false, error: null, isAuthenticated: false })
@@ -121,6 +140,39 @@ export function useGatewayAuth(
     // Only the first in-flight attempt runs; later calls during that window are no-ops.
     if (authInFlightRef.current) return
     authInFlightRef.current = true
+
+    // 复用已持久化 token（同一钱包地址）：校验通过则直接恢复会话，不再弹签名
+    if (!force) {
+      const stored = getStoredCToken(signerAddress)
+      if (stored) {
+        try {
+          const detailRes = await fetch(`${gatewayUrl}/api/v1/tenant/me`, {
+            headers: { Authorization: `Bearer ${stored}` },
+          })
+          if (detailRes.ok) {
+            const detail = await detailRes.json() as {
+              tenant: TenantInfo
+              plan: PlanInfo | null
+              own_keys: OwnKeyInfo[]
+              usage_today: { total_tokens: number; total_tool_calls: number }
+            }
+            tokenRef.current = stored
+            setContext({
+              accessToken: stored,
+              tenant: detail.tenant,
+              plan: detail.plan,
+              ownKeys: detail.own_keys || [],
+              usageToday: detail.usage_today || { total_tokens: 0, total_tool_calls: 0 },
+            })
+            setState({ accessToken: stored, isLoading: false, error: null, isAuthenticated: true })
+            authInFlightRef.current = false
+            return
+          }
+        } catch {
+          /* token 校验失败则走完整签名流程 */
+        }
+      }
+    }
 
     setState(prev => ({ ...prev, isLoading: true, error: null }))
 
@@ -154,6 +206,7 @@ export function useGatewayAuth(
       if (!verifyRes.ok) throw new Error((data as unknown as { error: string }).error)
 
       tokenRef.current = data.access_token
+      storeCToken(signerAddress, data.access_token)
 
       const detailRes = await fetch(`${gatewayUrl}/api/v1/tenant/me`, {
         headers: { Authorization: `Bearer ${data.access_token}` },
