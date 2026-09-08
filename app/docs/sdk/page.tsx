@@ -7,6 +7,7 @@ import fs from 'fs'
 import path from 'path'
 import { marked } from 'marked'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { DocToc, DocTocItem } from '@/components/docs/DocToc'
 import i18n from '@/lib/i18n'
 
 // Re-read the README on every request so users always see the latest content
@@ -21,20 +22,43 @@ export default function SdkDocsPage() {
     content = i18n.t('docsSdk.readmeNotFound')
   }
 
+  // Build a table of contents (h2/h3) and inject stable anchor ids into the
+  // headings while rendering, using the same Slugger marked would use so the
+  // TOC links always match the emitted ids.
+  const toc: DocTocItem[] = []
+  const renderer = new marked.Renderer()
+  renderer.heading = (text, level, raw, slugger) => {
+    const id = slugger.slug(raw)
+    if (level === 2 || level === 3) {
+      toc.push({ id, text: text.replace(/<[^>]*>/g, ''), level })
+    }
+    return `<h${level} id="${id}">${text}</h${level}>`
+  }
+
   // The README is first-party content, safe to render as trusted HTML
-  const html = marked.parse(content) as string
+  const html = marked.parse(content, { renderer }) as string
 
   return (
     <AppLayout>
-      <div className="max-w-4xl mx-auto py-8 px-6">
-        <div className="mb-6">
-          <h1 className="heading-md">{i18n.t('docsSdk.title')}</h1>
-          <p className="body text-text-secondary mt-1">
-            {i18n.t('docsSdk.renderedLiveFrom')} <code className="text-[13px] bg-bg-card px-1.5 py-0.5 rounded">sdk/README.md</code> {i18n.t('docsSdk.alwaysReflects')} {i18n.t('docsSdk.fullSource')}{' '}
-            <a href="https://github.com/sftgroup/Agentx/tree/main/sdk" className="text-accent-purple hover:underline" target="_blank" rel="noreferrer">{i18n.t('docsSdk.github')}</a>
-          </p>
+      <div className="py-8 px-4 sm:px-6">
+        <div className="flex gap-10">
+          <article className="min-w-0 flex-1">
+            <div className="mb-6">
+              <h1 className="heading-md">{i18n.t('docsSdk.title')}</h1>
+              <p className="body text-text-secondary mt-1">
+                {i18n.t('docsSdk.renderedLiveFrom')} <code className="text-[13px] bg-bg-card px-1.5 py-0.5 rounded">sdk/README.md</code> {i18n.t('docsSdk.alwaysReflects')} {i18n.t('docsSdk.fullSource')}{' '}
+                <a href="https://github.com/sftgroup/Agentx/tree/main/sdk" className="text-accent-purple hover:underline" target="_blank" rel="noreferrer">{i18n.t('docsSdk.github')}</a>
+              </p>
+            </div>
+            <div className="glass-card p-6 md:p-10">
+              <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+            </div>
+          </article>
+
+          <aside className="hidden w-60 shrink-0 xl:block">
+            <DocToc items={toc} />
+          </aside>
         </div>
-        <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
       </div>
     </AppLayout>
   )

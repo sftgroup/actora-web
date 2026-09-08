@@ -103,7 +103,16 @@
 }
 
 /* ── Markdown docs (app/docs) ─────────────────────────── */
+/* 偏移基准：Header 高度变更时只需改 --header-h，TOC 相关偏移自动跟随 */
+:root {
+  --header-h: 4rem;    /* Header.tsx h-16 = 64px */
+  --toc-offset: calc(var(--header-h) + 2rem); /* TOC sticky 顶部偏移 = 96px */
+}
 .markdown-body { @apply text-[15px] leading-relaxed text-text-secondary; }
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 { scroll-margin-top: var(--toc-offset); }
 .markdown-body h1 { @apply text-2xl font-semibold text-text-primary mb-4 pt-2; }
 .markdown-body h2 {
   @apply text-xl font-semibold text-text-primary mt-10 mb-3 pb-2 border-b border-border/60;

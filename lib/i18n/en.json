@@ -982,7 +982,8 @@
     "renderedLiveFrom": "Rendered live from",
     "alwaysReflects": "Always reflects the",
     "fullSource": "full source",
-    "github": "GitHub"
+    "github": "GitHub",
+    "onThisPage": "On this page"
   },
   "language": "Language",
   "agentCardForm": {
