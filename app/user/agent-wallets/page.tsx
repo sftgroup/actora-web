@@ -192,6 +192,7 @@ export default function AgentWalletsPage() {
         {userAddress && (
           <AgentWalletSessionKeyCard
             userAddress={userAddress}
+            accessToken={accessToken}
             onChanged={() => reload()}
           />
         )}

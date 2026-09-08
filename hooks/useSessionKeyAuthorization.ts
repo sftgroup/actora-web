@@ -47,13 +47,15 @@ const GAS_PER_TX = BigInt(21000) // EOA 原生转账 data=0x
 export interface UseSessionKeyAuthorizationOptions {
   gatewayUrl: string
   userAddress?: string
+  /** 登录用户 access_token（JWT），用于带鉴权的 status 查询（/billing/balance）。 */
+  accessToken?: string | null
   /** contracts 白名单收款地址；缺省取 /session-key/info 返回的 payTo。 */
   payTo?: string
   /** 提供单次任务价（wei）时按 ceil(budget/price) 估算 gas 储备次数；缺省固定 10 次。 */
   priceWei?: string
 }
 
-export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: payToProp, priceWei }: UseSessionKeyAuthorizationOptions) {
+export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToken, payTo: payToProp, priceWei }: UseSessionKeyAuthorizationOptions) {
   const { data: walletClient } = useWalletClient()
 
   const [info, setInfo] = useState<SessionKeyInfo | null>(null)
@@ -71,13 +73,16 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
       setInfo(d)
       if (d.enabled && userAddress) {
         const s = await fetch(`${gatewayUrl}/api/v1/billing/balance`, {
-          headers: { 'X-End-User-Id': userAddress },
+          headers: {
+            'X-End-User-Id': userAddress,
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
         })
         const b = (await s.json()) as { sessionKey?: SessionKeyStatus }
         if (b.sessionKey) setStatus(b.sessionKey)
       }
     } catch { /* 能力未启用或网络异常 → 保持隐藏 */ }
-  }, [gatewayUrl, userAddress])
+  }, [gatewayUrl, userAddress, accessToken])
 
   useEffect(() => { refresh() }, [refresh])
 

@@ -22,13 +22,14 @@ import { SESSION_KEY_VALID_DAYS, revokeSessionKey, useSessionKeyAuthorization } 
 import { SessionKeyBudgetPicker } from '@/components/a2a/SessionKeyBudgetPicker'
 import { GATEWAY_URL } from '@/lib/gateway'
 
-export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
+export function AgentWalletSessionKeyCard({ userAddress, accessToken, onChanged }: {
   userAddress?: `0x${string}`
+  accessToken?: string | null
   onChanged?: () => void
 }) {
   const { t } = useTranslation()
   const { info, status, busy, signing, step, error, walletClient, authorize } =
-    useSessionKeyAuthorization({ gatewayUrl: GATEWAY_URL, userAddress })
+    useSessionKeyAuthorization({ gatewayUrl: GATEWAY_URL, userAddress, accessToken })
 
   const [budget, setBudget] = useState<number>(10)
   const [customBudget, setCustomBudget] = useState<string>('')
