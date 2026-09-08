@@ -25,6 +25,8 @@ export interface SessionKeyInfo {
   baseUrl: string
   /** x402-pay 白名单收款地址（/session-key/info 返回；供通用授权取用）。 */
   payTo?: string
+  /** infraX「撤销时余额退回主钱包」是否已交付；false 时前端禁用「撤销并提取」。 */
+  balanceReturnEnabled?: boolean
 }
 
 export interface SessionKeyStatus {
@@ -214,5 +216,34 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo: pay
     authorize, refresh,
     // 供组件在授权之外的附加步骤（如任务卡 retry）复用同一套状态。
     setStep, setError, setBusy,
+  }
+}
+
+export interface SessionKeyRevokeResult {
+  revoked: boolean
+  refundAmount?: string
+  refundTxHash?: string
+  unsupported?: boolean
+}
+
+/**
+ * 撤销用户当前 active 的 x402-pay Session Key 并提取余额。
+ * 需已配置网关 revoke 端点；引擎未交付余额退回（info.balanceReturnEnabled=false）时
+ * 网关返回 409 → unsupported=true，调用方可据此禁用按钮。成功返回是否为撤销 + 退回结果。
+ */
+export async function revokeSessionKey(gatewayUrl: string, userAddress: string): Promise<SessionKeyRevokeResult | null> {
+  try {
+    const res = await fetch(`${gatewayUrl}/api/v1/a2a/session-key/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userAddress }),
+    })
+    const data = (await res.json().catch(() => ({}))) as SessionKeyRevokeResult & { error?: string; errorCode?: string }
+    if (!res.ok) {
+      return data?.errorCode === 'BALANCE_RETURN_UNSUPPORTED' ? { revoked: false, unsupported: true } : null
+    }
+    return { revoked: Boolean(data.revoked), ...(data.refundAmount ? { refundAmount: data.refundAmount } : {}), ...(data.refundTxHash ? { refundTxHash: data.refundTxHash } : {}) }
+  } catch {
+    return null
   }
 }

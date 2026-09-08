@@ -1760,7 +1760,14 @@
     "processing": "Processing...",
     "signHint": "One-time signature to authorize the top-up budget (incl. fee reserve); signing needs a connected wallet and the funds come from your connected wallet.",
     "title": "Confirmation-free Auto-pay",
-    "used": "· Used {{amount}} OXA"
+    "used": "· Used {{amount}} OXA",
+    "revokeAndWithdraw": "Revoke & Withdraw balance",
+    "revokeDisabledHint": "Balance return pending infraX support; revoking now would lock the balance, so it’s disabled",
+    "revokeProcessing": "Revoking...",
+    "revokeSuccess": "Session revoked, {{amount}} OXA returned",
+    "revokeSuccessNoRefund": "Session revoked",
+    "revokeFailed": "Revocation failed, please retry later",
+    "revokeConfirm": "Revoking makes this Session Key immediately inactive; any unconsumed balance will be returned to your original connected wallet. Continue?"
   },
   "applyWalletModal": {
     "applyFailed": "Apply failed",

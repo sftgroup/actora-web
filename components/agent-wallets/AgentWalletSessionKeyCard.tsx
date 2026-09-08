@@ -17,8 +17,8 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, KeyRound, AlertCircle, ShieldCheck, Zap, Wallet } from 'lucide-react'
-import { SESSION_KEY_VALID_DAYS, useSessionKeyAuthorization } from '@/hooks/useSessionKeyAuthorization'
+import { Loader2, KeyRound, AlertCircle, ShieldCheck, Zap, Wallet, Trash2 } from 'lucide-react'
+import { SESSION_KEY_VALID_DAYS, revokeSessionKey, useSessionKeyAuthorization } from '@/hooks/useSessionKeyAuthorization'
 import { SessionKeyBudgetPicker } from '@/components/a2a/SessionKeyBudgetPicker'
 import { GATEWAY_URL } from '@/lib/gateway'
 
@@ -33,6 +33,9 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
   const [budget, setBudget] = useState<number>(10)
   const [customBudget, setCustomBudget] = useState<string>('')
   const [done, setDone] = useState(false)
+  // 「撤销并提取」状态：revokeMsg 用于展示撤销结果 / 失败。
+  const [revoking, setRevoking] = useState(false)
+  const [revokeMsg, setRevokeMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const handleAuthorize = async () => {
     const maxTotal = customBudget.trim() !== '' ? Math.max(1, Math.floor(Number(customBudget) || 0)) : budget
@@ -40,6 +43,34 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
     if (!address) return
     setDone(true)
     onChanged?.()
+  }
+
+  // 撤销并提取余额。infraX 未交付退回（balanceReturnEnabled=false）时网关返回 409，
+  // central 逻辑在按钮级已禁用，此处兜底。
+  const handleRevoke = async () => {
+    if (!userAddress) return
+    if (!window.confirm(t('agentWalletSessionKeyCard.revokeConfirm'))) return
+    setRevoking(true)
+    setRevokeMsg(null)
+    try {
+      const result = await revokeSessionKey(GATEWAY_URL, userAddress)
+      if (!result || !result.revoked) {
+        setRevokeMsg({ ok: false, text: t('agentWalletSessionKeyCard.revokeFailed') })
+        return
+      }
+      const amount = result.refundAmount
+        ? (BigInt(result.refundAmount) / (BigInt(10) ** BigInt(18))).toString()
+        : undefined
+      setRevokeMsg({
+        ok: true,
+        text: amount ? t('agentWalletSessionKeyCard.revokeSuccess', { amount }) : t('agentWalletSessionKeyCard.revokeSuccessNoRefund'),
+      })
+      onChanged?.()
+    } catch {
+      setRevokeMsg({ ok: false, text: t('agentWalletSessionKeyCard.revokeFailed') })
+    } finally {
+      setRevoking(false)
+    }
   }
 
   if (!info?.enabled) return null
@@ -78,6 +109,17 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
             <span className="font-mono text-text-primary">{status!.maxTotal} OXA</span>
           </div>
           <div className="text-[10px] text-text-muted">{t('agentWalletSessionKeyCard.alreadyAutoHint')}</div>
+          {revokeMsg && (
+            <div className={`rounded-lg text-xs p-2 flex items-start gap-1.5 ${revokeMsg.ok ? 'bg-green-400/10 text-green-400' : 'bg-red-400/10 text-red-400'}`}>
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {revokeMsg.text}
+            </div>
+          )}
+          <button onClick={handleRevoke} disabled={revoking || !userAddress || !info?.balanceReturnEnabled}
+            title={!info?.balanceReturnEnabled ? t('agentWalletSessionKeyCard.revokeDisabledHint') : undefined}
+            className="rounded-lg border border-red-400/30 text-red-400 text-xs font-medium py-2 w-full flex items-center justify-center gap-1.5 transition-all hover:bg-red-400/10 disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed">
+            {revoking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+            {revoking ? t('agentWalletSessionKeyCard.revokeProcessing') : t('agentWalletSessionKeyCard.revokeAndWithdraw')}
+          </button>
         </div>
       ) : (
         <div className="space-y-2">

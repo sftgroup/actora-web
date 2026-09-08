@@ -1760,7 +1760,14 @@
     "processing": "处理中…",
     "signHint": "一次性签名授权充值预算（含手续费储备）；签名需连接钱包，充值资金来自你的连接钱包。",
     "title": "免确认自动代付",
-    "used": "· 已用 {{amount}} OXA"
+    "used": "· 已用 {{amount}} OXA",
+    "revokeAndWithdraw": "撤销并提取余额",
+    "revokeDisabledHint": "余额退回待 infraX 支持；此时撤销会锁定余额，已禁用",
+    "revokeProcessing": "撤销中…",
+    "revokeSuccess": "会话已撤销并退回 {{amount}} OXA",
+    "revokeSuccessNoRefund": "会话已撤销",
+    "revokeFailed": "撤销失败，请稍后重试",
+    "revokeConfirm": "撤销后该 Session Key 立即失效，未消费余额将退回你的原连接钱包，确定继续？"
   },
   "applyWalletModal": {
     "applyFailed": "申请失败",

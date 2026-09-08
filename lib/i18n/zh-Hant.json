@@ -1760,7 +1760,14 @@
     "processing": "處理中…",
     "signHint": "一次性簽名授權儲值預算（含手續費儲備）；簽名需連接錢包，儲值資金來自你的連接錢包。",
     "title": "免確認自動代付",
-    "used": "· 已用 {{amount}} OXA"
+    "used": "· 已用 {{amount}} OXA",
+    "revokeAndWithdraw": "撤銷並提取餘額",
+    "revokeDisabledHint": "餘額退回待 infraX 支援；此時撤銷會鎖定餘額，已禁用",
+    "revokeProcessing": "撤銷中…",
+    "revokeSuccess": "會話已撤銷並退回 {{amount}} OXA",
+    "revokeSuccessNoRefund": "會話已撤銷",
+    "revokeFailed": "撤銷失敗，請稍後重試",
+    "revokeConfirm": "撤銷後該 Session Key 立即失效，未消費餘額將退回你的原連接錢包，確定繼續？"
   },
   "applyWalletModal": {
     "applyFailed": "申請失敗",
