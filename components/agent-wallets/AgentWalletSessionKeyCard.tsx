@@ -17,7 +17,7 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, KeyRound, AlertCircle, ShieldCheck } from 'lucide-react'
+import { Loader2, KeyRound, AlertCircle, ShieldCheck, Zap, Wallet } from 'lucide-react'
 import { SESSION_KEY_VALID_DAYS, useSessionKeyAuthorization } from '@/hooks/useSessionKeyAuthorization'
 import { SessionKeyBudgetPicker } from '@/components/a2a/SessionKeyBudgetPicker'
 import { GATEWAY_URL } from '@/lib/gateway'
@@ -81,17 +81,23 @@ export function AgentWalletSessionKeyCard({ userAddress, onChanged }: {
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] text-text-muted flex-wrap">
-            {t('agentWalletSessionKeyCard.budgetHint')}
+          <div className="flex items-center justify-between gap-2 text-[11px] text-text-muted flex-wrap">
+            <span className="flex items-center gap-1.5">
+              <Zap className="w-3 h-3 text-accent-cyan" /> {t('agentWalletSessionKeyCard.budgetHint')}
+            </span>
+            <span className="font-mono text-accent-cyan">
+              {String(customBudget.trim() !== '' ? Math.max(1, Math.floor(Number(customBudget) || 0)) : budget)} OXA
+            </span>
           </div>
           <SessionKeyBudgetPicker budget={budget} customBudget={customBudget} onBudget={setBudget} onCustom={setCustomBudget} />
           <button onClick={handleAuthorize} disabled={busy || signing || !walletClient || !userAddress}
-            className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">
-            {(busy || signing) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+            className="rounded-xl bg-gradient-to-r from-accent-cyan to-accent-purple text-white text-sm font-semibold py-2.5 w-full flex items-center justify-center gap-2 transition-all hover:opacity-90 hover:shadow-lg hover:shadow-accent-purple/20 active:scale-[0.98] disabled:opacity-50 disabled:hover:opacity-50 disabled:hover:shadow-none disabled:active:scale-100">
+            {(busy || signing) ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
             {busy || signing ? (step || t('agentWalletSessionKeyCard.processing')) : t('agentWalletSessionKeyCard.authorizeAndFund')}
           </button>
-          <div className="text-[10px] text-text-muted leading-relaxed">
-            {t('agentWalletSessionKeyCard.signHint')}
+          <div className="text-[10px] text-text-muted leading-relaxed flex items-start gap-1">
+            <Wallet className="w-3 h-3 shrink-0 mt-0.5 text-accent-cyan" />
+            <span>{t('agentWalletSessionKeyCard.signHint')}</span>
           </div>
         </div>
       )}
