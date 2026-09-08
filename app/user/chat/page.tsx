@@ -230,8 +230,8 @@ export default function MyChatsPage() {
             </h1>
             <p className="body text-text-secondary mt-1">{t('userChatPage.subtitle')}</p>
           </div>
-          <Link href="/marketplace" className="btn-primary text-sm py-2">
-            <Brain className="w-4 h-4" /> {t('userChatPage.browseMarketplace')}
+          <Link href="/marketplace" className="btn-primary text-sm py-2 whitespace-nowrap">
+            <Brain className="w-4 h-4 shrink-0" /> {t('userChatPage.browseMarketplace')}
           </Link>
         </div>
 
@@ -254,7 +254,7 @@ export default function MyChatsPage() {
                   <Brain className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
                   <h3 className="font-semibold mb-1">{t('userChatPage.emptyOwned')}</h3>
                   <p className="body text-text-muted mb-4">{t('userChatPage.emptyOwnedHint')}</p>
-                  <Link href="/studio" className="btn-primary text-sm inline-block"><Plus className="w-4 h-4" /> {t('userChatPage.createAgent')}</Link>
+                  <Link href="/studio" className="btn-primary text-sm inline-block whitespace-nowrap"><Plus className="w-4 h-4" /> {t('userChatPage.createAgent')}</Link>
                 </div>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -423,7 +423,7 @@ export default function MyChatsPage() {
                   <Brain className="w-12 h-12 text-text-muted mx-auto mb-3 opacity-30" />
                   <h3 className="font-semibold mb-1">{t('userChatPage.empty')}</h3>
                   <p className="body text-text-muted mb-4">{t('userChatPage.emptyHint')}</p>
-                  <Link href="/marketplace" className="btn-primary text-sm inline-block"><Brain className="w-4 h-4" /> {t('userChatPage.browseMarketplace')}</Link>
+                  <Link href="/marketplace" className="btn-primary text-sm inline-block whitespace-nowrap"><Brain className="w-4 h-4" /> {t('userChatPage.browseMarketplace')}</Link>
                 </div>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
