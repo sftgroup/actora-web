@@ -21,6 +21,8 @@ interface SubscriptionPlanCardProps {
 export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
   const { t } = useTranslation()
   const planDeactivated = isPlanDeactivated(plan)
+  // v2 链上计划用 payToken（原生币=ZERO_ADDRESS）；v1 计划回退到 token 字段。
+  const payToken = plan.payToken ?? plan.token ?? ZERO_ADDRESS
 
   return (
     <div
@@ -61,7 +63,7 @@ export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
         <div className="flex justify-between items-center">
           <span className="text-sm text-gray-600">{t('subscriptionPlanCard.price')}</span>
           <span className="font-semibold">
-            {formatPrice(plan.price, plan.token ?? ZERO_ADDRESS)}
+            {formatPrice(plan.price, payToken)}
           </span>
         </div>
         <div className="flex justify-between items-center">
@@ -73,7 +75,7 @@ export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
         <div className="flex justify-between items-center">
           <span className="text-sm text-gray-600">{t('subscriptionPlanCard.token')}</span>
           <span className="text-sm">
-            {getTokenSymbol(plan.token ?? ZERO_ADDRESS)}
+            {getTokenSymbol(payToken)}
           </span>
         </div>
         <div className="flex justify-between items-center">

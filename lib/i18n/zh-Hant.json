@@ -858,6 +858,7 @@
   "subscriptionManager": {
     "selectAgentPrompt": "請選擇Agent",
     "connectWalletPrompt": "請先連接錢包",
+    "chain": "鏈：",
     "title": "訂閱管理",
     "subtitle": "建立和管理Agent訂閱計畫",
     "confirmingTx": "交易確認中...",

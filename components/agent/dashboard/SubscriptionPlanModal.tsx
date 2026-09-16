@@ -7,8 +7,8 @@ import { CheckCircle, Plus } from 'lucide-react'
 import { BillingPeriod } from '../hooks/useSubscription'
 import {
   BILLING_PERIODS,
-  TOKENS,
   type PlanFormData,
+  type TokenOption,
   type ValidationResult
 } from './subscription-utils'
 
@@ -21,6 +21,8 @@ interface SubscriptionPlanModalProps {
   isConfirmed: boolean
   isFormLoading: boolean
   isFormDisabled: boolean
+  /** 当前链可选的计价币种（原生币 + USDT/USDC），由父组件按链传入 */
+  tokens: TokenOption[]
   onSubmit: (e: React.FormEvent) => void
   onCancel: () => void
 }
@@ -34,6 +36,7 @@ export function SubscriptionPlanModal({
   isConfirmed,
   isFormLoading,
   isFormDisabled,
+  tokens,
   onSubmit,
   onCancel
 }: SubscriptionPlanModalProps) {
@@ -105,7 +108,7 @@ export function SubscriptionPlanModal({
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   disabled={isFormLoading}
                 >
-                  {TOKENS.map(token => (
+                  {tokens.map(token => (
                     <option key={token.value} value={token.value}>
                       {token.label}
                     </option>

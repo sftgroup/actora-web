@@ -20,21 +20,34 @@ import {
 } from 'lucide-react'
 import {
   useSubscription,
-  BillingPeriod
+  BillingPeriod,
+  type SubscriptionChain
 } from '../hooks/useSubscription'
 import { useOnChainAgentRegistry as useAgentRegistry } from '../hooks/useAgentRegistry'
 import {
   validateForm,
+  getTokensForChain,
+  resolveTokenMeta,
   type PlanFormData,
   type ValidationResult
 } from './subscription-utils'
 import { SubscriptionPlanCard } from './SubscriptionPlanCard'
 import { SubscriptionPlanModal } from './SubscriptionPlanModal'
 import { ZERO_ADDRESS } from '../hooks/contract-address'
+import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
+
+/** 链显示名（与市场页链过滤一致，不引入 i18n） */
+const CHAIN_NAMES: Record<SubscriptionChain, string> = {
+  oxachain: 'OxaChain',
+  bsc: 'BNB Chain',
+  ethereum: 'Ethereum',
+  base: 'Base',
+}
 
 export function SubscriptionManager() {
   const { t } = useTranslation()
   const { address, isConnected } = useAccount()
+  const [chain, setChain] = useState<SubscriptionChain>('oxachain')
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null)
   const [showPlanForm, setShowPlanForm] = useState(false)
   const [formData, setFormData] = useState<PlanFormData>({
@@ -61,7 +74,14 @@ export function SubscriptionManager() {
     resetState
   } = useSubscription()
 
-  const { userAgents } = useAgentRegistry()
+  const { userAgents } = useAgentRegistry(chain)
+
+  // 切链：重置已选 agent 与表单（agent id 是链内自增的，跨链无意义）
+  useEffect(() => {
+    setSelectedAgentId(null)
+    setFormData(prev => ({ ...prev, token: ZERO_ADDRESS }))
+    resetState()
+  }, [chain])
 
   useEffect(() => {
     if (selectedAgentId) {
@@ -99,8 +119,8 @@ export function SubscriptionManager() {
   const loadData = async () => {
     try {
       if (selectedAgentId) {
-        await getAgentPlans(selectedAgentId)
-        await getAgentSubscriptionStats(selectedAgentId)
+        await getAgentPlans(selectedAgentId, chain)
+        await getAgentSubscriptionStats(selectedAgentId, chain)
       }
     } catch (error) {
       console.error('Failed to load data:', error)
@@ -127,7 +147,11 @@ export function SubscriptionManager() {
     }
 
     try {
-      const priceInWei = BigInt(Math.floor(formData.price * 1e18))
+      // 按所选计价币种的精度换算（原生币 18 / USDT·USDC 6 或 18），
+      // 与链上 createPlan 的 price 单位（最小精度单位）一致。
+      const tokenMeta = resolveTokenMeta(formData.token)
+      const decimals = tokenMeta?.decimals ?? 18
+      const priceInWei = BigInt(Math.floor(formData.price * Math.pow(10, decimals)))
 
       // v2 contract only supports createPlan — no update/deactivate path.
       await createSubscriptionPlan(
@@ -137,7 +161,8 @@ export function SubscriptionManager() {
         formData.token,
         Number(priceInWei),
         formData.billingPeriod,
-        formData.maxUsage
+        formData.maxUsage,
+        chain
       )
     } catch (error) {
       console.error('Failed to save plan:', error)
@@ -202,6 +227,22 @@ export function SubscriptionManager() {
             {t('subscriptionManager.createPlan')}
           </button>
         </div>
+      </div>
+
+      {/* 链选择（多链市场：OxaChain / BNB Chain / Ethereum / Base） */}
+      <div className="flex items-center gap-2">
+        <span className="text-sm text-gray-600 mr-1">{t('subscriptionManager.chain')}</span>
+        {(Object.keys(CHAIN_NAMES) as SubscriptionChain[]).map(c => (
+          <button
+            key={c}
+            onClick={() => setChain(c)}
+            className={`px-3 py-1.5 rounded-full text-sm transition-colors ${
+              chain === c ? 'bg-accent-purple/20 text-accent-purple font-medium' : 'text-text-muted hover:text-text-secondary'
+            }`}
+          >
+            {CHAIN_NAMES[c]}
+          </button>
+        ))}
       </div>
 
       {!isConnected && (
@@ -270,7 +311,7 @@ export function SubscriptionManager() {
                 <DollarSign className="w-8 h-8 text-green-600 mr-3" />
                 <div>
                   <p className="text-sm font-medium text-gray-600">{t('subscriptionManager.totalRevenue')}</p>
-                  <p className="text-2xl font-bold text-gray-900">{totalRevenue.toFixed(4)} ETH</p>
+                  <p className="text-2xl font-bold text-gray-900">{totalRevenue.toFixed(4)} {NATIVE_SYMBOL[chain] || 'OXA'}</p>
                 </div>
               </div>
             </div>
@@ -328,6 +369,7 @@ export function SubscriptionManager() {
           isConfirmed={isConfirmed}
           isFormLoading={isFormLoading}
           isFormDisabled={isFormDisabled}
+          tokens={getTokensForChain(chain)}
           onSubmit={handleSubmitPlan}
           onCancel={handleCancelPlan}
         />

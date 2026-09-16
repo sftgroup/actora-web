@@ -14,12 +14,13 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
 import i18n from '@/lib/i18n'
 
-import { validateAddress } from './contract-address'
-
-const IDENTITY_REGISTRY_ADDRESS = validateAddress(process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS)
+import { IDENTITY_REGISTRY_ADDRESS, CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN } from '@/lib/contract-addresses'
 
 // 完整的 ABI 定义，与智能合约完全匹配
 import { IDENTITY_REGISTRY_ABI } from '@/abis/IdentityRegistry'
+
+/** 受支持的市场链（与网关 chain 白名单 / 前端 wagmi supportedChains 同构） */
+export type AgentChain = 'oxachain' | 'bsc' | 'ethereum' | 'base'
 
 // TypeScript 接口定义
 interface UseAgentRegistryReturn {
@@ -51,9 +52,17 @@ interface UseAgentRegistryReturn {
   resetState: () => void
 }
 
-export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
+export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgentRegistryReturn {
   const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
+
+  // 多链：chain 决定查询哪个 IdentityRegistry + chainId（钱包会切换网络）。
+  // 注意：register/setMetadata 等写操作仍固定在 OxaChain（本 hook 默认链），
+  // 非 OxaChain 的 agent 铸造走 SDK mint（链上 register(tokenURI)），此处仅用于
+  // 仪表盘按链列出用户拥有的 agent。
+  const registryAddress = CHAIN_CONTRACTS[chain]?.identityRegistry ?? IDENTITY_REGISTRY_ADDRESS
+  const chainId = CHAIN_ID_BY_CHAIN[chain] ?? 19505
+  const registryPublicClient = usePublicClient({ chainId })
 
   const [userAgents, setUserAgents] = useState<number[]>([])
   const [currentAgentId, setCurrentAgentId] = useState<number>(0)
@@ -100,8 +109,9 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
     refetch: refetchAgentsQuery,
     error: agentsError,
   } = useReadContract({
-    address: IDENTITY_REGISTRY_ADDRESS,
+    address: registryAddress,
     abi: IDENTITY_REGISTRY_ABI,
+    chainId,
     functionName: 'getAgentsByOwner',
     args: address ? [address] : undefined,
     query: {
@@ -117,8 +127,9 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
     error: currentAgentIdError,
     refetch: refetchCurrentAgentIdQuery,
   } = useReadContract({
-    address: IDENTITY_REGISTRY_ADDRESS,
+    address: registryAddress,
     abi: IDENTITY_REGISTRY_ABI,
+    chainId,
     functionName: 'getCurrentAgentId',
     query: {
       enabled: true,
@@ -134,12 +145,12 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
         return false
       }
 
-      if (!publicClient) {
+      if (!registryPublicClient) {
         return false
       }
 
-      const result = await publicClient.readContract({
-        address: IDENTITY_REGISTRY_ADDRESS,
+      const result = await registryPublicClient.readContract({
+        address: registryAddress,
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'agentExists',
         args: [BigInt(agentId)],
@@ -150,7 +161,7 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
       console.error('Check agent exists error:', err)
       return false
     }
-  }, [publicClient])
+  }, [registryPublicClient, registryAddress])
 
   // 获取元数据
   const getMetadata = useCallback(async (agentId: number, key: string): Promise<string> => {
@@ -163,12 +174,12 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
         throw new Error(i18n.t('useAgentRegistry.metadataKeyRequired'))
       }
 
-      if (!publicClient) {
+      if (!registryPublicClient) {
         throw new Error(i18n.t('useAgentRegistry.publicClientUnavailable'))
       }
 
-      const result = await publicClient.readContract({
-        address: IDENTITY_REGISTRY_ADDRESS,
+      const result = await registryPublicClient.readContract({
+        address: registryAddress,
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'getMetadata',
         args: [BigInt(agentId), key],
@@ -183,7 +194,7 @@ export function useOnChainAgentRegistry(): UseAgentRegistryReturn {
       console.error('Get metadata error:', err)
       return ''
     }
-  }, [publicClient])
+  }, [registryPublicClient, registryAddress])
 
   // 错误处理 Effect
   useEffect(() => {

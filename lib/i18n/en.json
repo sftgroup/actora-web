@@ -1288,6 +1288,7 @@
   "subscriptionManager": {
     "selectAgentPrompt": "Select an Agent",
     "connectWalletPrompt": "Connect your wallet first",
+    "chain": "Chain:",
     "title": "Subscription Management",
     "subtitle": "Create and manage Agent subscription plans",
     "confirmingTx": "Confirming transaction...",

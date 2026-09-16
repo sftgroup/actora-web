@@ -1,7 +1,7 @@
 // components/agent/dashboard/subscription-utils.ts
 // R7 拆分：SubscriptionManager 的类型、常量与纯函数（供主组件与子组件引用）
 import { type SubscriptionPlan, BillingPeriod } from '../hooks/useSubscription'
-import { KNOWN_TOKEN_META } from '@/lib/wagmi/config'
+import { PAY_TOKEN_META, NATIVE_SYMBOL, ZERO_ADDRESS } from '@/lib/contract-addresses'
 import i18n from '@/lib/i18n'
 
 export interface PlanFormData {
@@ -27,9 +27,29 @@ export const BILLING_PERIODS = [
   { value: BillingPeriod.Yearly, label: 'subscriptionUtils.yearly', days: 365 }
 ]
 
-export const TOKENS = Object.entries(KNOWN_TOKEN_META).map(([value, meta]) => ({
-  value, label: meta.symbol, decimals: meta.decimals,
-}))
+/** 计划创建表单里可选的计价币种（链 → 原生币 + 白名单稳定币 USDT/USDC） */
+export interface TokenOption { value: string; label: string; decimals: number }
+
+export const getTokensForChain = (chain: string): TokenOption[] => {
+  const native: TokenOption = { value: ZERO_ADDRESS, label: NATIVE_SYMBOL[chain] || 'OXA', decimals: 18 }
+  const stablecoins: TokenOption[] = Object.values(PAY_TOKEN_META[chain] || {}).map(meta => ({
+    value: meta.address, label: meta.symbol, decimals: meta.decimals,
+  }))
+  return [native, ...stablecoins]
+}
+
+/** 按地址解析代币（跨链扫描白名单稳定币；ZERO_ADDRESS = 原生币）。返回 null 表示未识别 */
+export function resolveTokenMeta(tokenAddress: string): { symbol: string; decimals: number } | null {
+  if (!tokenAddress || tokenAddress === ZERO_ADDRESS) return { symbol: 'OXA', decimals: 18 }
+  for (const tokens of Object.values(PAY_TOKEN_META)) {
+    for (const meta of Object.values(tokens)) {
+      if (meta.address.toLowerCase() === tokenAddress.toLowerCase()) {
+        return { symbol: meta.symbol, decimals: meta.decimals }
+      }
+    }
+  }
+  return null
+}
 
 export const validateForm = (formData: PlanFormData): ValidationResult => {
   if (!formData.name.trim()) {
@@ -52,10 +72,10 @@ export const validateForm = (formData: PlanFormData): ValidationResult => {
 }
 
 export const formatPrice = (price: bigint, tokenAddress: string): string => {
-  const tokenConfig = TOKENS.find(t => t.value === tokenAddress)
-  const decimals = tokenConfig?.decimals || 18
+  const meta = resolveTokenMeta(tokenAddress)
+  const decimals = meta?.decimals || 18
   const formattedPrice = Number(price) / Math.pow(10, decimals)
-  const symbol = tokenConfig?.label || 'OXA'
+  const symbol = meta?.symbol || 'OXA'
   return `${formattedPrice.toFixed(4)} ${symbol}`
 }
 
@@ -73,8 +93,8 @@ export const getPeriodLabel = (period?: string, fallback?: BillingPeriod): strin
 }
 
 export const getTokenSymbol = (tokenAddress: string): string => {
-  const token = TOKENS.find(t => t.value === tokenAddress)
-  return token ? token.label : i18n.t('subscriptionUtils.unknown')
+  const meta = resolveTokenMeta(tokenAddress)
+  return meta ? meta.symbol : i18n.t('subscriptionUtils.unknown')
 }
 
 export const formatTimestamp = (timestamp: bigint): string => {

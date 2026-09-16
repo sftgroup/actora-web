@@ -54,7 +54,57 @@ export const bscChain = {
   },
 } as const
 
-export const supportedChains = [oxaChain, bscChain] as const
+// Ethereum / Base 主网 — Agent 市场（2026-09-17 开通）。原生币均为 ETH，
+// 订阅走各链 SubscriptionManager，支付可用原生 ETH 或白名单 USDT/USDC。
+// 链对象与 oxaChain/bscChain 同风格定义为普通字面量（不引用 wagmi/chains），
+// 避免与自定义链混用时 Config 推导出不一致的 viem 类型。
+const ETHEREUM_RPC_URL = process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL || 'https://ethereum-rpc.publicnode.com'
+const BASE_RPC_URL = process.env.NEXT_PUBLIC_BASE_RPC_URL || 'https://base-rpc.publicnode.com'
+
+export const ethereumChain = {
+  id: 1,
+  name: 'Ethereum',
+  network: 'ethereum',
+  nativeCurrency: {
+    decimals: 18,
+    name: 'Ether',
+    symbol: 'ETH',
+  },
+  rpcUrls: {
+    public: { http: [ETHEREUM_RPC_URL] },
+    default: { http: [ETHEREUM_RPC_URL] },
+  },
+  blockExplorers: {
+    default: {
+      name: 'Etherscan',
+      url: 'https://etherscan.io',
+    },
+  },
+} as const
+
+export const baseChain = {
+  id: 8453,
+  name: 'Base',
+  network: 'base',
+  nativeCurrency: {
+    decimals: 18,
+    name: 'Ether',
+    symbol: 'ETH',
+  },
+  rpcUrls: {
+    public: { http: [BASE_RPC_URL] },
+    default: { http: [BASE_RPC_URL] },
+  },
+  blockExplorers: {
+    default: {
+      name: 'BaseScan',
+      url: 'https://basescan.org',
+    },
+  },
+} as const
+
+/** 前端支持的链（wagmi createConfig.chains 与钱包切网白名单） */
+export const supportedChains = [oxaChain, bscChain, ethereumChain, baseChain] as const
 
 // A2AProtocolRegistry — env 可覆盖，fallback 为生产 OxaChain 部署地址。
 export const A2A_REGISTRY = (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x7F42a7dC4A0F3C107664C3750bE1B5B6fa6BEb86') as `0x${string}`
@@ -67,7 +117,7 @@ export const KNOWN_TOKEN_META: Record<string, { symbol: string; decimals: number
 }
 
 export const config = createConfig({
-  chains: [oxaChain, bscChain],
+  chains: [oxaChain, bscChain, ethereumChain, baseChain],
   connectors: [
     metaMask(),
     injected(),
@@ -80,6 +130,8 @@ export const config = createConfig({
   transports: {
     [oxaChain.id]: http(RPC_URL),
     [bscChain.id]: http(BSC_RPC_URL),
+    [ethereumChain.id]: http(ETHEREUM_RPC_URL),
+    [baseChain.id]: http(BASE_RPC_URL),
   },
 })
 
