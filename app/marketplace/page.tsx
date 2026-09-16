@@ -14,8 +14,9 @@ export default function MarketplacePage() {
   const { t } = useTranslation()
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 12
+  const [chainFilter, setChainFilter] = useState('all')
 
-  const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(pageSize, currentPage)
+  const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(pageSize, currentPage, chainFilter === 'all' ? '' : chainFilter)
   const { filteredAgents, availableTags, filters, setQuery, setTags, setSortBy, resetFilters, hasActiveFilters } = useAgentSearch(agents)
   const { ratings } = useAgentRatings(filteredAgents.map(a => a.id))
   const totalPages = Math.max(1, Math.ceil(totalAgents / pageSize))
@@ -127,6 +128,21 @@ export default function MarketplacePage() {
             )}
           </div>
 
+          {/* 链过滤（多链市场：全部 / OxaChain / BSC） */}
+          <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/5 rounded-2xl">
+            {(['all', 'oxachain', 'bsc'] as const).map(c => (
+              <button
+                key={c}
+                onClick={() => { setChainFilter(c); setCurrentPage(1) }}
+                className={`px-3 py-2 text-xs rounded-xl transition-all whitespace-nowrap ${
+                  chainFilter === c ? 'bg-accent-purple/20 text-accent-purple font-medium' : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                {c === 'all' ? t('marketplace.allChains') : c === 'oxachain' ? 'OxaChain' : 'BSC'}
+              </button>
+            ))}
+          </div>
+
           {/* 排序 */}
           <div className="flex items-center">
             <label className="flex items-center gap-2 text-xs text-text-muted">
@@ -169,13 +185,16 @@ export default function MarketplacePage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredAgents.map(agent => (
-              <Link key={agent.id.toString()} href={`/marketplace/agent/${agent.id}`}
+              <Link key={`${agent.chain}-${agent.id}`} href={`/marketplace/agent/${agent.id}?chain=${agent.chain}`}
                 className="glass-card glass-card-hover p-6 group block">
                 <div className="flex items-start justify-between mb-4">
                   <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent-purple/20 to-accent-cyan/10 border border-white/5 flex items-center justify-center">
                     <Brain className="w-6 h-6 text-accent-purple" />
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {agent.chain === 'bsc' && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400">BSC</span>
+                    )}
                     {agent.source === 'central' && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('marketplace.central')}</span>
                     )}

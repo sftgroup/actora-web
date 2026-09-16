@@ -29,10 +29,10 @@ import { SUBSCRIPTION_MANAGER_ADDRESS } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 
 /** 中心化 Agent（负 ID）订阅检查：走网关 resolveAccess（链下 fiat/x402 优先）。 */
-async function checkCentralSubscription(subscriber: string, agentId: number): Promise<boolean> {
+async function checkCentralSubscription(subscriber: string, agentId: number, chain = 'oxachain'): Promise<boolean> {
   try {
     const res = await fetch(
-      `${GATEWAY_URL}/api/v1/chain/check-subscription?subscriber=${encodeURIComponent(subscriber)}&agentId=${agentId}`
+      `${GATEWAY_URL}/api/v1/chain/check-subscription?subscriber=${encodeURIComponent(subscriber)}&agentId=${agentId}&chain=${encodeURIComponent(chain)}`
     )
     if (!res.ok) return false
     const data = await res.json() as { active?: boolean }
@@ -71,6 +71,8 @@ export interface SubscriptionGuardProps {
   fallback?: React.ReactNode
   /** Address to check (defaults to connected wallet) */
   subscriber?: `0x${string}`
+  /** 链：'oxachain'（默认）/ 'bsc'。BSC agent 走网关 resolveAccess 判定 */
+  chain?: 'oxachain' | 'bsc'
 }
 
 // ── Address helper ─────────────────────────────────────────────────────────
@@ -83,6 +85,7 @@ export function SubscriptionGuard({
   children,
   fallback,
   subscriber: subscriberOverride,
+  chain = 'oxachain',
 }: SubscriptionGuardProps) {
   const { t } = useTranslation()
   const { address, isConnected } = useAccount()
@@ -105,10 +108,10 @@ export function SubscriptionGuard({
     setError(null)
 
     try {
-      // Centralized agents (negative ID) have no on-chain token — the access
-      // record lives in fiat_subscriptions (x402 rail), resolved by the Gateway.
-      if (agentId < 0) {
-        setIsValid(await checkCentralSubscription(subscriber, agentId))
+      // 中心化 Agent（负 ID）或 BSC 链上 Agent — 走网关 resolveAccess：
+      // BSC 订阅访问读 BSC 部署的 SubscriptionManager（钱包无需切链即可判定）。
+      if (agentId < 0 || chain === 'bsc') {
+        setIsValid(await checkCentralSubscription(subscriber, agentId, chain))
         return
       }
       if (!publicClient) {
@@ -128,7 +131,7 @@ export function SubscriptionGuard({
     } finally {
       setIsLoading(false)
     }
-  }, [subscriber, publicClient, isConnected, agentId, t])
+  }, [subscriber, publicClient, isConnected, agentId, chain, t])
 
   useEffect(() => {
     checkSubscription()
@@ -187,7 +190,7 @@ export function SubscriptionGuard({
       )}
       <div className="flex gap-4 justify-center mt-6">
         <Link
-          href={`/marketplace/agent/${agentId}`}
+          href={`/marketplace/agent/${agentId}${chain === 'bsc' ? '?chain=bsc' : ''}`}
           className="px-6 py-3 rounded-xl bg-accent-purple hover:bg-accent-purple/90 text-white transition-colors flex items-center gap-2"
         >
           <ExternalLink className="w-4 h-4" /> {t('subscriptionGuard.viewPlans')}
@@ -205,7 +208,7 @@ export function SubscriptionGuard({
 
 // ── Convenience hook ──────────────────────────────────────────────────────
 
-export function useHasActiveSubscription(agentId: number) {
+export function useHasActiveSubscription(agentId: number, chain = 'oxachain') {
   const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
   const [isValid, setIsValid] = useState(false)
@@ -218,10 +221,10 @@ export function useHasActiveSubscription(agentId: number) {
       return
     }
     setIsLoading(true)
-    // Centralized agents (negative ID) — access resolved by the Gateway
-    // (off-chain fiat/x402 records first, then on-chain contract).
-    if (agentId < 0) {
-      checkCentralSubscription(address, agentId)
+    // 中心化 Agent（负 ID）或 BSC 链上 Agent — 统一走网关 resolveAccess：
+    // BSC 订阅访问读 BSC 部署的 SubscriptionManager（钱包无需切链即可判定）。
+    if (agentId < 0 || chain === 'bsc') {
+      checkCentralSubscription(address, agentId, chain)
         .then(setIsValid)
         .catch(() => setIsValid(false))
         .finally(() => setIsLoading(false))
@@ -242,7 +245,7 @@ export function useHasActiveSubscription(agentId: number) {
       .then(r => setIsValid(r as boolean))
       .catch(() => setIsValid(false))
       .finally(() => setIsLoading(false))
-  }, [address, publicClient, isConnected, agentId])
+  }, [address, publicClient, isConnected, agentId, chain])
 
   return { isValid, isLoading }
 }

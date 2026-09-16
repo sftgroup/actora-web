@@ -9,6 +9,7 @@ import { SubscriptionManager } from '@actora/sdk'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 
 import { validateAddress as validateAddr, ZERO_ADDRESS } from './contract-address'
+import { SUBSCRIPTION_MANAGER_BSC_ADDRESS } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 
 const CONTRACT_ADDR = validateAddr(process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS)
@@ -54,9 +55,9 @@ export const BILLING_PERIOD_TO_ONCHAIN: Record<BillingPeriod, string> = {
 export interface UseSubscriptionReturn {
   createSubscriptionPlan: (agentId:number,name:string,desc:string,token:string,price:number,period:BillingPeriod,maxUsage:number) => Promise<`0x${string}`|undefined>
   getPlan: (planId:number) => Promise<SubscriptionPlan|null>
-  getAgentPlans: (agentId:number) => Promise<SubscriptionPlan[]>
+  getAgentPlans: (agentId:number, chain?:string) => Promise<SubscriptionPlan[]>
   getAgentSubscriptionStats: (agentId:number) => Promise<SubscriptionStats|null>
-  subscribe: (planId:number,value?:bigint) => Promise<`0x${string}`|undefined>
+  subscribe: (planId:number,value?:bigint,chain?:'oxachain'|'bsc') => Promise<`0x${string}`|undefined>
   cancelSubscription: (subscriptionId:number) => Promise<`0x${string}`|undefined>
   getSubscription: (subscriptionId:number) => Promise<Subscription|null>
   getUserSubscriptions: () => Promise<Subscription[]>
@@ -135,6 +136,16 @@ export function useSubscription(): UseSubscriptionReturn {
     [publicClient, walletClient.data]
   )
 
+  // BSC 主网订阅管理器（2026-09-17 开通）：订阅 BSC agent 时使用该实例，
+  // 合约地址为 BSC 部署的 SubscriptionManager，读走 BSC public client。
+  const publicClientBsc = usePublicClient({ chainId: 56 })
+  const managerBsc = useMemo(
+    () => (publicClientBsc && walletClient.data
+      ? new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_BSC_ADDRESS, publicClient: publicClientBsc, walletClient: walletClient.data })
+      : null),
+    [publicClientBsc, walletClient.data]
+  )
+
   useEffect(() => { if (cancelErr) setError(cancelErr) }, [cancelErr])
 
   // ── V2: platform fee ────────────────────────────────────────────────────
@@ -149,18 +160,21 @@ export function useSubscription(): UseSubscriptionReturn {
   }, [publicClient])
 
   // ── Subscribe (SDK — event-parsed subscriptionId/expiresAt) ─────────────
-  const subscribe = useCallback(async (planId:number,value?:bigint) => {
+  // chain: 'oxachain'（默认）/ 'bsc'。BSC 订阅使用 BSC 部署的 SubscriptionManager
+  // + BSC public client（钱包会被引导切换网络）。
+  const subscribe = useCallback(async (planId:number,value?:bigint,chain: 'oxachain' | 'bsc' = 'oxachain') => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
-    if (!manager) throw new Error('Wallet client not ready')
+    const mgr = chain === 'bsc' ? managerBsc : manager
+    if (!mgr) throw new Error('Wallet client not ready')
     setError(null); setIsSubbing(true)
     try {
-      const result = await manager.subscribe(planId, { valueWei: value })
+      const result = await mgr.subscribe(planId, { valueWei: value })
       setTxHash(result.txHash)
       reportChannelAttribution({ subscriber: result.subscriber, agentId: result.agentId, planId })
       return result.txHash
     } catch(e) { setError(e as Error); return undefined }
     finally { setIsSubbing(false) }
-  }, [isConnected,address,manager])
+  }, [isConnected,address,manager,managerBsc])
 
   const releaseFunds = useCallback(async (sid:number) => {
     if (!address) throw new Error('Wallet not connected')
@@ -204,11 +218,13 @@ export function useSubscription(): UseSubscriptionReturn {
   }, [manager])
 
   // getAgentPlans — served by Gateway REST (chain data synced by the indexer),
-  // instead of the previous stub that always returned [].
-  const getAgentPlans = useCallback(async (aid:number) => {
+  // instead of the previous stub that always returned []. chain 参数透传给网关
+  // （BSC agent 必须带 ?chain=bsc，避免与 oxachain ID 冲突）。
+  const getAgentPlans = useCallback(async (aid:number, chain: string = '') => {
     const base = GATEWAY_URL
     try {
-      const res = await fetch(`${base}/api/v1/agents/${aid}`)
+      const qs = chain ? `?chain=${encodeURIComponent(chain)}` : ''
+      const res = await fetch(`${base}/api/v1/agents/${aid}${qs}`)
       if (!res.ok) { setPlans([]); return [] }
       const data = await res.json()
       const list: SubscriptionPlan[] = (data.subscriptionPlans || []).map((p: any) => ({

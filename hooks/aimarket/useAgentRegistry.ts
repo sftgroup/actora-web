@@ -17,6 +17,7 @@ export interface AgentPlan {
 
 export interface AgentInfo {
   id: number
+  chain: string
   owner: string
   name: string
   description: string
@@ -54,6 +55,7 @@ function mapAgent(row: any): AgentInfo {
   const plans: AgentPlan[] = Array.isArray(row.subscriptionPlans) ? row.subscriptionPlans : []
   return {
     id: row.id,
+    chain: row.chain || 'oxachain',
     owner: row.owner,
     name: row.name,
     description: row.description,
@@ -84,13 +86,13 @@ function mapAgent(row: any): AgentInfo {
 // Backend caps pageSize at 100; batch sizes above that require paging through.
 const MAX_PAGE_SIZE = 100
 
-export function useAgentRegistry(batchSize: number = 12, page: number = 1): UseAgentRegistryReturn {
+export function useAgentRegistry(batchSize: number = 12, page: number = 1, chain: string = ''): UseAgentRegistryReturn {
   // Legacy callers pass a large batchSize (e.g. 200) to load as many agents as
   // possible; the marketplace passes (pageSize, page) for server-side paging.
   const loadAll = batchSize > MAX_PAGE_SIZE
 
   const { data, isLoading, isError, error, refetch: refetchQuery } = useQuery({
-    queryKey: ['agents', 'gateway', page, batchSize],
+    queryKey: ['agents', 'gateway', page, batchSize, chain],
     queryFn: async () => {
       const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(batchSize)))
       const collected: any[] = []
@@ -99,6 +101,7 @@ export function useAgentRegistry(batchSize: number = 12, page: number = 1): UseA
 
       for (;;) {
         const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) })
+        if (chain) params.set('chain', chain)
         const res = await fetch(`${GATEWAY_URL}/api/v1/agents?${params.toString()}`)
         if (!res.ok) throw new Error(`Gateway returned ${res.status}`)
         const json = await res.json()
@@ -138,12 +141,13 @@ export function useAgentRegistry(batchSize: number = 12, page: number = 1): UseA
 
 // ── useAgentDetail ──────────────────────────────────────────────────────────
 
-export function useAgentDetail(agentId: number) {
+export function useAgentDetail(agentId: number, chain: string = '') {
   return useQuery({
-    queryKey: ['agent', 'gateway', 'detail', agentId],
+    queryKey: ['agent', 'gateway', 'detail', agentId, chain],
     queryFn: async () => {
       if (agentId === 0) return null
-      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/${agentId}`)
+      const params = chain ? `?chain=${encodeURIComponent(chain)}` : ''
+      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/${agentId}${params}`)
       if (!res.ok) {
         if (res.status === 404) return null
         throw new Error(`Gateway returned ${res.status}`)

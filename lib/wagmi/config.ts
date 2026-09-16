@@ -29,7 +29,32 @@ export const oxaChain = {
   },
 } as const
 
-export const supportedChains = [oxaChain] as const
+// BSC Mainnet (chain 56) — Agent 市场开通（2026-09-17）。钱包连接 OxaChain
+// 时订阅 BSC agent 会触发 switchChain；BNB 为原生 gas + 订阅结算资产。
+const BSC_RPC_URL = process.env.NEXT_PUBLIC_BSC_RPC_URL || 'https://bsc-rpc.publicnode.com'
+
+export const bscChain = {
+  id: 56,
+  name: 'BNB Smart Chain',
+  network: 'bsc',
+  nativeCurrency: {
+    decimals: 18,
+    name: 'BNB',
+    symbol: 'BNB',
+  },
+  rpcUrls: {
+    public: { http: [BSC_RPC_URL] },
+    default: { http: [BSC_RPC_URL] },
+  },
+  blockExplorers: {
+    default: {
+      name: 'BscScan',
+      url: 'https://bscscan.com',
+    },
+  },
+} as const
+
+export const supportedChains = [oxaChain, bscChain] as const
 
 // A2AProtocolRegistry — env 可覆盖，fallback 为生产 OxaChain 部署地址。
 export const A2A_REGISTRY = (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x7F42a7dC4A0F3C107664C3750bE1B5B6fa6BEb86') as `0x${string}`
@@ -42,7 +67,7 @@ export const KNOWN_TOKEN_META: Record<string, { symbol: string; decimals: number
 }
 
 export const config = createConfig({
-  chains: [oxaChain],
+  chains: [oxaChain, bscChain],
   connectors: [
     metaMask(),
     injected(),
@@ -54,6 +79,7 @@ export const config = createConfig({
   ],
   transports: {
     [oxaChain.id]: http(RPC_URL),
+    [bscChain.id]: http(BSC_RPC_URL),
   },
 })
 

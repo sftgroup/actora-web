@@ -16,6 +16,10 @@ export const A2A_PROTOCOL_ADDRESS =
 export const SUBSCRIPTION_MANAGER_ADDRESS =
   (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || '0x019AC9d945467478Dd371CDbD70cb2f325800E6B') as `0x${string}`
 
+/** BSC 主网 SubscriptionManager（对齐 gateway subscriptionManagerBsc，2026-09-17 部署） */
+export const SUBSCRIPTION_MANAGER_BSC_ADDRESS =
+  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BSC_ADDRESS || '0x6f18Aa693e5062Ef98bBA5A865F225f2e652DF6b') as `0x${string}`
+
 /** InfraXEscrow — 订阅费托管金库（对齐 gateway aaEscrowAddress） */
 export const AA_ESCROW_ADDRESS =
   (process.env.NEXT_PUBLIC_AA_ESCROW_ADDRESS || '0x8bf8ffee86f1d4a160f0953eb13bedcbf99eaf9e') as `0x${string}`

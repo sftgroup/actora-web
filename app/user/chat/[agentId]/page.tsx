@@ -3,7 +3,7 @@
 
 import { useTranslation } from 'react-i18next'
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { SubscriptionGuard } from '@/components/guard/SubscriptionGuard'
 import { MessageBubble } from '@/components/chat/MessageBubble'
@@ -24,7 +24,10 @@ import { GATEWAY_URL_OPTIONAL as gatewayUrl } from '@/lib/gateway'
 export default function ChatPage() {
   const { t } = useTranslation()
   const params = useParams()
+  const searchParams = useSearchParams()
   const agentId = Number(params.agentId)
+  // 多链：?chain=bsc → BSC 市场 agent 的详情/订阅门禁读取对应链数据。
+  const chain = (searchParams.get('chain') || 'oxachain') as 'oxachain' | 'bsc'
   const historyKey = `${HISTORY_KEY_PREFIX}${agentId}`
 
   const [inputMessage, setInputMessage] = useState('')
@@ -42,7 +45,7 @@ export default function ChatPage() {
   const loopRef = useRef<AgentLoop | null>(null)
   const assistantRef = useRef('')
 
-  const { data: agent, isLoading: isLoadingAgent } = useAgentDetail(agentId)
+  const { data: agent, isLoading: isLoadingAgent } = useAgentDetail(agentId, chain)
   const { ctx, isLoading: isLoadingCtx, error: ctxError } = useAgentRunner({ agentId })
   const { isAuthenticated: isGatewayAuth, context: gatewayCtx } = useGatewayAuth(gatewayUrl)
 
@@ -371,7 +374,7 @@ export default function ChatPage() {
 
   return (
     <AppLayout>
-    <SubscriptionGuard agentId={agentId}>
+    <SubscriptionGuard agentId={agentId} chain={chain}>
         <div className="max-w-6xl mx-auto h-[calc(100vh-5rem)] flex flex-col">
           {/* Header */}
           <div className="p-5 border-b border-white/5 flex items-center justify-between">

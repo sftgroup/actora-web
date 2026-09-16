@@ -2,7 +2,7 @@
 'use client'
 
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 import { useAgentReputation, useReputation } from '@/components/agent/hooks/useReputation'
@@ -22,21 +22,26 @@ import Link from 'next/link'
 export default function AgentDetailPage() {
   const { t } = useTranslation()
   const params = useParams()
+  const searchParams = useSearchParams()
   const agentId = Number(params.id)
+  // 多链：?chain=bsc → BSC 市场 agent；缺省走 oxachain/central 向后兼容。
+  const chain = (searchParams.get('chain') || 'oxachain') as 'oxachain' | 'bsc'
   const { address, isConnected } = useAccount()
   const queryClient = useQueryClient()
 
   const starLabels = t('agentDetail.starLabels', { returnObjects: true }) as unknown as string[]
 
-  const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId)
+  const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId, chain)
   const { data: reputationData } = useAgentReputation(agentId)
   const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(agentId)
   const { giveFeedback, isGivingFeedback } = useReputation()
   const { getAgentPlans, agentPlans, subscribe, isSubscribing, isConfirming, getUserSubscriptions } = useSubscription()
   const { subscribeX402 } = useCentralSubscription()
-  const { isValid: hasActiveSub, isLoading: isCheckingSub } = useHasActiveSubscription(agentId)
+  const { isValid: hasActiveSub, isLoading: isCheckingSub } = useHasActiveSubscription(agentId, chain)
 
   const isCentral = agentDetail?.source === 'central'
+  const isBsc = chain === 'bsc'
+  const chatHref = isBsc ? `/user/chat/${agentId}?chain=bsc` : `/user/chat/${agentId}`
 
   const [activeTab, setActiveTab] = useState<'overview' | 'skills' | 'reviews' | 'pricing'>('overview')
   const [subscribingPlanId, setSubscribingPlanId] = useState<number | null>(null)
@@ -50,7 +55,7 @@ export default function AgentDetailPage() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false)
   const [reviewDone, setReviewDone] = useState(false)
 
-  useEffect(() => { if (agentId) { getAgentPlans(agentId); if (address) getUserSubscriptions() } }, [agentId, address])
+  useEffect(() => { if (agentId) { getAgentPlans(agentId, chain); if (address) getUserSubscriptions() } }, [agentId, address, chain])
 
   const handleSubscribe = useCallback(async (planId: number) => {
     if (!isConnected) return
@@ -63,13 +68,14 @@ export default function AgentDetailPage() {
         // 中心化 Agent：与链上相同的 x402 付费通道，按中心化计划价格 + 周期订阅。
         await subscribeX402({ agentId, planId, priceWei: plan.price, period: plan.period })
       } else {
-        await subscribe(planId, plan.price > BigInt(0) ? plan.price : undefined)
+        // 链上 Agent：BSC 订阅走 BSC SubscriptionManager（钱包切到 BSC）。
+        await subscribe(planId, plan.price > BigInt(0) ? plan.price : undefined, chain)
       }
       setSubscribeSuccess(true)
-      setTimeout(() => { getAgentPlans(agentId); getUserSubscriptions() }, 2000)
+      setTimeout(() => { getAgentPlans(agentId, chain); getUserSubscriptions() }, 2000)
     } catch (e: any) { setSubscribeError(e.message || t('agentDetail.subscriptionFailed')) }
     finally { setTimeout(() => setSubscribingPlanId(null), 2000) }
-  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402])
+  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain])
 
   const handleSubmitReview = async () => {
     if (reviewRating < 1) return
@@ -111,7 +117,7 @@ export default function AgentDetailPage() {
   const count = (reputationData as any)?.count || 0
 
   const subCta = hasActiveSub ? (
-    <Link href={`/user/chat/${agentId}`} className="btn-primary text-sm px-6 py-2.5 flex items-center gap-2">
+    <Link href={chatHref} className="btn-primary text-sm px-6 py-2.5 flex items-center gap-2">
       <CheckCircle className="w-4 h-4" /> {t('agentDetail.chatWithAgent')}
     </Link>
   ) : isCheckingSub ? (
@@ -137,15 +143,16 @@ export default function AgentDetailPage() {
               <p className="body text-text-secondary mb-4">{meta.description || t('agentDetail.noDescription')}</p>
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="flex items-center gap-1 text-yellow-400"><Star className="w-3.5 h-3.5 fill-current" /> {rating} ({count} {t('agentDetail.reviews')})</span>
-                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || 'OXA'}{price.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')}</span>}
+                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || (isBsc ? 'BNB' : 'OXA')}{price.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')}</span>}
                 {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
+                {isBsc && <span className="px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400">BSC</span>}
                 {tags.slice(0, 5).map((t: string) => <span key={t} className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t}</span>)}
                 {hasActiveSub && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-400/10 text-green-400"><CheckCircle className="w-3 h-3" /> {t('agentDetail.subscribed')}</span>}
               </div>
             </div>
             <div className="flex flex-col gap-2 sm:self-start flex-shrink-0">
               {subCta}
-              <Link href={`/user/chat/${agentId}`} className="btn-secondary text-sm px-6 py-2.5 flex items-center gap-2"><Zap className="w-4 h-4" /> {t('agentDetail.tryDemo')}</Link>
+              <Link href={chatHref} className="btn-secondary text-sm px-6 py-2.5 flex items-center gap-2"><Zap className="w-4 h-4" /> {t('agentDetail.tryDemo')}</Link>
             </div>
           </div>
         </div>
@@ -327,7 +334,7 @@ export default function AgentDetailPage() {
             {hasActiveSub && (
               <div className="p-5 rounded-xl bg-green-400/5 border border-green-400/10 flex items-center gap-3">
                 <CheckCircle className="w-5 h-5 text-green-400" />
-                <div><p className="text-sm font-medium text-green-400">{t('agentDetail.youSubscribed')}</p><p className="text-xs text-text-muted mt-0.5"><Link href={`/user/chat/${agentId}`} className="text-accent-cyan hover:underline">{t('agentDetail.startChatting')}</Link></p></div>
+                <div><p className="text-sm font-medium text-green-400">{t('agentDetail.youSubscribed')}</p><p className="text-xs text-text-muted mt-0.5"><Link href={chatHref} className="text-accent-cyan hover:underline">{t('agentDetail.startChatting')}</Link></p></div>
               </div>
             )}
             {subscribeError && <div className="p-4 rounded-xl bg-red-400/5 border border-red-400/10 text-sm text-red-400 flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {subscribeError}</div>}
@@ -344,7 +351,7 @@ export default function AgentDetailPage() {
                       <h3 className="font-semibold">{plan.name || (isCentral ? t('agentDetail.centralPlan') : t('agentDetail.plan'))}</h3>
                       {isCentral && <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
                     </div>
-                    <div className="text-3xl font-bold mb-1">{Number(plan.price) / 1e18} ETH</div>
+                    <div className="text-3xl font-bold mb-1">{Number(plan.price) / 1e18} {isBsc ? 'BNB' : 'OXA'}</div>
                     <div className="text-xs text-text-muted mb-4">{t('agentDetail.perPeriod', { period: periodLabel })}</div>
                     <button onClick={() => handleSubscribe(planId)} disabled={hasActiveSub || isLoading || !isConnected}
                       className={`w-full py-2 text-sm rounded-xl transition-colors disabled:opacity-40 ${hasActiveSub ? 'bg-green-400/20 border border-green-400/20 text-green-400' : 'btn-primary'}`}>
