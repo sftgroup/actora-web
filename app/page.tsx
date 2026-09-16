@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Hexagon, Shield, Key, Users, Terminal, ArrowRight, Sparkles, Cpu, Lock, Globe, Zap, Coins } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Header } from '@/components/layout/Header'
+import { supportedChains } from '@/lib/wagmi/config'
 
 export default function HomePage() {
   const { t } = useTranslation()
@@ -201,7 +202,7 @@ export default function HomePage() {
           </div>
           <div className="flex items-center gap-6 text-xs text-text-muted">
             <a href="https://github.com/sftgroup/Agentx" className="hover:text-text-secondary transition-colors">{t('home.footerGithub')}</a>
-            <span>OxaChain L1</span>
+            <span>{supportedChains.map(c => c.name).join(' · ')}</span>
           </div>
         </div>
       </footer>
