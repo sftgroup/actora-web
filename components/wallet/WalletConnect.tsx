@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from 'wagmi'
 import { Wallet, LogOut, ChevronDown, CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { oxaChain } from '@/lib/wagmi/config'
+import { oxaChain, supportedChains } from '@/lib/wagmi/config'
 import type { Connector } from 'wagmi'
 
 const OXACHAIN_ID = oxaChain.id
@@ -33,9 +33,12 @@ export function WalletConnect() {
   const chainId = useChainId()
   const { switchChain } = useSwitchChain()
 
-  const isCorrectChain = chainId === OXACHAIN_ID
+  // 4 条市场链（OxaChain/BSC/Ethereum/Base）均为合法网络；仅当钱包停留在
+  // 未支持的链时才回落到 OxaChain L1（否则会把 BSC/Base 用户强行踢回 OxaChain）
+  const currentChain = supportedChains.find(c => c.id === chainId)
+  const isCorrectChain = !!currentChain
 
-  // 连接后自动切换至 OxaChain L1
+  // 钱包处于未支持网络时自动切换至 OxaChain L1
   useEffect(() => {
     if (isConnected && !isCorrectChain && !isSwitching) {
       setIsSwitching(true)
@@ -59,7 +62,7 @@ export function WalletConnect() {
           {isCorrectChain ? (
             <span className="flex items-center gap-1">
               <CheckCircle className="w-3 h-3" />
-              {oxaChain.name}
+              {currentChain?.name}
             </span>
           ) : (
             <span>{isSwitching ? t('common.switching') : `${t('common.wrongNetwork')} (${chainId})`}</span>

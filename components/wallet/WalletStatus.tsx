@@ -3,18 +3,15 @@
 import { useAccount, useChainId } from 'wagmi'
 import { useTranslation } from 'react-i18next'
 import { Wallet, AlertCircle } from 'lucide-react'
+import { supportedChains } from '@/lib/wagmi/config'
 
 export function WalletStatus() {
   const { t } = useTranslation()
   const { isConnected, address } = useAccount()
   const chainId = useChainId()
 
-  const getChainName = (id: number) => {
-    const chains: Record<number, string> = {
-      19505: 'OxaChain',
-    }
-    return chains[id] || t('walletStatus.chainFallback', { id })
-  }
+  const getChainName = (id: number) =>
+    supportedChains.find(c => c.id === id)?.name || t('walletStatus.chainFallback', { id })
 
   if (!isConnected) {
     return (
