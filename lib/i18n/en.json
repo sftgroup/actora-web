@@ -928,7 +928,7 @@
     "namePlaceholder": "e.g., Basic, Pro",
     "descLabel": "Description *",
     "descPlaceholder": "Describe what subscribers get",
-    "priceLabel": "Price (ETH) *",
+    "priceLabel": "Price ({{symbol}}) *",
     "tokenLabel": "Token *",
     "billingPeriodLabel": "Billing Period",
     "maxUsageLabel": "Max Usage",

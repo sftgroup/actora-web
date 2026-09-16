@@ -1585,7 +1585,7 @@
     "namePlaceholder": "例如：基础套餐、专业套餐",
     "descLabel": "描述",
     "descPlaceholder": "描述此计划包含的功能和服务",
-    "priceLabel": "价格",
+    "priceLabel": "价格（{{symbol}}）",
     "tokenLabel": "代币",
     "billingPeriodLabel": "计费周期",
     "maxUsageLabel": "最大使用量",
