@@ -28,11 +28,21 @@ import {
 } from '@0xinfrax/aa-sdk'
 import { encodeFunctionData } from 'viem'
 import type { Signer } from '@0xinfrax/aa-sdk'
-import { MPC_SERVICE_URL } from './config'
+import { MPC_SERVICE_URL, OXACHAIN_RPC_URL, OXACHAIN_BUNDLER_URL } from './config'
 import { ACTORA_BRAND } from './brand'
 
 /** 默认链（OxaChain 19505 生产链） */
 export const DEFAULT_CHAIN_ALIAS = 'oxachain'
+
+/**
+ * 链配置 env 覆盖：@pocketx/sdk 内置 OxaChain 模板的 rpcUrl/bundler 为历史失效值
+ * （rpc-oxa 对外不可达、bundler 主机已停用），故用 Actora 自有端点显式覆盖，
+ * 作为 getChainConfig 第二参数传入，业务代码零硬编码。
+ */
+const CHAIN_ENV_OVERRIDES: Record<string, string | undefined> = {
+  AA_OXACHAIN_RPC_URL: OXACHAIN_RPC_URL,
+  AA_OXACHAIN_BUNDLERS: OXACHAIN_BUNDLER_URL,
+}
 
 /** 钱包可切换链（B-2 多链）：OxaChain（默认）+ Base Sepolia（aa-sdk 内置模板） */
 export interface WalletChainOption {
@@ -51,7 +61,7 @@ export function getWalletChains(): WalletChainOption[] {
     { id: 'base-sepolia', label: 'Base Sepolia' },
   ] as const) {
     try {
-      chains.push({ id: c.id, label: c.label, chainId: getChainConfig(c.id).chainId })
+      chains.push({ id: c.id, label: c.label, chainId: getChainConfig(c.id, CHAIN_ENV_OVERRIDES).chainId })
     } catch {
       // 该链 RPC env 未配置（如 AA_BASE_SEPOLIA_RPC_URL），跳过不展示
     }
@@ -59,9 +69,9 @@ export function getWalletChains(): WalletChainOption[] {
   return chains
 }
 
-/** 按别名解析链配置（'oxachain' 内置生产模板；其余委托 aa-sdk，env 注入） */
+/** 按别名解析链配置（'oxachain' 内置生产模板 + Actora 自有端点覆盖；其余委托 aa-sdk） */
 export function resolveChainConfig(alias: string = DEFAULT_CHAIN_ALIAS): ChainAAConfig {
-  return getChainConfig(alias)
+  return getChainConfig(alias, CHAIN_ENV_OVERRIDES)
 }
 
 export type { Signer } from '@0xinfrax/aa-sdk'
