@@ -1,7 +1,7 @@
 // Actora — auto-renew Gateway 客户端 lib 单测（docs/test-cases-aa-auto-renew.md 用例 110）
 // 覆盖 listAutoRenew / enableAutoRenew 的路径拼接、Authorization 头、
 // 错误映射 parseError（{error} 字段 vs HTTP 状态码兜底）。
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
   fetchRes: { ok: true, status: 200, json: async () => ({ rows: [] }) } as any,
@@ -14,7 +14,16 @@ vi.mock('@/lib/gateway', () => ({
 }))
 
 // 在 vi.mock 之后再导入被测模块
-import { listAutoRenew, enableAutoRenew, AA_RELAY_SERVICE_FEE_WEI } from '@/lib/auto-renew'
+import {
+  listAutoRenew,
+  enableAutoRenew,
+  confirmAutoRenew,
+  resumeAutoRenew,
+  revokeAutoRenew,
+  disableAutoRenew,
+  AA_RELAY_SERVICE_FEE_WEI,
+} from '@/lib/auto-renew'
+import { resolvePlanIdForSubscription } from '@/hooks/user/useUserSubscriptions'
 
 beforeEach(() => {
   state.gatewayFetch.mockReset()
@@ -66,5 +75,78 @@ describe('enableAutoRenew', () => {
 describe('常量与生产一致', () => {
   it('AA_RELAY_SERVICE_FEE_WEI 与网关/relay 生产对齐（0.00246 OXA）', () => {
     expect(AA_RELAY_SERVICE_FEE_WEI).toBe(BigInt('2460000000000000'))
+  })
+})
+
+describe('chain 透传（多链路由）', () => {
+  it('5 个写端点的 body 都带上 chain，路径不变', async () => {
+    state.fetchRes = { ok: true, status: 200, json: async () => ({ ok: true }) }
+    await enableAutoRenew('tok-1', { agentId: 1, planId: 2, subscriptionId: 3, planPriceWei: '1', chain: 'bsc' })
+    await confirmAutoRenew('tok-1', { agentId: 1, planId: 2, ownerSignature: '0xsig', chain: 'bsc' })
+    await resumeAutoRenew('tok-1', { agentId: 1, planId: 2, chain: 'bsc' })
+    await revokeAutoRenew('tok-1', { agentId: 1, planId: 2, disableUserOpHash: '0xop', ownerSignature: '0xsig', chain: 'bsc' })
+    await disableAutoRenew('tok-1', { agentId: 1, planId: 2, chain: 'bsc' })
+
+    expect(state.gatewayFetch.mock.calls.map(([path]) => path)).toEqual([
+      '/api/v1/billing/auto-renew/enable',
+      '/api/v1/billing/auto-renew/confirm',
+      '/api/v1/billing/auto-renew/resume',
+      '/api/v1/billing/auto-renew/revoke',
+      '/api/v1/billing/auto-renew/disable',
+    ])
+    expect(state.gatewayFetch.mock.calls.map(([, init]) => JSON.parse(init.body).chain))
+      .toEqual(['bsc', 'bsc', 'bsc', 'bsc', 'bsc'])
+  })
+})
+
+// planId 反查派生：v3 订阅结构体不落 planId，按 (period, amountPaid) 在该 agent 该链的计划集里反查。
+// 与链上等价性论证见 hooks/user/useUserSubscriptions.ts 注释。
+describe('resolvePlanIdForSubscription（按链反查派生 planId）', () => {
+  const stubPlans = (plans: unknown[], ok = true) => {
+    const f = vi.fn(async () => ({ ok, json: async () => ({ subscriptionPlans: plans }) }))
+    vi.stubGlobal('fetch', f)
+    return f
+  }
+
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('按 (period, price) 命中 → 返回该 planId，且请求带上链', async () => {
+    const f = stubPlans([
+      { planId: 7, period: 'month', price: '5000000' },
+      { planId: 9, period: 'month', price: '9000000' },
+    ])
+    await expect(resolvePlanIdForSubscription({
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '9000000',
+    })).resolves.toBe(9)
+    expect(f.mock.calls[0][0]).toBe('http://gateway.test/api/v1/agents/12?chain=bsc')
+  })
+
+  it('周期相同但价格与 amountPaid 不符 → null（不会错认计划）', async () => {
+    stubPlans([{ planId: 7, period: 'month', price: '5000000' }])
+    await expect(resolvePlanIdForSubscription({
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '4000000',
+    })).resolves.toBeNull()
+  })
+
+  it('amountPaid 为 bigint（链上原样）→ 命中', async () => {
+    stubPlans([{ planId: 3, period: 'year', price: '1000000000000000000' }])
+    await expect(resolvePlanIdForSubscription({
+      chain: 'oxachain', agentId: 1, period: 'year', amountPaid: BigInt('1000000000000000000'),
+    })).resolves.toBe(3)
+  })
+
+  it('网关非 2xx → null（不抛错，卡片退化为不可开启而非崩溃）', async () => {
+    stubPlans([], false)
+    await expect(resolvePlanIdForSubscription({
+      chain: 'base', agentId: 5, period: 'month', amountPaid: '1',
+    })).resolves.toBeNull()
+  })
+
+  it('缺 agentId / period → null 且不发请求', async () => {
+    const f = vi.fn()
+    vi.stubGlobal('fetch', f)
+    await expect(resolvePlanIdForSubscription({ chain: 'bsc', agentId: 0, period: 'month', amountPaid: '1' })).resolves.toBeNull()
+    await expect(resolvePlanIdForSubscription({ chain: 'bsc', agentId: 1, period: '', amountPaid: '1' })).resolves.toBeNull()
+    expect(f).not.toHaveBeenCalled()
   })
 })

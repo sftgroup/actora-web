@@ -12,10 +12,18 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
+import { useAccount, useChainId, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi'
 import { Copy, ExternalLink, Loader2, RefreshCw, ShieldCheck, Sparkles, Wallet, Zap } from 'lucide-react'
-import { encodeFunctionData, parseAbi, parseEther } from 'viem'
+import { encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address } from 'viem'
 import { GATEWAY_URL } from '@/lib/gateway'
+import { ERC20_ABI } from '@/abis/ERC20'
+import {
+  CHAIN_ID_BY_CHAIN,
+  NATIVE_SYMBOL,
+  ZERO_ADDRESS,
+  parseSubscriptionChain,
+  resolvePayTokenMeta,
+} from '@/lib/contract-addresses'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import {
   AA_ENTRYPOINT_V07,
@@ -35,13 +43,17 @@ interface AutoRenewCardProps {
   agentId: number
   planId: number
   subscriptionId: number
-  /** 当前订阅价格（wei），作为 session valueLimit/dailyLimit */
+  /** 当前订阅价格（最小单位），作为 session valueLimit/dailyLimit */
   planPriceWei: string
-  /** 展示用价格标签，如 "0.001 OXA / period" */
+  /** 展示用价格标签，如 "0.001 OXA / period" 或 "5.0000 USDC / month" */
   priceDisplay: string
   /** 当前订阅是否 active（仅 active 可开启自动续订） */
   isActive: boolean
   expiresAt?: bigint
+  /** 订阅所在链（oxachain / bsc / ethereum / base），缺省 oxachain。读写与充值都按它路由 */
+  chain?: string
+  /** 计划计价币：address(0) 或 'native' = 原生币；白名单稳定币地址 = ERC-20 计价（轨 A） */
+  payToken?: string
 }
 
 type Step =
@@ -55,11 +67,24 @@ type Step =
   | 'disabled'
   | 'error'
 
-export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, priceDisplay, isActive, expiresAt }: AutoRenewCardProps) {
+export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, priceDisplay, isActive, expiresAt, chain, payToken }: AutoRenewCardProps) {
   const { t } = useTranslation()
   const { address } = useAccount()
   const { data: walletClient } = useWalletClient()
-  const publicClient = usePublicClient()
+  const chainKey = parseSubscriptionChain(chain)
+  const chainId = CHAIN_ID_BY_CHAIN[chainKey]
+  const activeChainId = useChainId()
+  const { switchChainAsync } = useSwitchChain()
+  // 按订阅所在链读链上数据（余额 / 回执）：拿 OxaChain 的 client 读 BSC 订阅必然读空
+  const publicClient = usePublicClient({ chainId })
+  // 计价币元数据：payToken 为空 / ZERO_ADDRESS / 'native' = 该链原生币；白名单稳定币 = 其符号与精度。
+  // 轨 A（ERC-20 计价）：payToken 非零时合约按 plan.price 走 safeTransferFrom pull，
+  // 所以「余额」是该 token 的余额而非原生币，价格与授权额度都必须按 token 精度展示。
+  const payMeta = resolvePayTokenMeta(payToken, chainKey)
+  const isTokenPlan = !!payMeta && payMeta.address !== ZERO_ADDRESS
+  const priceDecimals = payMeta?.decimals ?? 18
+  const priceSymbol = payMeta?.symbol ?? (NATIVE_SYMBOL[chainKey] ?? 'OXA')
+  const nativeSymbol = NATIVE_SYMBOL[chainKey] ?? 'OXA'
   // lazy: 只有用户点击时才请求 gateway JWT（避免进页面就弹签名）
   const { accessToken, isLoading: authLoading, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
 
@@ -70,17 +95,22 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
   const [info, setInfo] = useState<string>('')
   const [copied, setCopied] = useState(false)
 
-  // —— 充值引导：三类资金各自金额（OXA，默认按 12 期估算） ——
-  const [balanceAmount, setBalanceAmount] = useState(() => formatWei(BigInt(planPriceWei) * BigInt(12)))
+  // —— 充值引导：三类资金各自金额（默认按 12 期估算）——
+  // 「余额」按计划的计价币精度解析（USDC 6 位 / BSC USDC·USDT 18 位）；gas 与 escrow 恒为原生币。
+  const [balanceAmount, setBalanceAmount] = useState(() => formatUnits(BigInt(planPriceWei) * BigInt(12), priceDecimals))
   const [gasAmount, setGasAmount] = useState('0.02')
-  const [escrowAmount, setEscrowAmount] = useState(() => formatWei(AA_RELAY_SERVICE_FEE_WEI * BigInt(12)))
+  const [escrowAmount, setEscrowAmount] = useState(() => formatUnits(AA_RELAY_SERVICE_FEE_WEI * BigInt(12), 18))
   const [topUpBusy, setTopUpBusy] = useState(false)
   const [topUpMsg, setTopUpMsg] = useState('')
+  /** 智能账户持有的计价 token 余额（仅 ERC-20 计划：合约 pull 扣款的来源） */
+  const [tokenBalance, setTokenBalance] = useState<bigint | null>(null)
 
   const refresh = useCallback(async (token: string) => {
     try {
       const rows = await listAutoRenew(token)
-      const mine = rows.find(r => r.agent_id === agentId && r.plan_id === planId) ?? null
+      // 必须按链匹配：subscription_id/plan_id 只在链内唯一，不同链的同号登记行是不同订阅
+      const mine = rows.find(r => r.agent_id === agentId && r.plan_id === planId
+        && (!r.chain || r.chain === chainKey)) ?? null
       setRow(mine)
       if (mine) {
         setStep(
@@ -96,12 +126,33 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
       setStep('error')
       setError(e?.message ?? String(e))
     }
-  }, [agentId, planId, isActive])
+  }, [agentId, planId, isActive, chainKey])
 
   // 认证成功后加载状态
   useEffect(() => {
     if (accessToken) void refresh(accessToken)
   }, [accessToken, refresh])
+
+  // 智能账户的计价 token 余额（仅 ERC-20 计划）。链上 pull 扣款看的是这个余额，
+  // 与原生币余额（gas/relay）是两码事 —— 分开读、分开判「是否已充值」。
+  useEffect(() => {
+    let cancelled = false
+    const account = row?.account_address
+    if (!isTokenPlan || !payMeta || !account || !publicClient) {
+      setTokenBalance(null)
+      return
+    }
+    publicClient
+      .readContract({
+        address: payMeta.address,
+        abi: ERC20_ABI,
+        functionName: 'balanceOf',
+        args: [account as Address],
+      })
+      .then(b => { if (!cancelled) setTokenBalance(b as bigint) })
+      .catch(() => { if (!cancelled) setTokenBalance(null) })
+    return () => { cancelled = true }
+  }, [isTokenPlan, payMeta?.address, row?.account_address, row?.renew_count, publicClient])
 
   // —— 开启：创建 session + 部署账户，返回 enable digest ——
   // L12 自愈：若账户链上残留旧 session（Kernel v3 单 session），先 eth_sign
@@ -112,7 +163,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
     setError(''); setInfo(''); setStep('enabling')
     try {
       let draft = await enableAutoRenew(accessToken, {
-        agentId, planId, subscriptionId, planPriceWei,
+        agentId, planId, subscriptionId, planPriceWei, chain: chainKey,
       })
       if (draft.needsSessionRevoke) {
         if (!draft.disableUserOpHash || !walletClient || !address) {
@@ -126,7 +177,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
           params: [address, draft.disableUserOpHash as `0x${string}`],
         })
         await revokeAutoRenew(accessToken, {
-          agentId, planId,
+          agentId, planId, chain: chainKey,
           disableUserOpHash: draft.disableUserOpHash,
           ownerSignature: revokeSig,
           // L12 残留兜底：登记表行被清空时网关仍能定位旧 session
@@ -134,7 +185,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
           sessionId: draft.disableSessionId,
         })
         draft = await enableAutoRenew(accessToken, {
-          agentId, planId, subscriptionId, planPriceWei,
+          agentId, planId, subscriptionId, planPriceWei, chain: chainKey,
         })
       }
       setDraft(draft)
@@ -158,7 +209,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
         method: 'eth_sign',
         params: [address, draft.digest as `0x${string}`],
       })
-      const result = await confirmAutoRenew(accessToken, { agentId, planId, ownerSignature: signature })
+      const result = await confirmAutoRenew(accessToken, { agentId, planId, ownerSignature: signature, chain: chainKey })
       if (result.receiptSuccess) {
         setStep('enabled')
         setInfo(t('autoRenewCard.enabledInfo'))
@@ -178,7 +229,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
     if (!window.confirm(t('autoRenewCard.disableConfirm'))) return
     setError(''); setInfo(''); setStep('disabling')
     try {
-      const res = await disableAutoRenew(accessToken, { agentId, planId })
+      const res = await disableAutoRenew(accessToken, { agentId, planId, chain: chainKey })
       setStep('disabled')
       setInfo(t('autoRenewCard.disabledLocally'))
       setRow(prev => prev ? { ...prev, renew_status: 'disabled' } : prev)
@@ -192,7 +243,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
             params: [address, res.disableUserOpHash as `0x${string}`],
           })
           const r = await revokeAutoRenew(accessToken, {
-            agentId, planId,
+            agentId, planId, chain: chainKey,
             disableUserOpHash: res.disableUserOpHash,
             ownerSignature: sig,
           })
@@ -214,7 +265,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
     if (!accessToken) { setError(t('autoRenewCard.pleaseSignIn')); setStep('error'); return }
     setError(''); setInfo(''); setStep('enabling')
     try {
-      await resumeAutoRenew(accessToken, { agentId, planId })
+      await resumeAutoRenew(accessToken, { agentId, planId, chain: chainKey })
       setStep('enabled')
       setInfo(t('autoRenewCard.resumedInfo'))
       setRow(prev => prev ? { ...prev, renew_status: 'enabled', paused_reason: null, paused_at: null } : prev)
@@ -224,7 +275,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
     }
   }
 
-  // —— 充值：EOA 一笔 tx 给智能账户入账（REQ-1 depositFor / EP.depositTo / native 转账）——
+  // —— 充值：EOA 一笔 tx 给智能账户入账（REQ-1 depositFor / EP.depositTo / native 转账 / ERC-20 transfer）——
   const doTopUp = async (kind: 'balance' | 'gas' | 'escrow') => {
     if (!walletClient || !publicClient || !address || !row?.account_address) {
       setError(t('autoRenewCard.walletNotConnected'))
@@ -235,9 +286,11 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
       return
     }
     const amountStr = kind === 'balance' ? balanceAmount : kind === 'gas' ? gasAmount : escrowAmount
+    // 「余额」按计划的计价精度解析（USDC 6 位 / BSC USDC·USDT 18 位）；gas 与 escrow 恒为原生币 18 位。
+    const decimals = kind === 'balance' ? priceDecimals : 18
     let value: bigint
     try {
-      value = parseEther(amountStr)
+      value = parseUnits(amountStr, decimals)
     } catch {
       setError(t('autoRenewCard.invalidAmount'))
       return
@@ -251,13 +304,31 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
     setTopUpMsg(t('autoRenewCard.topUpPending', { fund: fundLabel }))
     setTopUpBusy(true)
     try {
-      const to = (kind === 'escrow' ? AA_ESCROW_ADDRESS : kind === 'gas' ? AA_ENTRYPOINT_V07 : row.account_address) as `0x${string}`
-      const data = kind === 'escrow'
-        ? encodeFunctionData({ abi: parseAbi(['function depositFor(address user) external payable']), functionName: 'depositFor', args: [row.account_address as `0x${string}`] })
-        : kind === 'gas'
-          ? encodeFunctionData({ abi: parseAbi(['function depositTo(address account) external payable']), functionName: 'depositTo', args: [row.account_address as `0x${string}`] })
-          : undefined
-      const hash = await walletClient.sendTransaction({ to, data, value })
+      // 智能账户在**订阅所在链**上，钱包不在该链时先切换 —— 否则会在错链上转出（甚至静默成功却毫无作用）。
+      if (activeChainId !== chainId) {
+        await switchChainAsync({ chainId })
+      }
+      let hash: `0x${string}`
+      if (kind === 'balance' && isTokenPlan && payMeta) {
+        // 轨 A：合约按 plan.price 走 safeTransferFrom pull，「余额」必须是**该 ERC-20**。
+        // 转原生币对 token 计划的续订扣款毫无作用（旧实现的真实缺口）。
+        hash = await walletClient.sendTransaction({
+          to: payMeta.address,
+          data: encodeFunctionData({
+            abi: ERC20_ABI,
+            functionName: 'transfer',
+            args: [row.account_address as Address, value],
+          }),
+        })
+      } else {
+        const to = (kind === 'escrow' ? AA_ESCROW_ADDRESS : kind === 'gas' ? AA_ENTRYPOINT_V07 : row.account_address) as `0x${string}`
+        const data = kind === 'escrow'
+          ? encodeFunctionData({ abi: parseAbi(['function depositFor(address user) external payable']), functionName: 'depositFor', args: [row.account_address as `0x${string}`] })
+          : kind === 'gas'
+            ? encodeFunctionData({ abi: parseAbi(['function depositTo(address account) external payable']), functionName: 'depositTo', args: [row.account_address as `0x${string}`] })
+            : undefined
+        hash = await walletClient.sendTransaction({ to, data, value })
+      }
       setTopUpMsg(t('autoRenewCard.waitingOnchain'))
       await publicClient.waitForTransactionReceipt({ hash })
       await refresh(accessToken)
@@ -291,10 +362,19 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
   const escrowWei = row?.funding ? BigInt(row.funding.escrowWei) : null
   // relay A-10 服务费阈值（实测 ~0.00246 OXA/次，与网关 AA_RELAY_SERVICE_FEE_WEI 对齐）
   const escrowFeeThreshold = AA_RELAY_SERVICE_FEE_WEI
-  const funded = (nativeWei ?? BigInt(0)) > BigInt(0) || (epDeposit ?? BigInt(0)) > BigInt(0)
+  const nativeFunded = (nativeWei ?? BigInt(0)) > BigInt(0) || (epDeposit ?? BigInt(0)) > BigInt(0)
+  // 轨 A：token 计划的「余额」判据是**该 token 的余额**（合约 pull 扣一期价格），
+  // 原生币余额只覆盖 gas/relay，两者必须分开判，否则会误判「已充值」。
+  const tokenFunded = !isTokenPlan || (tokenBalance ?? BigInt(0)) >= BigInt(planPriceWei || '0')
+  const funded = nativeFunded && tokenFunded
   const escrowFunded = (escrowWei ?? BigInt(0)) >= escrowFeeThreshold
-  // 12 期估算总额 = 订阅价×12 + relay 服务费×12（gas 缓冲 0.02 OXA 另计）
-  const topUpEstimateWei = BigInt(planPriceWei) * BigInt(12) + AA_RELAY_SERVICE_FEE_WEI * BigInt(12)
+  // 12 期估算 = 订阅价×12（计价币）+ relay 服务费×12（原生币，gas 缓冲 0.02 另计）。
+  // token 计划下两者币种不同，必须分别标注，不能相加成一个数字。
+  const priceEstimate = BigInt(planPriceWei) * BigInt(12)
+  const feeEstimate = AA_RELAY_SERVICE_FEE_WEI * BigInt(12)
+  const topUpEstimateText = isTokenPlan
+    ? `${formatUnits(priceEstimate, priceDecimals)} ${priceSymbol} + ${formatUnits(feeEstimate, 18)} ${nativeSymbol}`
+    : `${formatUnits(priceEstimate + feeEstimate, 18)} ${nativeSymbol}`
   const expiresDate = expiresAt ? new Date(Number(expiresAt) * 1000).toLocaleDateString() : null
   const isEnabled = step === 'enabled' || row?.renew_status === 'enabled'
   const isPaused = step === 'paused' || row?.renew_status === 'paused'
@@ -350,12 +430,12 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
           {isPaused ? (
             <div className="flex items-center gap-2 text-sm text-amber-400">
               <Wallet className="w-4 h-4" /> {t('autoRenewCard.paused')}
-              {row.renew_fail_count != null && <span className="text-xs text-text-muted">· {t('autoRenewCard.consecutiveFailures', { n: row.renew_fail_count })}</span>}
+              {row.renew_fail_count != null && <span className="text-xs text-text-muted">· {t('autoRenewCard.consecutiveFailures', { count: row.renew_fail_count })}</span>}
             </div>
           ) : (
             <div className="flex items-center gap-2 text-sm text-green-400">
               <ShieldCheck className="w-4 h-4" /> {t('autoRenewCard.enabled')}
-              <span className="text-xs text-text-muted">· {t('autoRenewCard.renewedCount', { n: row.renew_count ?? 0 })}</span>
+              <span className="text-xs text-text-muted">· {t('autoRenewCard.renewedCount', { count: row.renew_count ?? 0 })}</span>
               {row.last_renew_at && <span className="text-xs text-text-muted">· {t('autoRenewCard.lastRenewal', { date: new Date(row.last_renew_at).toLocaleDateString() })}</span>}
             </div>
           )}
@@ -370,9 +450,13 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
               </button>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
-              <span>{t('autoRenewCard.balanceLabel')}: <span className={`font-mono ${funded ? 'text-text-secondary' : 'text-red-400/80'}`}>{nativeWei != null ? formatWei(nativeWei) : '—'}</span></span>
-              <span>{t('autoRenewCard.gasDepositLabel')}: <span className={`font-mono ${funded ? 'text-text-secondary' : 'text-red-400/80'}`}>{epDeposit != null ? formatWei(epDeposit) : '—'}</span></span>
-              <span>{t('autoRenewCard.serviceEscrowLabel')}: <span className={`font-mono ${escrowFunded ? 'text-text-secondary' : 'text-red-400/80'}`}>{escrowWei != null ? formatWei(escrowWei) : '—'}</span></span>
+              <span>{t('autoRenewCard.balanceLabel')}: <span className={`font-mono ${nativeFunded ? 'text-text-secondary' : 'text-red-400/80'}`}>{nativeWei != null ? formatUnits(nativeWei, 18) : '—'} {nativeSymbol}</span></span>
+              <span>{t('autoRenewCard.gasDepositLabel')}: <span className={`font-mono ${nativeFunded ? 'text-text-secondary' : 'text-red-400/80'}`}>{epDeposit != null ? formatUnits(epDeposit, 18) : '—'} {nativeSymbol}</span></span>
+              <span>{t('autoRenewCard.serviceEscrowLabel')}: <span className={`font-mono ${escrowFunded ? 'text-text-secondary' : 'text-red-400/80'}`}>{escrowWei != null ? formatUnits(escrowWei, 18) : '—'} {nativeSymbol}</span></span>
+              {/* 轨 A：token 计划真正决定续订能否扣款的是智能账户的该 token 余额 */}
+              {isTokenPlan && (
+                <span>{t('autoRenewCard.tokenBalanceLabel', { symbol: priceSymbol })}: <span className={`font-mono ${tokenFunded ? 'text-text-secondary' : 'text-red-400/80'}`}>{tokenBalance != null ? formatUnits(tokenBalance, priceDecimals) : '—'} {priceSymbol}</span></span>
+              )}
             </div>
           </div>
 
@@ -388,12 +472,14 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
               <div className="flex gap-2 items-start text-amber-300/90">
                 <Wallet className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>
-                  {t('autoRenewCard.needsFunds', { amount: formatWei(topUpEstimateWei) })}
+                  {t('autoRenewCard.needsFunds', { amount: topUpEstimateText, count: 12 })}
                 </span>
               </div>
               <TopUpRow
                 label={t('autoRenewCard.topUpBalance')}
-                desc={t('autoRenewCard.topUpBalanceDesc')}
+                desc={isTokenPlan
+                  ? t('autoRenewCard.topUpBalanceTokenDesc', { symbol: priceSymbol })
+                  : t('autoRenewCard.topUpBalanceDesc', { symbol: nativeSymbol })}
                 value={balanceAmount}
                 onChange={setBalanceAmount}
                 onTopUp={() => void doTopUp('balance')}
@@ -475,7 +561,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
       )}
       {step === 'disabled' && (
         <div className="text-xs text-text-muted flex items-center gap-2">
-          {t('autoRenewCard.off')}{row?.renew_count ? ` ${t('autoRenewCard.previouslyRenewed', { n: row.renew_count })}` : ''}
+          {t('autoRenewCard.off')}{row?.renew_count ? ` ${t('autoRenewCard.previouslyRenewed', { count: row.renew_count })}` : ''}
           {isActive && (
             <button onClick={() => void handleEnable()} className="text-accent-purple hover:underline">{t('autoRenewCard.reEnable')}</button>
           )}
@@ -500,17 +586,6 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
       </div>
     </div>
   )
-}
-
-/** 简易 wei → 可读金额（≤6 位小数） */
-function formatWei(wei: bigint): string {
-  if (wei === BigInt(0)) return '0'
-  const scale = BigInt(10) ** BigInt(18)
-  const whole = wei / scale
-  const frac = wei % scale
-  if (frac === BigInt(0)) return whole.toString()
-  const fracStr = frac.toString().padStart(18, '0').replace(/0+$/, '').slice(0, 6)
-  return `${whole}.${fracStr}`
 }
 
 /** 充值行：金额输入 + 单个充值按钮（EOA 签名一笔 tx） */

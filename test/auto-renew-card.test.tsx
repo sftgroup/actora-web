@@ -7,11 +7,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import '@/lib/i18n'
 import { AutoRenewCard } from '@/components/user/AutoRenewCard'
 
 const ACCOUNT = '0x2222222222222222222222222222222222222222'
 const SIGN = '0x' + '12'.repeat(65)
 const TX = '0x' + '34'.repeat(32)
+// 计价币白名单（与 lib/contract-addresses.ts 对齐）
+const USDC_ETH = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' // ethereum USDC（6 位）
+const USDC_BSC = '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d' // bsc USDC（18 位）
 
 const baseRow = (over: Record<string, unknown> = {}) => ({
   agent_id: 1,
@@ -56,6 +60,9 @@ const state = vi.hoisted(() => {
     authLoading: false,
     walletClient: null as any,
     publicClient: null as any,
+    chainId: 19505,
+    switchChainAsync: vi.fn(async () => undefined),
+    tokenBalance: BigInt(0),
     rows: [] as any[],
     listErr: null as Error | null,
     enableResult: {
@@ -87,6 +94,8 @@ vi.mock('wagmi', () => ({
   useAccount: () => ({ address: state.address, isConnected: !!state.address }),
   useWalletClient: () => ({ data: state.walletClient }),
   usePublicClient: () => state.publicClient,
+  useChainId: () => state.chainId,
+  useSwitchChain: () => ({ switchChainAsync: state.switchChainAsync }),
 }))
 
 vi.mock('@/hooks/useGatewayAuth', () => ({
@@ -124,6 +133,8 @@ const makeWalletClient = () => ({
 })
 const makePublicClient = () => ({
   waitForTransactionReceipt: vi.fn(async () => ({ status: 'success' })),
+  // ERC-20 计划的计价币余额（balanceOf）
+  readContract: vi.fn(async () => state.tokenBalance),
 })
 
 const PROPS = {
@@ -142,6 +153,9 @@ beforeEach(() => {
   state.authLoading = false
   state.walletClient = makeWalletClient()
   state.publicClient = makePublicClient()
+  state.chainId = 19505
+  state.tokenBalance = BigInt(0)
+  state.switchChainAsync.mockClear()
   state.rows = []
   state.listErr = null
   state.enableResult = { ...draft }
@@ -210,7 +224,7 @@ describe('95/96 — idle 与订阅状态', () => {
     state.accessToken = 'tok'
     render(<AutoRenewCard {...PROPS} />)
     expect(await screen.findByRole('button', { name: 'Enable Auto-Renew' })).toBeInTheDocument()
-    expect(screen.getByText('0.0010 OXA / period')).toBeInTheDocument()
+    expect(screen.getByText(/0\.0010 OXA \/ period/)).toBeInTheDocument()
   })
 
   it('已认证 + 无登记行 + 非 active → 不显示 Enable，显示 Auto-renew is off', async () => {
@@ -229,7 +243,7 @@ describe('97/98/99 — enable → pending-sign 与 Cancel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Enable Auto-Renew' }))
     await waitFor(() => expect(state.enableAutoRenew).toHaveBeenCalledTimes(1))
     expect(state.enableAutoRenew).toHaveBeenCalledWith('tok', {
-      agentId: 1, planId: 1, subscriptionId: 10, planPriceWei: '1000000000000000',
+      agentId: 1, planId: 1, subscriptionId: 10, planPriceWei: '1000000000000000', chain: 'oxachain',
     })
     expect(await screen.findByText(/Enable request ready — sign to authorize/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign & Enable' })).toBeInTheDocument()
@@ -282,7 +296,7 @@ describe('100/101/102 — eth_sign 与 confirm', () => {
     await screen.findByRole('button', { name: 'Sign & Enable' })
     await userEvent.click(screen.getByRole('button', { name: 'Sign & Enable' }))
     expect(await screen.findByText('Auto-renew enabled — the smart account will renew this subscription automatically.')).toBeInTheDocument()
-    expect(state.confirmAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, ownerSignature: SIGN })
+    expect(state.confirmAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, ownerSignature: SIGN, chain: 'oxachain' })
   })
 
   it('confirm revert（receiptSuccess=false）→ 错误含 op 前缀', async () => {
@@ -310,7 +324,7 @@ describe('L12 自愈 — enable 检测残留 session → 先撤销再 enable', (
     await userEvent.click(await screen.findByRole('button', { name: 'Enable Auto-Renew' }))
     await waitFor(() => expect(state.revokeAutoRenew).toHaveBeenCalledTimes(1))
     expect(state.revokeAutoRenew).toHaveBeenCalledWith('tok', {
-      agentId: 1, planId: 1,
+      agentId: 1, planId: 1, chain: 'oxachain',
       disableUserOpHash: '0x' + 'cd'.repeat(32),
       ownerSignature: SIGN,
       accountAddress: ACCOUNT,
@@ -378,7 +392,7 @@ describe('105/106/107 — disable / refresh / copy', () => {
     const btn = await screen.findByRole('button', { name: 'Disable Auto-Renew' })
     await userEvent.click(btn)
     expect(window.confirm).toHaveBeenCalled()
-    await waitFor(() => expect(state.disableAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1 }))
+    await waitFor(() => expect(state.disableAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, chain: 'oxachain' }))
     expect(await screen.findByText(/Auto-renew is off/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Re-enable' })).toBeInTheDocument()
     expect(screen.getByText(/Previously renewed 5×/)).toBeInTheDocument()
@@ -440,7 +454,7 @@ describe('resume — 暂停恢复', () => {
     expect(await screen.findByText(/Auto-renew paused/)).toBeInTheDocument()
     expect(screen.getByText(/2 consecutive failures/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Resume Auto-Renew' }))
-    await waitFor(() => expect(state.resumeAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1 }))
+    await waitFor(() => expect(state.resumeAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, chain: 'oxachain' }))
     expect(await screen.findByText(/Auto-renew resumed/)).toBeInTheDocument()
   })
 
@@ -534,5 +548,56 @@ describe('充值 — doTopUp 分支', () => {
     render(<AutoRenewCard {...PROPS} />)
     await userEvent.click(await screen.findByRole('button', { name: /Top up all three/ }))
     await waitFor(() => expect(state.walletClient.sendTransaction).toHaveBeenCalledTimes(3))
+  })
+})
+
+// 轨 A：ERC-20（稳定币）计价计划 —— 合约按 plan.price 走 safeTransferFrom pull，
+// 因此「余额」是该 token 的余额，价格/额度/充入都必须按该 token 精度（ethereum USDC = 6 位）。
+describe('轨 A — ERC-20 计价计划（ethereum USDC，6 位）', () => {
+  const TOKEN_PROPS = {
+    ...PROPS,
+    chain: 'ethereum',
+    payToken: USDC_ETH,
+    planPriceWei: '5000000', // 5 USDC
+    priceDisplay: '5.0000 USDC / month',
+  }
+
+  it('计价币余额按 token 精度展示；原生币（gas/relay）仍按 ETH 展示', async () => {
+    state.accessToken = 'tok'
+    state.chainId = 1
+    state.tokenBalance = BigInt('12500000') // 12.5 USDC
+    state.rows = [baseRow({
+      renew_status: 'enabled',
+      account_address: ACCOUNT,
+      chain: 'ethereum',
+      funding: { nativeWei: '20000000000000000', epDepositWei: '20000000000000000', escrowWei: '10000000000000000' },
+    })]
+    render(<AutoRenewCard {...TOKEN_PROPS} />)
+    expect(await screen.findByText('Auto-renew enabled')).toBeInTheDocument()
+    // 若不按 token 精度换算，12.5 USDC 会被显示成 0.0000（按 18 位硬算）
+    expect(screen.getByText(/USDC balance:/)).toHaveTextContent('12.5 USDC')
+    expect(screen.getByText(/Balance:/)).toHaveTextContent('0.02 ETH')
+    // token 余额已覆盖一期价格 → 不再提示充值
+    expect(screen.queryByText(/Smart account needs funds/)).not.toBeInTheDocument()
+  })
+
+  it('余额不足 → 提示按计价币 + 原生币分别估算；充值走 ERC-20 transfer 且先切链', async () => {
+    state.accessToken = 'tok'
+    state.tokenBalance = BigInt(0)
+    state.rows = [baseRow({ renew_status: 'paused', account_address: ACCOUNT, chain: 'ethereum' })]
+    render(<AutoRenewCard {...TOKEN_PROPS} />)
+    // 12 期估算 = 5 USDC×12 + relay 服务费×12（原生币，币种不同不能相加）
+    expect(await screen.findByText(/Estimated 60 USDC \+ 0\.02952 ETH for 12 renewals/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Balance — pays the subscription price')).toHaveValue(60)
+    expect(screen.getByText('USDC on the smart account — the contract pulls it on each renewal')).toBeInTheDocument()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Top up' })[0])
+    await waitFor(() => expect(state.walletClient.sendTransaction).toHaveBeenCalledTimes(1))
+    const arg = state.walletClient.sendTransaction.mock.calls[0][0]
+    // 转给 ERC-20 合约（transfer → 智能账户），不是给智能账户转原生币
+    expect(arg.to).toBe(USDC_ETH)
+    expect(arg.value).toBeUndefined()
+    expect(String(arg.data).startsWith('0xa9059cbb')).toBe(true) // transfer(address,uint256)
+    expect(state.switchChainAsync).toHaveBeenCalledWith({ chainId: 1 })
   })
 })

@@ -62,6 +62,16 @@ export const CHAIN_ID_BY_CHAIN = {
   base: 8453,
 } as const
 
+/** 订阅链白名单（与网关 chain 白名单同构） */
+export const SUBSCRIPTION_CHAINS = ['oxachain', 'bsc', 'ethereum', 'base'] as const
+export type SubscriptionChainKey = (typeof SUBSCRIPTION_CHAINS)[number]
+
+/** 解析订阅链（来自 URL 等不可信输入）；未知值回退 oxachain，与历史默认行为一致 */
+export function parseSubscriptionChain(v: unknown, fallback: SubscriptionChainKey = 'oxachain'): SubscriptionChainKey {
+  const s = String(v ?? '').toLowerCase()
+  return (SUBSCRIPTION_CHAINS as readonly string[]).includes(s) ? (s as SubscriptionChainKey) : fallback
+}
+
 /**
  * 各链白名单稳定币（USDT/USDC）。地址与链上 setTokenWhitelist 登记一致，
  * 用于订阅时 approve + 价格展示。Base USDT 为官方桥接版本（6 decimals）。
@@ -99,6 +109,23 @@ export function resolvePayToken(payToken: string, chain: string): PayTokenMeta |
     if (meta.address.toLowerCase() === payToken.toLowerCase()) return meta
   }
   return null
+}
+
+/**
+ * 计价币种展示元数据：`payToken` 为空 / ZERO_ADDRESS / 'native'（网关对计划的对外表示）
+ * 时返回该链原生币，否则在该链白名单稳定币里按地址解析。
+ * 未识别的地址返回 null —— 绝不按原生币精度硬猜（那会把 6 位 USDC 显示成 0.0000）。
+ */
+export function resolvePayTokenMeta(
+  payToken: string | null | undefined,
+  chain: string,
+): PayTokenMeta | null {
+  const t = String(payToken ?? '')
+  const key = parseSubscriptionChain(chain)
+  if (!t || t.toLowerCase() === ZERO_ADDRESS || t.toLowerCase() === 'native') {
+    return { address: ZERO_ADDRESS, symbol: NATIVE_SYMBOL[key] ?? 'OXA', decimals: 18 }
+  }
+  return resolvePayToken(t, key)
 }
 
 /** InfraXEscrow — 订阅费托管金库（对齐 gateway aaEscrowAddress） */

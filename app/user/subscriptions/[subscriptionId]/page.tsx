@@ -4,17 +4,21 @@
 
 import { useTranslation } from 'react-i18next'
 import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { useAccount, useWalletClient, usePublicClient } from 'wagmi'
+import { useAccount, useChainId, useSwitchChain, useWalletClient, usePublicClient } from 'wagmi'
+import { formatUnits } from 'viem'
 import { Loader2, AlertCircle, CheckCircle, Clock, CreditCard, ArrowLeft, Brain, Wallet, Zap } from 'lucide-react'
 import Link from 'next/link'
 import { SubscriptionManager, SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
-import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
+import {
+  CHAIN_CONTRACTS,
+  CHAIN_ID_BY_CHAIN,
+  parseSubscriptionChain,
+  resolvePayTokenMeta,
+} from '@/lib/contract-addresses'
 import { AutoRenewCard } from '@/components/user/AutoRenewCard'
-
-const SUBSCRIPTION_MANAGER_ADDRESS = (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || ZERO_ADDRESS) as `0x${string}`
 
 type PayMethod = 'chain' | 'fiat' | 'x402'
 type Period = 'day' | 'week' | 'month' | 'year'
@@ -41,13 +45,24 @@ export default function SubscriptionDetailPage() {
 
 function SubscriptionContent({ subscriptionId, isConnected, address }: { subscriptionId: number; isConnected: boolean; address?: `0x${string}` }) {
   const { t } = useTranslation()
+  const searchParams = useSearchParams()
+  // 多链：?chain=bsc → 详情 / 续费 / 自动续订都按订阅所在链路由。
+  // subscriptionId 与 planId 都只在链内唯一，不带链会串到别的链的同号对象上。
+  const chain = parseSubscriptionChain(searchParams?.get('chain'))
+  const chainId = CHAIN_ID_BY_CHAIN[chain]
   const { useSubscriptionDetail } = require('@/hooks/user/useUserSubscriptions')
   const { useAgentDetail } = require('@/hooks/aimarket/useAgentRegistry')
-  const { processPayment, cancelSubscription, getPlanDetails } = require('@/hooks/user/useUserSubscriptions')
+  const { processPayment, cancelSubscription, getPlanDetails, resolvePlanIdForSubscription } = require('@/hooks/user/useUserSubscriptions')
   const { data: walletClient } = useWalletClient()
-  const publicClient = usePublicClient()
+  const activeChainId = useChainId()
+  const { switchChainAsync } = useSwitchChain()
+  // 按订阅所在链读链上数据（计划 / 详情 / 续费）；用默认链的 client 读别链必然读空
+  const publicClient = usePublicClient({ chainId })
 
-  const { data: subscription, isLoading, refetch } = useSubscriptionDetail ? useSubscriptionDetail(subscriptionId) : { data: null, isLoading: false }
+  // 写操作（续费 / 取消）前先切到订阅所在链：钱包停在 OxaChain 时向 BSC 合约签名会被 provider 拒绝
+  const ensureChain = async () => { if (activeChainId !== chainId) await switchChainAsync({ chainId }) }
+
+  const { data: subscription, isLoading, refetch } = useSubscriptionDetail ? useSubscriptionDetail(subscriptionId, chain) : { data: null, isLoading: false }
   const { data: agent } = useAgentDetail(subscription ? Number(subscription.agentId) : 0)
 
   const [payMethod, setPayMethod] = useState<PayMethod>('chain')
@@ -56,13 +71,30 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   const [message, setMessage] = useState('')
   const [planPriceWei, setPlanPriceWei] = useState('')
   const [planPeriod, setPlanPeriod] = useState(2) // BillingPeriod: 0 Daily … 4 Yearly
+  // v3 `Subscription` 结构体无 planId（`subscribe(planId)` 未落库），由链上 (period, amountPaid)
+  // 在该 agent 的计划集合里反查派生。派生失败（计划已下架 / 索引未同步）就置 null，
+  // 续费与自动续订入口都不渲染 —— 不能拿 planId=0 去猜。
+  const [planId, setPlanId] = useState<number | null>(null)
 
   useEffect(() => { if (subscriptionId && isConnected) refetch?.() }, [subscriptionId, isConnected])
 
+  // 反查 planId（按链 + period + 实付价，见 resolvePlanIdForSubscription）
+  useEffect(() => {
+    if (!subscription) { setPlanId(null); return }
+    let cancelled = false
+    resolvePlanIdForSubscription({
+      chain,
+      agentId: Number(subscription.agentId),
+      period: String(subscription.period ?? ''),
+      amountPaid: subscription.currentUsage ?? BigInt(0),
+    }).then((id: number | null) => { if (!cancelled) setPlanId(id) })
+    return () => { cancelled = true }
+  }, [chain, subscription?.subscriptionId, subscription?.agentId, subscription?.period, subscription?.currentUsage])
+
   // 加载计划价格（自动续订的 session 限额需要）
   useEffect(() => {
-    if (!subscription) return
-    getPlanDetails(Number(subscription.planId))
+    if (!planId) { setPlanPriceWei(''); return }
+    getPlanDetails(planId, chain)
       .then((p: any) => {
         if (p && p.price > BigInt(0)) {
           setPlanPriceWei(p.price.toString())
@@ -70,7 +102,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         }
       })
       .catch(() => {})
-  }, [subscription?.planId])
+  }, [planId, chain])
 
   if (!isConnected) {
     return <div className="max-w-4xl mx-auto text-center py-20"><AlertCircle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" /><h2 className="heading-md mb-3">{t('common.connectWallet')}</h2><p className="body text-text-muted">{t('userSubscriptionDetail.connectDesc')}</p></div>
@@ -85,19 +117,25 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   const startDate = new Date(Number(subscription.startDate) * 1000)
   const isErrorMsg = /fail|error|not connected|not configured|失败/i.test(message)
 
+  // 计价币展示元数据：token 计划（轨 A，USDC/USDT）按 6/18 位精度，原生币计划按 18 位。
+  const payMeta = resolvePayTokenMeta(subscription.payToken, chain)
+  const priceDecimals = payMeta?.decimals ?? 18
+  const priceSymbol = payMeta?.symbol ?? 'OXA'
+
   // Renew via the selected payment rail.
   const handleRenew = async () => {
     if (!address) { setMessage(t('userSubscriptionDetail.connectWalletFirst')); return }
     if (!walletClient || !publicClient) { setMessage(t('userSubscriptionDetail.walletClientNotReady')); return }
+    if (!planId) { setMessage(t('userSubscriptionDetail.renewalFailed')); return }
     setIsProcessing(true); setMessage('')
     try {
       const agentId = Number(subscription.agentId)
-      const planId = Number(subscription.planId)
 
       // Chain rail — renew the existing subscription via the contract (wagmi).
       if (payMethod === 'chain') {
-        const plan = await getPlanDetails(planId)
-        const hash = await processPayment(Number(subscription.subscriptionId), plan ?? undefined)
+        await ensureChain()
+        const plan = await getPlanDetails(planId, chain)
+        const hash = await processPayment(Number(subscription.subscriptionId), plan ?? undefined, chain)
         setMessage(hash ? t('userSubscriptionDetail.renewalSubmitted') : t('userSubscriptionDetail.renewalFailed'))
         setTimeout(() => refetch?.(), 5000)
         return
@@ -105,7 +143,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
 
       // Fiat / x402 rails — the unified SDK payment client (chain OR fiat/x402 access).
       const sm = new SubscriptionManager({
-        contractAddress: SUBSCRIPTION_MANAGER_ADDRESS,
+        contractAddress: CHAIN_CONTRACTS[chain].subscriptionManager,
         publicClient,
         walletClient,
       })
@@ -115,7 +153,10 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         gatewayUrl: GATEWAY_URL,
         subscriptionManager: sm,
         walletClient,
-        chain: 'oxachain',
+        // 注：发布版 SDK（0.11.12）的 ChainKey 类型只声明了 'oxachain' | 'sepolia'，但运行时
+        // config.chain 是直通网关的（`config.chain ?? 'oxachain'`），故这里按订阅所在链传入，
+        // 类型上做一次收窄转换（SDK 重新发布后可去掉）。
+        chain: chain as 'oxachain',
       })
 
       if (payMethod === 'fiat') {
@@ -193,21 +234,23 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
             </button>
           )}
           {isActive && (
-            <button onClick={async () => { if (!confirm(t('userSubscriptionDetail.confirmCancel'))) return; setIsCancelling(true); try { await cancelSubscription(Number(subscription.subscriptionId)); setMessage(t('userSubscriptionDetail.cancelled')); refetch?.() } catch(e: any) { setMessage(t('userSubscriptionDetail.failed', { message: e.message })) } finally { setIsCancelling(false) } }} disabled={isCancelling} className="btn-secondary text-sm px-6 py-2 disabled:opacity-40 text-red-400/80">{isCancelling ? t('userSubscriptionDetail.cancelling') : t('userSubscriptionDetail.cancel')}</button>
+            <button onClick={async () => { if (!confirm(t('userSubscriptionDetail.confirmCancel'))) return; setIsCancelling(true); try { await ensureChain(); await cancelSubscription(Number(subscription.subscriptionId), chain); setMessage(t('userSubscriptionDetail.cancelled')); refetch?.() } catch(e: any) { setMessage(t('userSubscriptionDetail.failed', { message: e.message })) } finally { setIsCancelling(false) } }} disabled={isCancelling} className="btn-secondary text-sm px-6 py-2 disabled:opacity-40 text-red-400/80">{isCancelling ? t('userSubscriptionDetail.cancelling') : t('userSubscriptionDetail.cancel')}</button>
           )}
           <Link href={`/user/chat/${subscription.agentId}`} className="btn-secondary text-sm px-6 py-2">{t('userSubscriptionDetail.chat')}</Link>
         </div>
       </div>
 
-      {isActive && planPriceWei && (
+      {isActive && planId && planPriceWei && (
         <AutoRenewCard
           agentId={Number(subscription.agentId)}
-          planId={Number(subscription.planId)}
+          planId={planId}
           subscriptionId={Number(subscription.subscriptionId)}
           planPriceWei={planPriceWei}
-          priceDisplay={`${(Number(planPriceWei) / 1e18).toFixed(4)} OXA / ${['day', 'week', 'month', 'quarter', 'year'][planPeriod] ?? 'period'}`}
+          priceDisplay={`${formatUnits(BigInt(planPriceWei), priceDecimals)} ${priceSymbol} / ${['day', 'week', 'month', 'quarter', 'year'][planPeriod] ?? 'period'}`}
           isActive={isActive}
           expiresAt={subscription.endDate}
+          chain={chain}
+          payToken={subscription.payToken}
         />
       )}
     </div>

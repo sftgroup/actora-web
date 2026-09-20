@@ -18,6 +18,10 @@ export { AA_ESCROW_ADDRESS, AA_ENTRYPOINT_V07, AA_RELAY_SERVICE_FEE_WEI } from '
 export interface AutoRenewRow {
   agent_id: number
   plan_id: number
+  /** 登记行所在链（oxachain / bsc / ethereum / base）。subscription_id/plan_id 只在链内唯一，必须按链匹配 */
+  chain: string
+  /** 续订轨道：chain（链上订阅）/ x402（App 内 escrow 托管订阅） */
+  rail?: string | null
   account_address: string | null
   current_subscription_id: number | null
   session_id: string | null
@@ -87,7 +91,7 @@ export async function listAutoRenew(accessToken: string): Promise<AutoRenewRow[]
 /** POST /api/v1/billing/auto-renew/enable — create session + deploy account → returns enable digest */
 export async function enableAutoRenew(
   accessToken: string,
-  body: { agentId: number; planId: number; subscriptionId: number; planPriceWei: string },
+  body: { agentId: number; planId: number; subscriptionId: number; planPriceWei: string; chain?: string },
 ): Promise<EnableAutoRenewResult> {
   const res = await gatewayFetch('/api/v1/billing/auto-renew/enable', {
     method: 'POST',
@@ -101,7 +105,7 @@ export async function enableAutoRenew(
 /** POST /api/v1/billing/auto-renew/confirm — submit the eth_sign(enable digest) signature */
 export async function confirmAutoRenew(
   accessToken: string,
-  body: { agentId: number; planId: number; ownerSignature: string },
+  body: { agentId: number; planId: number; ownerSignature: string; chain?: string },
 ): Promise<ConfirmAutoRenewResult> {
   const res = await gatewayFetch('/api/v1/billing/auto-renew/confirm', {
     method: 'POST',
@@ -115,7 +119,7 @@ export async function confirmAutoRenew(
 /** POST /api/v1/billing/auto-renew/resume — resume a paused auto-renew after topping up */
 export async function resumeAutoRenew(
   accessToken: string,
-  body: { agentId: number; planId: number },
+  body: { agentId: number; planId: number; chain?: string },
 ): Promise<{ ok: boolean }> {
   const res = await gatewayFetch('/api/v1/billing/auto-renew/resume', {
     method: 'POST',
@@ -137,6 +141,7 @@ export async function revokeAutoRenew(
     /** L12 残留兜底：登记表行缺失时回传 enable 响应的 accountAddress/disableSessionId */
     accountAddress?: string
     sessionId?: string
+    chain?: string
   },
 ): Promise<{ revoked: boolean; userOpHash: string; txHash: string | null }> {
   const res = await gatewayFetch('/api/v1/billing/auto-renew/revoke', {
@@ -151,7 +156,7 @@ export async function revokeAutoRenew(
 /** POST /api/v1/billing/auto-renew/disable — stop future renewals */
 export async function disableAutoRenew(
   accessToken: string,
-  body: { agentId: number; planId: number },
+  body: { agentId: number; planId: number; chain?: string },
 ): Promise<{ disableCallData?: string; disableUserOpHash?: string; accountAddress?: string; sessionId?: string }> {
   const res = await gatewayFetch('/api/v1/billing/auto-renew/disable', {
     method: 'POST',

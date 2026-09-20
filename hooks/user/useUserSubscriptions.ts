@@ -7,6 +7,13 @@ import { useState, useEffect, useCallback } from 'react'
 import i18n from '@/lib/i18n'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
+import {
+  CHAIN_CONTRACTS,
+  CHAIN_ID_BY_CHAIN,
+  parseSubscriptionChain,
+  type SubscriptionChainKey,
+} from '@/lib/contract-addresses'
+import { GATEWAY_URL } from '@/lib/gateway'
 
 // 环境变量验证
 const getSubscriptionManagerAddress = (): `0x${string}` => {
@@ -60,6 +67,14 @@ export interface Subscription {
   currentUsage: bigint
   totalPaid: bigint
   createdAt: bigint
+  /**
+   * v3 `getSubscriptionDetail` 直读字段。订阅所在链不落库，`getSubscriptionDetail` 也无法回推
+   * planId（结构体无该字段），故 period/amountPaid 是「反查计划」的唯一依据（见
+   * resolvePlanIdForSubscription），payToken 则是计价币展示（token 精度）的来源。
+   */
+  period?: string
+  payToken?: `0x${string}`
+  chain?: string
   isActive?: boolean // 计算字段，基于状态和时间
 }
 
@@ -69,10 +84,12 @@ export interface UseUserSubscriptionsReturn {
   isError: boolean
   error: Error | null
   refetch: () => void
-  processPayment: (subscriptionId: number, planDetails?: SubscriptionPlan) => Promise<`0x${string}` | undefined>
-  cancelSubscription: (subscriptionId: number) => Promise<`0x${string}` | undefined>
+  /** chain 缺省 oxachain（历史行为）；多链订阅必须传其所在链，否则会打到 OxaChain 的同号订阅上 */
+  processPayment: (subscriptionId: number, planDetails?: SubscriptionPlan, chain?: string) => Promise<`0x${string}` | undefined>
+  /** chain 缺省 oxachain；多链订阅必须传其所在链 */
+  cancelSubscription: (subscriptionId: number, chain?: string) => Promise<`0x${string}` | undefined>
   checkSubscriptionActive: (subscriptionId: number) => Promise<boolean>
-  getPlanDetails: (planId: number) => Promise<SubscriptionPlan | null>
+  getPlanDetails: (planId: number, chain?: string) => Promise<SubscriptionPlan | null>
 }
 
 // 数据转换辅助函数 - 处理合约返回的原始数据
@@ -156,6 +173,20 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   const [error, setError] = useState<Error | null>(null)
 
   const subscriptionManagerAddress = getSubscriptionManagerAddress()
+
+  // 多链读：稳定币计价计划只在 BSC / Ethereum / Base 登记白名单，读计划必须走对应链的
+  // SubscriptionManager + public client，否则会拿 OxaChain 地址在别的链上读（必然读空）。
+  const publicClientBsc = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.bsc })
+  const publicClientEth = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.ethereum })
+  const publicClientBase = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.base })
+  const publicForChain = useCallback((chain: SubscriptionChainKey) => {
+    switch (chain) {
+      case 'bsc': return publicClientBsc
+      case 'ethereum': return publicClientEth
+      case 'base': return publicClientBase
+      default: return publicClient
+    }
+  }, [publicClient, publicClientBsc, publicClientEth, publicClientBase])
 
   // 获取用户订阅
   const {
@@ -243,15 +274,17 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
   }, [queryError])
 
-  // 获取计划详情
-  const getPlanDetails = useCallback(async (planId: number): Promise<SubscriptionPlan | null> => {
-    if (!publicClient) {
+  // 获取计划详情（chain 缺省 oxachain；读 token 计价计划必须传其所在链）
+  const getPlanDetails = useCallback(async (planId: number, chain: string = 'oxachain'): Promise<SubscriptionPlan | null> => {
+    const chainKey = parseSubscriptionChain(chain)
+    const pc = publicForChain(chainKey)
+    if (!pc) {
       return null
     }
 
     try {
-      const planData = await publicClient.readContract({
-        address: subscriptionManagerAddress,
+      const planData = await pc.readContract({
+        address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
         abi: SUBSCRIPTION_MANAGER_ABI,
         functionName: 'getPlan',
         args: [BigInt(planId)]
@@ -281,7 +314,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
       console.error('获取计划详情失败:', err)
       return null
     }
-  }, [publicClient])
+  }, [publicForChain])
 
   // 检查订阅是否活跃
   const checkSubscriptionActive = useCallback(async (subscriptionId: number): Promise<boolean> => {
@@ -306,24 +339,29 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
   }, [publicClient, address])
 
-  // 处理支付（续费）
+  // 处理支付（续费）。chain 缺省 oxachain；多链订阅必须传其所在链，否则会用 OxaChain 的
+  // SubscriptionManager 地址去调（必然失败），且 writeContract 的 chainId 也会指错链。
   const processPayment = useCallback(async (
-    subscriptionId: number, 
-    planDetails?: SubscriptionPlan
+    subscriptionId: number,
+    planDetails?: SubscriptionPlan,
+    chain: string = 'oxachain'
   ): Promise<`0x${string}` | undefined> => {
     if (!address) {
       throw new Error(i18n.t('subscriptionErrors.connectWallet'))
     }
+
+    const chainKey = parseSubscriptionChain(chain)
 
     try {
       setError(null)
 
       // 修复：正确构建 writeContract 参数
       const contractConfig: any = {
-        address: subscriptionManagerAddress,
+        address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
         abi: SUBSCRIPTION_MANAGER_ABI,
         functionName: 'processPayment',
         args: [BigInt(subscriptionId)],
+        chainId: CHAIN_ID_BY_CHAIN[chainKey],
       }
 
       // 如果提供了计划详情且使用原生代币支付，添加 value 参数
@@ -350,20 +388,23 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
   }, [address, writeContractAsync, refetch])
 
-  // 取消订阅
-  const cancelSubscription = useCallback(async (subscriptionId: number): Promise<`0x${string}` | undefined> => {
+  // 取消订阅。chain 缺省 oxachain；多链订阅必须传其所在链（同 processPayment 的理由）。
+  const cancelSubscription = useCallback(async (subscriptionId: number, chain: string = 'oxachain'): Promise<`0x${string}` | undefined> => {
     if (!address) {
       throw new Error(i18n.t('subscriptionErrors.connectWallet'))
     }
+
+    const chainKey = parseSubscriptionChain(chain)
 
     try {
       setError(null)
       
       const hash = await writeContractAsync({
-        address: subscriptionManagerAddress,
+        address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
         abi: SUBSCRIPTION_MANAGER_ABI,
         functionName: 'cancelSubscription',
-        args: [BigInt(subscriptionId)]
+        args: [BigInt(subscriptionId)],
+        chainId: CHAIN_ID_BY_CHAIN[chainKey],
       })
 
       // 等待交易确认后刷新数据
@@ -393,13 +434,14 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   }
 }
 
-// 获取单个订阅详情的Hook
-export function useSubscriptionDetail(subscriptionId: number) {
+// 获取单个订阅详情的Hook（chain 缺省 oxachain；稳定币计价订阅必须传其所在链）
+export function useSubscriptionDetail(subscriptionId: number, chain: string = 'oxachain') {
   const { address, isConnected } = useAccount()
-  const publicClient = usePublicClient()
+  const chainKey = parseSubscriptionChain(chain)
+  const publicClient = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN[chainKey] })
 
   return useQuery({
-    queryKey: ['subscriptionDetail', subscriptionId, address],
+    queryKey: ['subscriptionDetail', chainKey, subscriptionId, address],
     queryFn: async (): Promise<Subscription | null> => {
       if (!subscriptionId || !publicClient || !address) {
         return null
@@ -408,7 +450,7 @@ export function useSubscriptionDetail(subscriptionId: number) {
       try {
         // v3 合约：getSubscriptionDetail(uint256) 返回订阅详情 struct
         const d = await publicClient.readContract({
-          address: getSubscriptionManagerAddress(),
+          address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
           abi: SUBSCRIPTION_MANAGER_ABI,
           functionName: 'getSubscriptionDetail',
           args: [BigInt(subscriptionId)]
@@ -423,7 +465,9 @@ export function useSubscriptionDetail(subscriptionId: number) {
         const now = BigInt(Math.floor(Date.now() / 1000))
         return {
           subscriptionId: BigInt(d.subscriptionId.toString()),
-          planId: BigInt(0), // v3 无 planId
+          // v3 结构体无 planId（subscribe(planId) 未落库）—— 由 period/amountPaid 反查，见
+          // resolvePlanIdForSubscription；此处先置 0，调用方反查成功后填充。
+          planId: BigInt(0),
           agentId: BigInt(d.agentId.toString()),
           subscriber: (typeof d.subscriber === 'string' && d.subscriber.startsWith('0x')) ? d.subscriber as `0x${string}` : ZERO_ADDRESS,
           status: status as SubscriptionStatus,
@@ -433,6 +477,9 @@ export function useSubscriptionDetail(subscriptionId: number) {
           currentUsage: BigInt(d.amountPaid?.toString() || '0'),
           totalPaid: BigInt(d.amountPaid?.toString() || '0'),
           createdAt: BigInt(0),
+          period: String(d.period ?? ''),
+          payToken: (typeof d.payToken === 'string' && d.payToken.startsWith('0x')) ? d.payToken as `0x${string}` : ZERO_ADDRESS,
+          chain: chainKey,
           isActive: status === SubscriptionStatus.Active && expiresAt + BigInt(3 * 24 * 60 * 60) > now,
         }
       } catch (err) {
@@ -444,6 +491,49 @@ export function useSubscriptionDetail(subscriptionId: number) {
     staleTime: 2 * 60 * 1000,
     retry: 1,
   })
+}
+
+/**
+ * 由链上订阅反查 planId —— v3 `Subscription` 结构体不含 planId，`subscribe(planId)` 也不落库，
+ * 而自动续订必须按 (agentId, planId) 定位登记行。计划一经创建不可修改（合约只有 `createPlan`，
+ * 无 `updatePlan`/`deactivatePlan`），且订阅的 `period` / `amountPaid` 就是订阅当时计划里的
+ * `period` / `price`，因此在**该 agent 在该链的计划集合**里按 (period, price) 反查是等价的：
+ * 命中即同一计划内容（同价同周期命中多条时取任一，续订扣款金额与周期完全一致）。
+ *
+ * 计划数据取自网关（由事件索引器同步的 `subscription_plans`），**必须带 chain**：
+ * plan_id 只在链内唯一，不带链会串到别的链的计划上。
+ * 返回 null = 未匹配到（计划已下架 / 索引未同步 / 传参有误），调用方应放弃自动续订入口而不是猜。
+ */
+export async function resolvePlanIdForSubscription(opts: {
+  chain: string
+  agentId: number
+  period: string
+  amountPaid: bigint | string
+}): Promise<number | null> {
+  const chainKey = parseSubscriptionChain(opts.chain)
+  const wantPeriod = String(opts.period ?? '')
+  if (!opts.agentId || !wantPeriod) return null
+  let wantPrice: bigint
+  try {
+    wantPrice = BigInt(opts.amountPaid?.toString() ?? '0')
+  } catch {
+    return null
+  }
+
+  try {
+    const res = await fetch(`${GATEWAY_URL}/api/v1/agents/${opts.agentId}?chain=${encodeURIComponent(chainKey)}`)
+    if (!res.ok) return null
+    const data = await res.json()
+    const plans: any[] = data?.subscriptionPlans ?? []
+    const hit = plans.find((p) => {
+      if (String(p?.period ?? '') !== wantPeriod) return false
+      try { return BigInt(String(p?.price ?? '0')) === wantPrice } catch { return false }
+    })
+    const planId = hit ? Number(hit.planId) : NaN
+    return Number.isFinite(planId) && planId > 0 ? planId : null
+  } catch {
+    return null
+  }
 }
 
 export function useActiveSubscriptions() {
