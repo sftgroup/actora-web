@@ -3,8 +3,10 @@ const path = require('path')
 /** @type {import('next').NextConfig} */
 // 代码审查 D1：已移除 typescript.ignoreBuildErrors / eslint.ignoreDuringBuilds
 // 历史豁免（@x402/* 类型解析问题已不存在，typecheck 零错误），恢复构建期检查。
+// B6：移除 output: 'standalone' —— 生产以 `next start -p 3100` 启动（pm2 actora-frontend，
+// 见 DEPLOYMENT.md §2.2/§3.1），standalone 只产出未被使用的 .next/standalone，
+// 且会让 next 每次启动打印 "next start" does not work with "output: standalone"。
 const nextConfig = {
-  output: 'standalone',
   experimental: {
     workerThreads: false,
     cpus: 1,

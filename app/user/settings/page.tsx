@@ -399,7 +399,7 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
           </div>
           <div className="text-xs text-text-muted bg-white/3 rounded-lg p-3 space-y-1">
             <p className="font-medium text-text-secondary mb-1">{t('userSettings.usage')}</p>
-            <code className="block">curl -H "X-Api-Key: {apiKey.slice(0, 12)}..." {gatewayUrl}/api/v1/agent/runs</code>
+            <code className="block">curl -H &quot;X-Api-Key: {apiKey.slice(0, 12)}...&quot; {gatewayUrl}/api/v1/agent/runs</code>
           </div>
         </div>
       ) : (

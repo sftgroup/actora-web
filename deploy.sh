@@ -1,27 +1,30 @@
 #!/bin/bash
-# ERC8004 Platform 部署脚本
-set -e
+# ---------------------------------------------------------------------------
+# Actora 前端部署入口
+# ---------------------------------------------------------------------------
+# 实际流程全在 gateway/deploy/fe_deploy.py（与网关部署脚本同目录、同一套凭证约定）：
+#   生产 pull → 构建机 76 同步源码 + next build → .next 回传（剔 cache）→ pm2 重启
+#
+# 为什么不在本机/生产机构建：
+#   - 生产机仅 3.6 GiB 内存，2026-09-19 有 next build OOM 事故前科（DEPLOYMENT.md §3.1）；
+#   - NEXT_PUBLIC_* 构建期内联，构建机与生产的 .env.production 必须一致
+#     （脚本会在部署前校验两边 sha256）。
+#
+# 历史版本（standalone + PORT=8004 + nohup node .next/standalone/server.js）已失真：
+#   生产实际是 pm2 `actora-frontend` → `npx next start -p 3100 -H 127.0.0.1`。
+set -euo pipefail
 
-echo "🚀 Deploying ERC-8004 Platform..."
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ENV_FILE="$ROOT/gateway/deploy/.env.deploy"
 
-cd "$(dirname "$0")"
+if [ ! -f "$ENV_FILE" ]; then
+  echo "!! 缺少 $ENV_FILE（生产/构建机凭据，已 gitignore）" >&2
+  exit 1
+fi
 
-# 1. 安装依赖
-echo "📦 Installing dependencies..."
-npm install --silent
+set -a
+# shellcheck disable=SC1090
+. "$ENV_FILE"
+set +a
 
-# 2. 构建
-echo "🔨 Building..."
-npm run build
-
-# 3. 复制静态文件到 standalone
-echo "📁 Copying static files to standalone..."
-cp -r .next/static .next/standalone/.next/
-
-# 4. 启动
-PORT=${PORT:-8004}
-echo "🚀 Starting server on port $PORT..."
-PORT=$PORT nohup node .next/standalone/server.js > app.log 2>&1 &
-
-echo "✅ Deployed! PID: $!"
-echo "   Logs: tail -f app.log"
+exec python3 "$ROOT/gateway/deploy/fe_deploy.py" "$@"

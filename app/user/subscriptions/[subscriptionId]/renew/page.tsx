@@ -25,12 +25,11 @@ export default function RenewPage() {
 
 function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId: number; isConnected: boolean; router: any }) {
   const { t } = useTranslation()
-  const { useSubscriptionDetail: useSD } = require('@/hooks/user/useUserSubscriptions')
-  const { useAgentRegistry: useAR } = require('@/hooks/aimarket/useAgentRegistry')
-
-  const { data: subscription, isLoading } = useSD ? useSD(subscriptionId) : { data: null, isLoading: false }
-  const { agents: allAgents } = useAR ? useAR(100) : { agents: [] }
-  const { processPayment } = useUserSubscriptions ? useUserSubscriptions() : { processPayment: null } as any
+  // hook 必须无条件调用（rules-of-hooks）。此前用 require() 取 hook + 三元短路调用，
+  // 既触发 lint error，又让 hook 调用顺序在渲染间漂移。
+  const { data: subscription, isLoading } = useSubscriptionDetail(subscriptionId)
+  const { agents: allAgents } = useAgentRegistry(100)
+  const { processPayment } = useUserSubscriptions()
 
   const agent = allAgents?.find((a: any) => a.id === Number(subscription?.agentId))
   const [isProcessing, setIsProcessing] = useState(false)
@@ -42,7 +41,10 @@ function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId:
   }
   if (isLoading) return <div className="flex items-center justify-center py-32"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
 
-  const price = subscription?.price ? Number(subscription.price) / 1e18 : 0
+  // v3 `Subscription` 结构体无 `price` 字段 —— 旧代码读的是不存在的属性（恒为 undefined ⇒ 页面恒显示 0）。
+  // 计划一经创建不可变（合约只有 createPlan），订阅的实付金额即当时的计划价格，故取 `totalPaid`。
+  // 注：本页仍未读 `?chain=`、也未按 payToken 精度换算（USDC 等 6 位计划的显示精度问题见 CHANGELOG 已知限制）。
+  const price = subscription?.totalPaid ? Number(subscription.totalPaid) / 1e18 : 0
   const endDate = subscription?.endDate ? new Date(Number(subscription.endDate) * 1000) : null
 
   const handleRenew = async () => {

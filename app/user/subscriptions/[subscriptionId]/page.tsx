@@ -19,6 +19,12 @@ import {
   resolvePayTokenMeta,
 } from '@/lib/contract-addresses'
 import { AutoRenewCard } from '@/components/user/AutoRenewCard'
+import {
+  useSubscriptionDetail,
+  useUserSubscriptions,
+  resolvePlanIdForSubscription,
+} from '@/hooks/user/useUserSubscriptions'
+import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 
 type PayMethod = 'chain' | 'fiat' | 'x402'
 type Period = 'day' | 'week' | 'month' | 'year'
@@ -50,9 +56,9 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   // subscriptionId 与 planId 都只在链内唯一，不带链会串到别的链的同号对象上。
   const chain = parseSubscriptionChain(searchParams?.get('chain'))
   const chainId = CHAIN_ID_BY_CHAIN[chain]
-  const { useSubscriptionDetail } = require('@/hooks/user/useUserSubscriptions')
-  const { useAgentDetail } = require('@/hooks/aimarket/useAgentRegistry')
-  const { processPayment, cancelSubscription, getPlanDetails, resolvePlanIdForSubscription } = require('@/hooks/user/useUserSubscriptions')
+  // 这三个写操作（续费 / 取消 / 读计划）是 useUserSubscriptions() 的返回值，不在模块顶层
+  // —— 早前用 require() 解构模块顶层导出会恒为 undefined，续费 / 取消按钮必崩。
+  const { processPayment, cancelSubscription, getPlanDetails } = useUserSubscriptions()
   const { data: walletClient } = useWalletClient()
   const activeChainId = useChainId()
   const { switchChainAsync } = useSwitchChain()
@@ -62,7 +68,9 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   // 写操作（续费 / 取消）前先切到订阅所在链：钱包停在 OxaChain 时向 BSC 合约签名会被 provider 拒绝
   const ensureChain = async () => { if (activeChainId !== chainId) await switchChainAsync({ chainId }) }
 
-  const { data: subscription, isLoading, refetch } = useSubscriptionDetail ? useSubscriptionDetail(subscriptionId, chain) : { data: null, isLoading: false }
+  // hook 必须无条件调用（rules-of-hooks）；无条件传值由 hook 内部兜底
+  // （useSubscriptionDetail 对 falsy subscriptionId 返回 null，useAgentDetail 对 agentId===0 关停查询）。
+  const { data: subscription, isLoading, refetch } = useSubscriptionDetail(subscriptionId, chain)
   const { data: agent } = useAgentDetail(subscription ? Number(subscription.agentId) : 0)
 
   const [payMethod, setPayMethod] = useState<PayMethod>('chain')
@@ -153,10 +161,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         gatewayUrl: GATEWAY_URL,
         subscriptionManager: sm,
         walletClient,
-        // 注：发布版 SDK（0.11.12）的 ChainKey 类型只声明了 'oxachain' | 'sepolia'，但运行时
-        // config.chain 是直通网关的（`config.chain ?? 'oxachain'`），故这里按订阅所在链传入，
-        // 类型上做一次收窄转换（SDK 重新发布后可去掉）。
-        chain: chain as 'oxachain',
+        chain,
       })
 
       if (payMethod === 'fiat') {
