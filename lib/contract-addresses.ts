@@ -128,6 +128,19 @@ export function resolvePayTokenMeta(
   return resolvePayToken(t, key)
 }
 
+/**
+ * 归一化计价币表示，供「按 (period, price, payToken) 反查计划」做等值比较。
+ * 同一种币在两侧的表示不同，必须先归一才能比：
+ *   - 链上订阅读出的原生币 = `ZERO_ADDRESS`；网关对计划的对外表示 = 字面量 `'native'`
+ *     （见 gateway/src/routes/agents.ts 的 `payToken` 归一）；
+ *   - 地址大小写不保证一致。
+ * ⇒ 空 / `ZERO_ADDRESS` / `'native'` 统一成 `'native'`，其余地址转小写。
+ */
+export function normalizePayToken(payToken: string | null | undefined): string {
+  const t = String(payToken ?? '').toLowerCase()
+  return !t || t === ZERO_ADDRESS || t === 'native' ? 'native' : t
+}
+
 /** InfraXEscrow — 订阅费托管金库（对齐 gateway aaEscrowAddress） */
 export const AA_ESCROW_ADDRESS =
   (process.env.NEXT_PUBLIC_AA_ESCROW_ADDRESS || '0x8bf8ffee86f1d4a160f0953eb13bedcbf99eaf9e') as `0x${string}`

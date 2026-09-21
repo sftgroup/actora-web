@@ -99,7 +99,7 @@ describe('chain 透传（多链路由）', () => {
   })
 })
 
-// planId 反查派生：v3 订阅结构体不落 planId，按 (period, amountPaid) 在该 agent 该链的计划集里反查。
+// planId 反查派生：v3 订阅结构体不落 planId，按 (period, amountPaid, payToken) 在该 agent 该链的计划集里反查。
 // 与链上等价性论证见 hooks/user/useUserSubscriptions.ts 注释。
 describe('resolvePlanIdForSubscription（按链反查派生 planId）', () => {
   const stubPlans = (plans: unknown[], ok = true) => {
@@ -112,41 +112,95 @@ describe('resolvePlanIdForSubscription（按链反查派生 planId）', () => {
 
   it('按 (period, price) 命中 → 返回该 planId，且请求带上链', async () => {
     const f = stubPlans([
-      { planId: 7, period: 'month', price: '5000000' },
-      { planId: 9, period: 'month', price: '9000000' },
+      { planId: 7, period: 'month', price: '5000000', payToken: 'native' },
+      { planId: 9, period: 'month', price: '9000000', payToken: 'native' },
     ])
     await expect(resolvePlanIdForSubscription({
-      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '9000000',
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '9000000', payToken: 'native',
     })).resolves.toBe(9)
     expect(f.mock.calls[0][0]).toBe('http://gateway.test/api/v1/agents/12?chain=bsc')
   })
 
   it('周期相同但价格与 amountPaid 不符 → null（不会错认计划）', async () => {
-    stubPlans([{ planId: 7, period: 'month', price: '5000000' }])
+    stubPlans([{ planId: 7, period: 'month', price: '5000000', payToken: 'native' }])
     await expect(resolvePlanIdForSubscription({
-      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '4000000',
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '4000000', payToken: 'native',
     })).resolves.toBeNull()
   })
 
   it('amountPaid 为 bigint（链上原样）→ 命中', async () => {
-    stubPlans([{ planId: 3, period: 'year', price: '1000000000000000000' }])
+    stubPlans([{ planId: 3, period: 'year', price: '1000000000000000000', payToken: 'native' }])
     await expect(resolvePlanIdForSubscription({
-      chain: 'oxachain', agentId: 1, period: 'year', amountPaid: BigInt('1000000000000000000'),
+      chain: 'oxachain', agentId: 1, period: 'year', amountPaid: BigInt('1000000000000000000'), payToken: 'native',
     })).resolves.toBe(3)
   })
 
   it('网关非 2xx → null（不抛错，卡片退化为不可开启而非崩溃）', async () => {
     stubPlans([], false)
     await expect(resolvePlanIdForSubscription({
-      chain: 'base', agentId: 5, period: 'month', amountPaid: '1',
+      chain: 'base', agentId: 5, period: 'month', amountPaid: '1', payToken: 'native',
     })).resolves.toBeNull()
   })
 
   it('缺 agentId / period → null 且不发请求', async () => {
     const f = vi.fn()
     vi.stubGlobal('fetch', f)
-    await expect(resolvePlanIdForSubscription({ chain: 'bsc', agentId: 0, period: 'month', amountPaid: '1' })).resolves.toBeNull()
-    await expect(resolvePlanIdForSubscription({ chain: 'bsc', agentId: 1, period: '', amountPaid: '1' })).resolves.toBeNull()
+    await expect(resolvePlanIdForSubscription({ chain: 'bsc', agentId: 0, period: 'month', amountPaid: '1', payToken: 'native' })).resolves.toBeNull()
+    await expect(resolvePlanIdForSubscription({ chain: 'bsc', agentId: 1, period: '', amountPaid: '1', payToken: 'native' })).resolves.toBeNull()
     expect(f).not.toHaveBeenCalled()
+  })
+})
+
+// 计价币必须参与反查键：同 agent 同链上「价格 + 周期完全相同、仅计价币不同」的两个计划，
+// 只按 (period, price) 反查会命中错的那个 ⇒ 按错精度展示、按错资产调 processPayment。
+describe('resolvePlanIdForSubscription（payToken 参与反查键）', () => {
+  const BSC_USDC = '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d'
+  const stubPlans = (plans: unknown[]) => {
+    const f = vi.fn(async () => ({ ok: true, json: async () => ({ subscriptionPlans: plans }) }))
+    vi.stubGlobal('fetch', f)
+    return f
+  }
+  // 撞键样本：同价同周期，一个原生币、一个 BSC USDC
+  const colliding = [
+    { planId: 4, period: 'month', price: '1000000', payToken: 'native' },
+    { planId: 5, period: 'month', price: '1000000', payToken: BSC_USDC },
+  ]
+
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('订阅计价币为 USDC → 命中 USDC 那条（不是同价的原生币计划）', async () => {
+    stubPlans(colliding)
+    await expect(resolvePlanIdForSubscription({
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '1000000', payToken: BSC_USDC,
+    })).resolves.toBe(5)
+  })
+
+  it('订阅计价币为原生币 → 命中原生币那条', async () => {
+    stubPlans(colliding)
+    await expect(resolvePlanIdForSubscription({
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '1000000', payToken: 'native',
+    })).resolves.toBe(4)
+  })
+
+  it('链上原生币的 ZERO_ADDRESS 与网关的 "native" 视为同一种币', async () => {
+    stubPlans(colliding)
+    await expect(resolvePlanIdForSubscription({
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '1000000',
+      payToken: '0x0000000000000000000000000000000000000000',
+    })).resolves.toBe(4)
+  })
+
+  it('地址大小写不一致也视为同一种币', async () => {
+    stubPlans([{ planId: 5, period: 'month', price: '1000000', payToken: BSC_USDC.toUpperCase().replace('0X', '0x') }])
+    await expect(resolvePlanIdForSubscription({
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '1000000', payToken: BSC_USDC.toLowerCase(),
+    })).resolves.toBe(5)
+  })
+
+  it('计价币不匹配（该币无同价计划）→ null，不退化成按同价乱猜', async () => {
+    stubPlans([{ planId: 4, period: 'month', price: '1000000', payToken: 'native' }])
+    await expect(resolvePlanIdForSubscription({
+      chain: 'bsc', agentId: 12, period: 'month', amountPaid: '1000000', payToken: BSC_USDC,
+    })).resolves.toBeNull()
   })
 })

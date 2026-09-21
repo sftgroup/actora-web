@@ -96,7 +96,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
 
   useEffect(() => { if (subscriptionId && isConnected) refetch?.() }, [subscriptionId, isConnected, refetch])
 
-  // 反查 planId（按链 + period + 实付价，见 resolvePlanIdForSubscription）
+  // 反查 planId（按链 + period + 实付价 + 计价币，见 resolvePlanIdForSubscription）
   useEffect(() => {
     if (!subscription) { setPlanId(null); return }
     let cancelled = false
@@ -105,6 +105,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
       agentId: Number(subscription.agentId),
       period: String(subscription.period ?? ''),
       amountPaid: subscription.currentUsage ?? BigInt(0),
+      payToken: subscription.payToken,
     }).then((id: number | null) => { if (!cancelled) setPlanId(id) })
     return () => { cancelled = true }
   }, [chain, subscription])
