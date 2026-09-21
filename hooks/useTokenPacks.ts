@@ -57,6 +57,8 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
   const [packs, setPacks] = useState<TokenPackRow[]>([])
   const [payTo, setPayTo] = useState<string>('')
   const [escrowAddress, setEscrowAddress] = useState<string>('')
+  // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 oxachain。
+  const [x402Chain, setX402Chain] = useState<string>('oxachain')
   const [purchasing, setPurchasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -69,12 +71,13 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
         fetch(`${GATEWAY_URL}/api/v1/payments/info`),
       ])
       const data = await packsRes.json() as TokenPacksResponse
-      const infoData = await infoRes.json() as { x402?: { payTo?: string; escrowAddress?: string } }
+      const infoData = await infoRes.json() as { x402?: { payTo?: string; escrowAddress?: string; chain?: string } }
       setCatalog(data.catalog ?? [])
       setBalance(data.balance ?? 0)
       setPacks(data.packs ?? [])
       setPayTo(infoData.x402?.payTo ?? '')
       setEscrowAddress(infoData.x402?.escrowAddress ?? '')
+      setX402Chain(infoData.x402?.chain || 'oxachain')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load token packs')
     }
@@ -116,7 +119,7 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
           packId: pack.id,
           subscriber,
           txHash: hash,
-          chain: 'oxachain',
+          chain: x402Chain,
         }),
       })
       const data = await res.json() as { error?: string; packId?: string; tokens?: number }
@@ -129,7 +132,7 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
     } finally {
       setPurchasing(false)
     }
-  }, [walletClient, payTo, escrowAddress, load])
+  }, [walletClient, payTo, escrowAddress, x402Chain, load])
 
   return { catalog, balance, packs, purchasing, error, purchase, reload: load }
 }

@@ -9,9 +9,10 @@ import { useCallback } from 'react'
 import { SubscriptionManager, SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
+import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 
 const SUBSCRIPTION_MANAGER_ADDRESS = (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || ZERO_ADDRESS) as `0x${string}`
-const PERIODS = ['day', 'week', 'month', 'year'] as const
+const PERIODS = ONCHAIN_PERIODS
 type Period = (typeof PERIODS)[number]
 
 export function useCentralSubscription() {

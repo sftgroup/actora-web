@@ -17,12 +17,9 @@ import { KeyManageCard } from '@/components/billing/KeyManageCard'
 import { X402WalletCard } from '@/components/billing/X402WalletCard'
 import { UsageStatsCard } from '@/components/billing/UsageStatsCard'
 import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
+import { shortAddress } from '@/lib/format'
 
 const card = 'glass-card p-6 rounded-2xl'
-
-function formatAddress(addr: string) {
-  return `${addr.slice(0, 6)}...${addr.slice(-4)}`
-}
 
 function copy(text: string, done: (v: boolean) => void) {
   navigator.clipboard?.writeText(text)
@@ -246,7 +243,7 @@ function DashboardCard({ address, tenantId, plan, usageToday, accessToken, walle
         <span className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-green-500/10 border border-green-500/20 text-green-400">
           <ShieldCheck className="w-3.5 h-3.5" /> {t('b.active')}
         </span>
-        <span className="font-mono text-sm text-text-secondary">{formatAddress(address)}</span>
+        <span className="font-mono text-sm text-text-secondary">{shortAddress(address)}</span>
         <span className="text-xs text-text-muted font-mono">{t('b.tenantPrefix')}{tenantId.slice(0, 8)}</span>
       </div>
 

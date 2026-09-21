@@ -19,6 +19,7 @@ import {
   resolvePayTokenMeta,
 } from '@/lib/contract-addresses'
 import { AutoRenewCard } from '@/components/user/AutoRenewCard'
+import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 import { fetchFiatAvailable } from '@/lib/payment-rails'
 import {
   useSubscriptionDetail,
@@ -29,7 +30,7 @@ import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 
 type PayMethod = 'chain' | 'fiat' | 'x402'
 type Period = 'day' | 'week' | 'month' | 'year'
-const PERIODS: readonly string[] = ['day', 'week', 'month', 'year']
+const PERIODS: readonly string[] = ONCHAIN_PERIODS
 const resolvePeriod = (p: string): Period => (PERIODS.includes(p) ? (p as Period) : 'month')
 
 export default function SubscriptionDetailPage() {

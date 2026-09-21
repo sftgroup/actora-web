@@ -11,10 +11,11 @@ import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL_OPTIONAL as GATEWAY } from '@/lib/gateway'
 import { useSchedules, type ScheduleRow } from '@/hooks/user/useSchedules'
 import ScheduleForm, { type ScheduleSubmitParams } from '@/components/agent-panel/ScheduleForm'
+import { formatDateTime } from '@/lib/format'
 
 interface Run { id: number; task_id: string | null; status: string; error: string | null; triggered_at: string }
 
-const fmtDate = (iso: string | null) => iso ? new Date(iso).toLocaleString() : '—'
+const fmtDate = formatDateTime
 const fmtInterval = (sec: number | null, t: (k: string, o?: any) => string) => {
   if (!sec) return '—'
   if (sec % 86400 === 0) return t('userSchedules.daysUnit', { count: sec / 86400 })

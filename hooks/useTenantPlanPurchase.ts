@@ -36,6 +36,8 @@ interface X402Info {
   payTo?: string
   /** OE-5: escrow 金库地址（配置时存在）。支付应调 escrow.deposit()。 */
   escrowAddress?: string
+  /** x402 实际所在链（网关 resolveChain 结果：oxachain | sepolia）。 */
+  chain?: string
 }
 
 // InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库支付调用。
@@ -54,6 +56,8 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
   const [plans, setPlans] = useState<TenantPlanOption[]>([])
   const [payTo, setPayTo] = useState<string>('')
   const [escrowAddress, setEscrowAddress] = useState<string>('')
+  // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 oxachain。
+  const [x402Chain, setX402Chain] = useState<string>('oxachain')
   const [purchasing, setPurchasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -70,6 +74,7 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
       setPlans((plansData.plans ?? []).filter((p) => p.price_wei && p.price_wei !== '0'))
       setPayTo(infoData.x402?.payTo ?? '')
       setEscrowAddress(infoData.x402?.escrowAddress ?? '')
+      setX402Chain(infoData.x402?.chain || 'oxachain')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load plans')
     }
@@ -110,7 +115,7 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
           tenantPlanId: plan.id,
           subscriber,
           txHash: hash,
-          chain: 'oxachain',
+          chain: x402Chain,
         }),
       })
       const data = await res.json() as { error?: string; planSlug?: string }
@@ -123,7 +128,7 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
     } finally {
       setPurchasing(false)
     }
-  }, [walletClient, payTo, escrowAddress, loadPlans])
+  }, [walletClient, payTo, escrowAddress, x402Chain, loadPlans])
 
   return { plans, payTo, purchasing, error, purchase }
 }

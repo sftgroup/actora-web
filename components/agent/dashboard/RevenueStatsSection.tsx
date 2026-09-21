@@ -9,6 +9,10 @@ import {
 } from 'lucide-react'
 import type { RevenueStats, TopAgent, TokenEarnings } from './hooks/useRevenueDisplay'
 import { formatCurrency } from './hooks/useRevenueDisplay'
+import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
+
+// 收益统计汇总以平台原生币（OxaChain OXA）计价。
+const NATIVE_CURRENCY = NATIVE_SYMBOL.oxachain
 
 interface GrowthResult {
   value: number
@@ -23,16 +27,16 @@ interface RevenueStatsSectionProps {
   monthlyGrowth: GrowthResult
   weeklyGrowth: GrowthResult
   dailyGrowth: GrowthResult
-  formatCurrency: (amount: number, currency?: string) => string
+  formatCurrency: (amount: number, currency: string) => string
   filteredPaymentsCount: number
   filteredSubscriptionsCount: number
 }
 
-const statsConfig = (data: RevenueStats, fmt: typeof formatCurrency, daily: GrowthResult, weekly: GrowthResult, monthly: GrowthResult, total: GrowthResult) => [
-  { name: 'revenueStatsSection.totalEarnings', value: fmt(data.totalEarnings), growth: total, icon: DollarSign, description: 'revenueStatsSection.totalEarningsDesc' },
-  { name: 'revenueStatsSection.monthlyEarnings', value: fmt(data.monthlyEarnings), growth: monthly, icon: Calendar, description: 'revenueStatsSection.monthlyEarningsDesc' },
-  { name: 'revenueStatsSection.weeklyEarnings', value: fmt(data.weeklyEarnings), growth: weekly, icon: TrendingUp, description: 'revenueStatsSection.weeklyEarningsDesc' },
-  { name: 'revenueStatsSection.dailyEarnings', value: fmt(data.dailyEarnings), growth: daily, icon: Wallet, description: 'revenueStatsSection.dailyEarningsDesc' },
+const statsConfig = (data: RevenueStats, fmt: typeof formatCurrency, currency: string, daily: GrowthResult, weekly: GrowthResult, monthly: GrowthResult, total: GrowthResult) => [
+  { name: 'revenueStatsSection.totalEarnings', value: fmt(data.totalEarnings, currency), growth: total, icon: DollarSign, description: 'revenueStatsSection.totalEarningsDesc' },
+  { name: 'revenueStatsSection.monthlyEarnings', value: fmt(data.monthlyEarnings, currency), growth: monthly, icon: Calendar, description: 'revenueStatsSection.monthlyEarningsDesc' },
+  { name: 'revenueStatsSection.weeklyEarnings', value: fmt(data.weeklyEarnings, currency), growth: weekly, icon: TrendingUp, description: 'revenueStatsSection.weeklyEarningsDesc' },
+  { name: 'revenueStatsSection.dailyEarnings', value: fmt(data.dailyEarnings, currency), growth: daily, icon: Wallet, description: 'revenueStatsSection.dailyEarningsDesc' },
 ]
 
 function GrowthBadge({ growth }: { growth: GrowthResult }) {
@@ -50,7 +54,7 @@ export function RevenueStatsSection({
   formatCurrency: fmt, filteredPaymentsCount, filteredSubscriptionsCount,
 }: RevenueStatsSectionProps) {
   const { t } = useTranslation()
-  const stats = statsConfig(statsData, fmt, dailyGrowth, weeklyGrowth, monthlyGrowth, totalGrowth)
+  const stats = statsConfig(statsData, fmt, NATIVE_CURRENCY, dailyGrowth, weeklyGrowth, monthlyGrowth, totalGrowth)
 
   return (
     <div className="space-y-6">
@@ -109,7 +113,7 @@ export function RevenueStatsSection({
                   <p className="font-medium text-gray-900">{agent.name}</p>
                   <p className="text-sm text-gray-500">{t('revenueStatsSection.agentUsageSummary', { payments: agent.paymentCount, subscriptions: agent.subscriptionCount })}</p>
                 </div>
-                <p className="font-semibold text-green-600">{fmt(agent.totalRevenue)}</p>
+                <p className="font-semibold text-green-600">{fmt(agent.totalRevenue, NATIVE_CURRENCY)}</p>
               </div>
             ))}
             {topAgents.length === 0 && <p className="text-gray-500 text-center py-4">{t('revenueStatsSection.noData')}</p>}

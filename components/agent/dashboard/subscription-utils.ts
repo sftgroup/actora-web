@@ -1,7 +1,14 @@
 // components/agent/dashboard/subscription-utils.ts
 // R7 拆分：SubscriptionManager 的类型、常量与纯函数（供主组件与子组件引用）
 import { type SubscriptionPlan, BillingPeriod } from '../hooks/useSubscription'
-import { PAY_TOKEN_META, NATIVE_SYMBOL, ZERO_ADDRESS } from '@/lib/contract-addresses'
+import { formatUnits } from 'viem'
+import {
+  PAY_TOKEN_META,
+  NATIVE_SYMBOL,
+  ZERO_ADDRESS,
+  resolvePayTokenMeta,
+  type PayTokenMeta,
+} from '@/lib/contract-addresses'
 import i18n from '@/lib/i18n'
 
 export interface PlanFormData {
@@ -38,17 +45,13 @@ export const getTokensForChain = (chain: string): TokenOption[] => {
   return [native, ...stablecoins]
 }
 
-/** 按地址解析代币（跨链扫描白名单稳定币；ZERO_ADDRESS = 原生币）。返回 null 表示未识别 */
-export function resolveTokenMeta(tokenAddress: string): { symbol: string; decimals: number } | null {
-  if (!tokenAddress || tokenAddress === ZERO_ADDRESS) return { symbol: 'OXA', decimals: 18 }
-  for (const tokens of Object.values(PAY_TOKEN_META)) {
-    for (const meta of Object.values(tokens)) {
-      if (meta.address.toLowerCase() === tokenAddress.toLowerCase()) {
-        return { symbol: meta.symbol, decimals: meta.decimals }
-      }
-    }
-  }
-  return null
+/**
+ * 按 (链, 计价币地址) 解析代币元数据，口径统一复用 resolvePayTokenMeta：
+ * 零地址 / 空 / 'native' = 该链原生币（符号取自 NATIVE_SYMBOL，跨链不再一律 OXA），
+ * 其余地址在该链白名单稳定币里解析；未识别地址返回 null（不按原生币精度硬猜）。
+ */
+export function resolveTokenMeta(tokenAddress: string | null | undefined, chain: string): PayTokenMeta | null {
+  return resolvePayTokenMeta(tokenAddress, chain)
 }
 
 export const validateForm = (formData: PlanFormData): ValidationResult => {
@@ -71,12 +74,12 @@ export const validateForm = (formData: PlanFormData): ValidationResult => {
   return { isValid: true, message: '' }
 }
 
-export const formatPrice = (price: bigint, tokenAddress: string): string => {
-  const meta = resolveTokenMeta(tokenAddress)
-  const decimals = meta?.decimals || 18
-  const formattedPrice = Number(price) / Math.pow(10, decimals)
-  const symbol = meta?.symbol || 'OXA'
-  return `${formattedPrice.toFixed(4)} ${symbol}`
+export const formatPrice = (price: bigint, tokenAddress: string | null | undefined, chain: string): string => {
+  const meta = resolveTokenMeta(tokenAddress, chain)
+  // viem formatUnits 做 BigInt 精确换算（Number(price)/10^decimals 在 >2^53 wei 时会丢精度）
+  const formattedPrice = formatUnits(price, meta?.decimals ?? 18)
+  const symbol = meta?.symbol ?? i18n.t('subscriptionUtils.unknown')
+  return `${formattedPrice} ${symbol}`
 }
 
 export const getBillingPeriodLabel = (billingPeriod: BillingPeriod): string => {
@@ -92,14 +95,12 @@ export const getPeriodLabel = (period?: string, fallback?: BillingPeriod): strin
   return getBillingPeriodLabel(fallback ?? BillingPeriod.Monthly)
 }
 
-export const getTokenSymbol = (tokenAddress: string): string => {
-  const meta = resolveTokenMeta(tokenAddress)
+export const getTokenSymbol = (tokenAddress: string | null | undefined, chain: string): string => {
+  const meta = resolveTokenMeta(tokenAddress, chain)
   return meta ? meta.symbol : i18n.t('subscriptionUtils.unknown')
 }
 
-export const formatTimestamp = (timestamp: bigint): string => {
-  return new Date(Number(timestamp) * 1000).toLocaleDateString('zh-CN')
-}
+export { formatTimestampDate as formatTimestamp } from '@/lib/format'
 
 // 停用状态以链上 plan.active 为准（v2 计划无 maxUsage 字段）
 export const isPlanDeactivated = (plan: SubscriptionPlan): boolean => {

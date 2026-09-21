@@ -8,9 +8,11 @@
 'use client'
 
 import { useTranslation } from 'react-i18next'
+import { formatUnits } from 'viem'
 import { Clock, RefreshCw, CheckCircle, AlertCircle, Loader2, Check } from 'lucide-react'
 import type { A2ATaskDisplay, GatewayTaskStatus } from '@/lib/a2a-utils'
 import { TaskPaymentCard } from '@/components/a2a/TaskPaymentCard'
+import { resolvePayTokenMeta } from '@/lib/contract-addresses'
 
 interface TaskItemProps {
   task: A2ATaskDisplay
@@ -34,6 +36,9 @@ export function TaskItem({ task, gw, isMine, gatewayUrl, userAddress, onOpenComp
 
   const st = STATUS_CONFIG[task.status] ?? STATUS_CONFIG[0]
   const Icon = st.icon
+  // A2A 任务在 OxaChain 上以原生币 OXA 结算：网关只回传 payment_amount_wei（无 payToken），
+  // 故按该链原生币解析符号/精度；用 formatUnits 做 BigInt 精确换算。
+  const payMeta = resolvePayTokenMeta(undefined, 'oxachain')
 
   return (
     <div className={`glass-card glass-card-hover p-5 ${!isMine ? 'border-l-2 border-l-accent-purple/20' : ''}`}>
@@ -71,7 +76,9 @@ export function TaskItem({ task, gw, isMine, gatewayUrl, userAddress, onOpenComp
                   <AlertCircle className="w-3 h-3" />
                   {t('a2a.awaitingPayment')}
                   {gw.payment_amount_wei && (
-                    <span className="opacity-80">· {(Number(gw.payment_amount_wei) / 1e18).toFixed(4)} OXA</span>
+                    <span className="opacity-80">
+                      · {formatUnits(BigInt(gw.payment_amount_wei), payMeta?.decimals ?? 18)} {payMeta?.symbol ?? 'OXA'}
+                    </span>
                   )}
                 </span>
               )}

@@ -1,1 +1,0 @@
-export { useGatewayAuth } from './useGatewayAuth'

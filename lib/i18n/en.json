@@ -174,6 +174,10 @@
     "allApps": "All Apps",
     "allSources": "All Sources",
     "allChains": "All chains",
+    "chainOxachain": "OxaChain",
+    "chainBsc": "BSC",
+    "chainEthereum": "Ethereum",
+    "chainBase": "Base",
     "central": "Centralized",
     "centralPublish": "Centralized",
     "chainPublish": "On-chain",
@@ -239,8 +243,8 @@
     "pricingModel": "Pricing Model",
     "subscriptionOpt": "Subscription",
     "perUseOpt": "Per-Use",
-    "monthlyPrice": "Monthly Price (ETH) *",
-    "pricePerUse": "Price per Use (ETH) *",
+    "monthlyPrice": "Monthly Price ({{symbol}}) *",
+    "pricePerUse": "Price per Use ({{symbol}}) *",
     "pricePlaceholder": "0.01",
     "sdkPipeline": "SDK Encryption Pipeline",
     "sdkStep1": "1. packAgentForPublish() — serialize prompt + skills + metadata",
@@ -372,8 +376,6 @@
     "outputDataPlaceholder": "Result data or response...",
     "statusLabel": "Result Status",
     "submitComplete": "Submit",
-    "userRejected": "Transaction was cancelled. You can try again when ready.",
-    "insufficientFunds": "Insufficient funds. Please add more OXA to your wallet.",
     "workerRunning": "Auto-Processing Live",
     "workerStopped": "Auto-Processing Off",
     "autoProcessed": "Auto Processed",
@@ -559,10 +561,8 @@
   "ipfs": {
     "uploadFailed": "Upload failed (HTTP {{status}})",
     "missingCid": "IPFS upload succeeded but no content identifier (CID) was returned",
-    "proxyReady": "IPFS proxy is ready",
     "fileTooLarge": "File is too large ({{size}} bytes)",
     "unsupportedFileType": "Unsupported file type: {{type}}",
-    "fetchFailed": "Failed to fetch IPFS content (HTTP {{status}})",
     "proxyOk": "IPFS proxy is working ({{cid}})",
     "proxyError": "IPFS proxy error: {{error}}",
     "unknownError": "Unknown error",
@@ -571,23 +571,6 @@
     "pinataFailed": "Pinata rejected the upload: {{detail}}",
     "serverError": "Server error: {{error}}",
     "noJsonData": "No JSON data was provided"
-  },
-  "useAgentFactory": {
-    "templateFallbackName": "Agent Template {{index}}",
-    "noDescription": "No description",
-    "connectWalletFirst": "Please connect your wallet first",
-    "templateNameRequired": "Template name is required",
-    "templateDescriptionRequired": "Template description is required",
-    "endpointArraysMismatch": "Endpoint type and URL arrays must have the same length",
-    "configArraysMismatch": "Config key and value arrays must have the same length",
-    "createTemplateFailed": "Failed to create agent template",
-    "invalidTemplateId": "Invalid template ID",
-    "updateTemplateFailed": "Failed to update agent template",
-    "setTemplateActiveFailed": "Failed to set template active state",
-    "templateNotFound": "Agent template not found",
-    "createAgentFromTemplateFailed": "Failed to create agent from template",
-    "countRange": "Count must be between 1 and 10",
-    "batchCreateAgentsFailed": "Failed to batch create agents"
   },
   "useAgentRegistry": {
     "invalidAgentId": "Invalid agent ID",
@@ -1944,11 +1927,6 @@
     "connectWallet": "Connect your wallet first",
     "paymentFailed": "Payment processing failed",
     "cancelFailed": "Failed to cancel subscription"
-  },
-  "ipfsDataFetcher": {
-    "metadataLoadFailed": "Failed to load metadata",
-    "metadataLoadError": "Error loading metadata",
-    "noDescription": "This agent has no description"
   },
   "errorBoundary": {
     "somethingWrong": "Something went wrong",

@@ -14,9 +14,9 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
+import { formatUnits } from 'viem'
 import { publicClient } from '@/lib/a2a-utils'
-
-const IDENTITY_REGISTRY = process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS as `0x${string}`
+import { resolvePayTokenMeta, IDENTITY_REGISTRY_ADDRESS } from '@/lib/contract-addresses'
 
 export default function UserDashboard() {
   const { t } = useTranslation()
@@ -41,7 +41,7 @@ export default function UserDashboard() {
       for (let i = 1; i <= 20; i++) {
         try {
           const owner = await publicClient.readContract({
-            address: IDENTITY_REGISTRY,
+            address: IDENTITY_REGISTRY_ADDRESS,
             abi: [{ inputs: [{ name: 'tokenId', type: 'uint256' }], name: 'ownerOf', outputs: [{ name: '', type: 'address' }], stateMutability: 'view', type: 'function' }],
             functionName: 'ownerOf', args: [BigInt(i)],
           })
@@ -57,14 +57,20 @@ export default function UserDashboard() {
 
   // Stats
   const activeCount = subscriptions?.filter(s => s.isActive).length ?? 0
-  const totalSpent = subscriptions?.reduce((acc, s) => acc + Number(s.totalPaid || 0), 0) ?? 0
   const totalUsage = subscriptions?.reduce((acc, s) => acc + Number(s.currentUsage || 0), 0) ?? 0
+  // 订阅来自 useUserSubscriptions()，该 hook 只读 OxaChain（SubscriptionManager 地址 + 默认
+  // publicClient），返回结构体未填充 payToken/chain ⇒ 回退按 OxaChain 原生币（OXA, 18 位）解析；
+  // 用 formatUnits 做 BigInt 精确换算，避免 Number(x)/1e18 在 >2^53 wei 时的精度损失。
+  const payMeta = resolvePayTokenMeta(subscriptions?.[0]?.payToken, subscriptions?.[0]?.chain ?? 'oxachain')
+  const payDecimals = payMeta?.decimals ?? 18
+  const paySymbol = payMeta?.symbol ?? 'OXA'
+  const totalSpent = formatUnits(subscriptions?.reduce((acc, s) => acc + s.totalPaid, BigInt(0)) ?? BigInt(0), payDecimals)
 
   const statCards = [
     { icon: Wallet, label: t('userDashboard.myAgents'), value: myAgents.length, color: 'text-accent-purple', bg: 'bg-accent-purple/10' },
     { icon: CheckCircle, label: t('userDashboard.activeSubs'), value: activeCount, color: 'text-green-400', bg: 'bg-green-400/10' },
     { icon: Activity, label: t('userDashboard.totalCalls'), value: totalUsage, color: 'text-accent-cyan', bg: 'bg-accent-cyan/10' },
-    { icon: TrendingUp, label: t('userDashboard.totalSpent'), value: `Ξ${(totalSpent / 1e18).toFixed(4)}`, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
+    { icon: TrendingUp, label: t('userDashboard.totalSpent'), value: `${totalSpent} ${paySymbol}`, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
   ]
 
   const filteredSubscriptions = subscriptions?.filter(sub => {
@@ -159,6 +165,9 @@ export default function UserDashboard() {
                 {filteredSubscriptions.map(sub => {
                   const agent = allAgents.find(a => a.id === Number(sub.agentId))
                   const isActive = sub.isActive === true
+                  // 同上：按订阅所在链 + payToken 解析计价币（缺省 OxaChain 原生币 OXA）
+                  const subMeta = resolvePayTokenMeta(sub.payToken, sub.chain ?? 'oxachain')
+                  const paidDisplay = `${formatUnits(sub.totalPaid, subMeta?.decimals ?? 18)} ${subMeta?.symbol ?? 'OXA'}`
                   return (
                     <div key={sub.subscriptionId.toString()} className="glass-card-hover p-5 rounded-xl border border-white/5">
                       <div className="flex items-start justify-between">
@@ -177,7 +186,7 @@ export default function UserDashboard() {
                             <div className="flex flex-wrap gap-3 text-xs text-text-muted mt-2">
                               <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {new Date(Number(sub.startDate) * 1000).toLocaleDateString()}</span>
                               <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> {Number(sub.currentUsage) || 0} {t('userDashboard.calls')}</span>
-                              <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> Ξ{(Number(sub.totalPaid || 0) / 1e18).toFixed(4)}</span>
+                              <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {paidDisplay}</span>
                             </div>
                           </div>
                         </div>

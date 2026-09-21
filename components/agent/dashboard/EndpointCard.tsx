@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { Endpoint } from '../hooks/useMultiEndpoint'
 import { getEndpointTypeIcon, formatTimestamp, type EndpointTestResult } from './endpoint-utils'
+import { shortAddress } from '@/lib/format'
 
 interface EndpointCardProps {
   endpoint: Endpoint
@@ -106,7 +107,7 @@ export function EndpointCard({
             <div className="flex items-center gap-4 text-xs text-gray-400 mt-2">
               <span>{t('endpointCard.createdAt')}: {formatTimestamp(endpoint.createdAt)}</span>
               <span>{t('endpointCard.updatedAt')}: {formatTimestamp(endpoint.updatedAt)}</span>
-              <span>{t('endpointCard.createdBy')}: {endpoint.createdBy.slice(0, 8)}...{endpoint.createdBy.slice(-6)}</span>
+              <span>{t('endpointCard.createdBy')}: {shortAddress(endpoint.createdBy, { lead: 8, tail: 6 })}</span>
             </div>
           </div>
         </div>

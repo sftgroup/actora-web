@@ -24,9 +24,9 @@ import { useAccount, useWriteContract, useWaitForTransactionReceipt, useWalletCl
 import { Loader2, Check, AlertCircle, ExternalLink, Zap, Wallet, ArrowRight } from 'lucide-react'
 import { A2A_CREATE_TASK_ABI } from '@/abis/A2AProtocol'
 import type { OnChainApprovalPayload } from '@/hooks/useAgentChat'
-import { A2A_REGISTRY } from '@/lib/wagmi/config'
+import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
 import { SessionKeyAuthorizeCard } from '@/components/a2a/SessionKeyAuthorizeCard'
-import { formatOxa } from '@/lib/format'
+import { formatOxa, shortAddress } from '@/lib/format'
 import Link from 'next/link'
 
 // InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库充值调用。
@@ -60,6 +60,13 @@ interface OnchainApprovalModalProps {
 const STATUS_LABEL: Record<number, string> = {
   0: 'pending', 1: 'processing', 2: 'completed', 3: 'failed', 4: 'awaiting_payment',
 }
+
+// 状态阶段序：pending(0) < processing(1) == awaiting_payment(4) < 终态(2/3)。
+// processing 与 awaiting_payment 归为同一在途阶段——付款成功后 resume 会合法地
+// 从 4 回到 1（resumeTask / SessionKey 授权都本地写 applyStatus({status:1})），
+// 同秩即可放行该回退；而陈旧事件（如已 completed 后迟到的 pending/processing）
+// 因秩更低会被挡下。终态 2/3 不可逆，且不允许互相改写。
+const STATUS_RANK: Record<number, number> = { 0: 0, 1: 1, 4: 1, 2: 2, 3: 2 }
 
 export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainApprovalModalProps) {
   const { t } = useTranslation()
@@ -98,7 +105,7 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
     setError(null)
     try {
       const hash = await writeContractAsync({
-        address: A2A_REGISTRY,
+        address: A2A_PROTOCOL_ADDRESS,
         abi: [A2A_CREATE_TASK_ABI],
         functionName: 'createTask',
         args: [BigInt(approval.targetAgentId), approval.taskType, approval.inputData],
@@ -130,8 +137,16 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
 
   const applyStatus = useCallback((data: TaskStatus) => {
     setGwStatus(prev => {
-      // Only forward non-regressions (e.g. a stale poll vs a fresh SSE event).
-      if (prev && data.status === 4 && prev.status !== 4) return data
+      if (!prev) return data
+      const prevRank = STATUS_RANK[prev.status]
+      const nextRank = STATUS_RANK[data.status]
+      // 未识别的状态码不拦截，保持后端新增状态时的默认行为。
+      if (prevRank === undefined || nextRank === undefined) return data
+      // 已到终态：只允许同状态刷新字段，禁止 2↔3 互相改写。
+      if (prevRank === 2) return data.status === prev.status ? data : prev
+      // 新状态阶段更早 → 视为陈旧事件，保持当前状态，不倒退。
+      if (nextRank < prevRank) return prev
+      // 同阶段（含 processing ↔ awaiting_payment）或更靠前 → 采用新数据。
       return data
     })
   }, [])
@@ -273,7 +288,7 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                 <div className="p-2 rounded-lg bg-white/5 border border-white/5 text-xs max-h-28 overflow-y-auto break-words">{approval.inputData}</div>
               </div>
               <div className="flex justify-between"><span className="text-text-secondary">{t('onchainApprovalModal.gasPayer')}</span>
-                <span className="font-medium text-accent-cyan">{t('onchainApprovalModal.yourWallet', { addr: address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '' })}</span></div>
+                <span className="font-medium text-accent-cyan">{t('onchainApprovalModal.yourWallet', { addr: shortAddress(address) })}</span></div>
             </div>
 
             {!isConnected && (

@@ -61,7 +61,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
   // 非 OxaChain 的 agent 铸造走 SDK mint（链上 register(tokenURI)），此处仅用于
   // 仪表盘按链列出用户拥有的 agent。
   const registryAddress = CHAIN_CONTRACTS[chain]?.identityRegistry ?? IDENTITY_REGISTRY_ADDRESS
-  const chainId = CHAIN_ID_BY_CHAIN[chain] ?? 19505
+  const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN.oxachain
   const registryPublicClient = usePublicClient({ chainId })
 
   const [userAgents, setUserAgents] = useState<number[]>([])

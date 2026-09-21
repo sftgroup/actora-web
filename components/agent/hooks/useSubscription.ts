@@ -3,7 +3,7 @@
 'use client'
 
 import { useWriteContract, useAccount, usePublicClient, useWalletClient } from 'wagmi'
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
 import { SubscriptionManager } from '@actora/sdk'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
@@ -135,6 +135,9 @@ export function useSubscription(): UseSubscriptionReturn {
   const [subs, setSubs] = useState<Subscription[]>([])
   const [plans, setPlans] = useState<SubscriptionPlan[]>([])
   const [stats, setStats] = useState<SubscriptionStats|null>(null)
+  // getAgentPlans / getAgentSubscriptionStats 最近一次的查询上下文，
+  // 供无参 refetchData 重放（无需触发重渲染，故用 ref 保存）。
+  const lastAgentQuery = useRef<{ agentId: number; chain: string } | null>(null)
 
   const [isSubbing, setIsSubbing] = useState(false)
   const { writeContractAsync: cancelAsync, isPending: isCanceling, error: cancelErr } = useWriteContract()
@@ -157,7 +160,7 @@ export function useSubscription(): UseSubscriptionReturn {
 
   // BSC 主网订阅管理器（2026-09-17 开通）：订阅 BSC agent 时使用该实例，
   // 合约地址为 BSC 部署的 SubscriptionManager，读走 BSC public client。
-  const publicClientBsc = usePublicClient({ chainId: 56 })
+  const publicClientBsc = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.bsc })
   const managerBsc = useMemo(
     () => (publicClientBsc && walletClient.data
       ? new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_BSC_ADDRESS, publicClient: publicClientBsc, walletClient: walletClient.data })
@@ -166,7 +169,7 @@ export function useSubscription(): UseSubscriptionReturn {
   )
 
   // Ethereum 主网订阅管理器（2026-09-17 开通）
-  const publicClientEth = usePublicClient({ chainId: 1 })
+  const publicClientEth = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.ethereum })
   const managerEth = useMemo(
     () => (publicClientEth && walletClient.data
       ? new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS, publicClient: publicClientEth, walletClient: walletClient.data })
@@ -175,7 +178,7 @@ export function useSubscription(): UseSubscriptionReturn {
   )
 
   // Base 主网订阅管理器（2026-09-17 开通）
-  const publicClientBase = usePublicClient({ chainId: 8453 })
+  const publicClientBase = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.base })
   const managerBase = useMemo(
     () => (publicClientBase && walletClient.data
       ? new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_BASE_ADDRESS, publicClient: publicClientBase, walletClient: walletClient.data })
@@ -282,7 +285,7 @@ export function useSubscription(): UseSubscriptionReturn {
     if (!periodStr) throw new Error('Quarterly plans are not supported on-chain (only day/week/month/year)')
     const payToken = (_token as Address) || ZERO_ADDRESS
     const smAddress = SM_ADDRESS_BY_CHAIN[chain]
-    const chainId = CHAIN_ID_BY_CHAIN[chain] ?? 19505
+    const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN.oxachain
     try {
       const h = await createAsync({ address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan', args:[BigInt(agentId),BigInt(price),periodStr,payToken,BigInt(0)] })
       setTxHash(h); return h
@@ -328,6 +331,7 @@ export function useSubscription(): UseSubscriptionReturn {
   // chain_subscriptions table the indexer maintains (the v2 contract has no
   // "subscriptions by agent" on-chain view, so events are the only source).
   const getAgentSubscriptionStats = useCallback(async (aid:number, chain: string = '') => {
+    lastAgentQuery.current = { agentId: aid, chain }
     const base = GATEWAY_URL
     try {
       const qs = chain ? `?chain=${encodeURIComponent(chain)}` : ''
@@ -381,7 +385,16 @@ export function useSubscription(): UseSubscriptionReturn {
     return d ? d.status === 1 : false
   }, [getSubscriptionDetail])
 
-  const refetchData = useCallback(async () => {}, [])
+  // 重新拉取本 hook 对外暴露的全部订阅数据：用户订阅列表，以及最近一次查询过的
+  // agent 计划 / 订阅统计（无查询上下文则跳过，避免凭空发请求）。
+  const refetchData = useCallback(async () => {
+    const last = lastAgentQuery.current
+    await Promise.all([
+      getUserSubscriptions(),
+      last ? getAgentPlans(last.agentId, last.chain) : Promise.resolve([]),
+      last ? getAgentSubscriptionStats(last.agentId, last.chain) : Promise.resolve(null),
+    ])
+  }, [getUserSubscriptions, getAgentPlans, getAgentSubscriptionStats])
   const resetState = useCallback(() => { setError(null); setTxHash(undefined) }, [setTxHash])
 
   return {

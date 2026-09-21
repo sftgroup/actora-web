@@ -8,6 +8,7 @@ import { useMyAgentIds } from '@/hooks/user/useMyAgentIds'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL } from '@/lib/gateway'
+import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 import { useAccount } from 'wagmi'
 import { useState, useMemo, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -36,7 +37,7 @@ interface CentralPlan {
   isActive: boolean
 }
 
-const PERIODS = ['day', 'week', 'month', 'year'] as const
+const PERIODS = ONCHAIN_PERIODS
 
 export default function MyChatsPage() {
   const { t } = useTranslation()

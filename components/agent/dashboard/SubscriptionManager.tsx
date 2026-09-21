@@ -151,7 +151,7 @@ export function SubscriptionManager() {
     try {
       // 按所选计价币种的精度换算（原生币 18 / USDT·USDC 6 或 18），
       // 与链上 createPlan 的 price 单位（最小精度单位）一致。
-      const tokenMeta = resolveTokenMeta(formData.token)
+      const tokenMeta = resolveTokenMeta(formData.token, chain)
       const decimals = tokenMeta?.decimals ?? 18
       const priceInWei = BigInt(Math.floor(formData.price * Math.pow(10, decimals)))
 
@@ -354,6 +354,7 @@ export function SubscriptionManager() {
                 <SubscriptionPlanCard
                   key={plan.planId.toString()}
                   plan={plan}
+                  chain={chain}
                 />
               ))}
             </div>

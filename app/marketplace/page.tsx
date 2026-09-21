@@ -9,6 +9,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Brain, Search, Tag, ArrowRight, Star, X, ChevronDown, Check, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import Link from 'next/link'
+import { SUBSCRIPTION_CHAINS } from '@/lib/contract-addresses'
+
+// 链过滤/显示名：过滤项由 SUBSCRIPTION_CHAINS（网关 chain 白名单）驱动，不再写死链列表；
+// 显示名走 i18n，键与链 key 一一对应（三语键结构一致）。
+const CHAIN_LABEL_KEYS: Record<string, string> = {
+  oxachain: 'marketplace.chainOxachain',
+  bsc: 'marketplace.chainBsc',
+  ethereum: 'marketplace.chainEthereum',
+  base: 'marketplace.chainBase',
+}
 
 export default function MarketplacePage() {
   const { t } = useTranslation()
@@ -128,9 +138,9 @@ export default function MarketplacePage() {
             )}
           </div>
 
-          {/* 链过滤（多链市场：全部 / OxaChain / BSC） */}
+          {/* 链过滤（多链市场：全部 + 各白名单链，列表由 SUBSCRIPTION_CHAINS 驱动） */}
           <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/5 rounded-2xl">
-            {(['all', 'oxachain', 'bsc'] as const).map(c => (
+            {(['all', ...SUBSCRIPTION_CHAINS] as const).map(c => (
               <button
                 key={c}
                 onClick={() => { setChainFilter(c); setCurrentPage(1) }}
@@ -138,7 +148,7 @@ export default function MarketplacePage() {
                   chainFilter === c ? 'bg-accent-purple/20 text-accent-purple font-medium' : 'text-text-muted hover:text-text-secondary'
                 }`}
               >
-                {c === 'all' ? t('marketplace.allChains') : c === 'oxachain' ? 'OxaChain' : 'BSC'}
+                {c === 'all' ? t('marketplace.allChains') : t(CHAIN_LABEL_KEYS[c] ?? c)}
               </button>
             ))}
           </div>

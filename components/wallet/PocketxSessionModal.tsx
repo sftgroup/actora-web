@@ -14,9 +14,9 @@ import { useMemo, useState } from 'react'
 import { KeyRound, Loader2, X, CheckCircle, XCircle, Copy, Trash2, Eye, EyeOff, AlertCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { usePocketxWallet } from '@/hooks/usePocketxWallet'
+import { shortAddress } from '@/lib/format'
 import { formatUnits, isAddress } from 'viem'
 
-const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 const shortId = (id: string) => `${id.slice(0, 10)}...${id.slice(-6)}`
 
 export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
@@ -204,7 +204,7 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
               </div>
               <div className="flex items-center gap-2 text-text-secondary">
                 <span className="text-text-muted">Signer:</span>
-                <span className="font-mono">{short(lastResult.signer)}</span>
+                <span className="font-mono">{shortAddress(lastResult.signer)}</span>
               </div>
               <div className="rounded-lg bg-black/20 border border-white/10 p-2">
                 <div className="flex items-center gap-2 text-text-muted mb-1">
@@ -269,12 +269,12 @@ export function PocketxSessionModal({ onClose }: { onClose: () => void }) {
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-text-muted">
-                    <span>{t('pocketx.signerLabel')} <span className="font-mono text-text-secondary">{short(s.signer)}</span></span>
+                    <span>{t('pocketx.signerLabel')} <span className="font-mono text-text-secondary">{shortAddress(s.signer)}</span></span>
                     <span>{t('pocketx.sessionValueLimit')}: {formatUnits(BigInt(s.valueLimitWei), 18)}</span>
                     <span>{t('pocketx.sessionDailyLimit')}: {formatUnits(BigInt(s.dailyLimitWei), 18)}</span>
                     <span>~{new Date(s.validUntil * 1000).toLocaleDateString()}</span>
                     {s.target !== '0x0000000000000000000000000000000000000000' && (
-                      <span>{t('pocketx.sessionTarget')}: <span className="font-mono">{short(s.target)}</span></span>
+                      <span>{t('pocketx.sessionTarget')}: <span className="font-mono">{shortAddress(s.target)}</span></span>
                     )}
                   </div>
                 </div>

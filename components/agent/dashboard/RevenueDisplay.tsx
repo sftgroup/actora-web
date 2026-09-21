@@ -8,6 +8,10 @@ import { useRevenueDisplay } from './hooks/useRevenueDisplay'
 import { RevenueStatsSection } from './RevenueStatsSection'
 import { RevenuePaymentTable } from './RevenuePaymentTable'
 import { RevenueChartSection } from './RevenueChartSection'
+import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
+
+// 收益汇总以平台原生币（OxaChain OXA）计价。
+const NATIVE_CURRENCY = NATIVE_SYMBOL.oxachain
 
 export function RevenueDisplay() {
   const { t } = useTranslation()
@@ -85,7 +89,7 @@ export function RevenueDisplay() {
               <DollarSign className="w-8 h-8 text-green-600 mr-4" />
               <div>
                 <p className="text-sm font-medium text-green-600">{t('revenueDisplay.totalEarnings')}</p>
-                <p className="text-2xl font-bold text-green-900">{ctx.formatCurrency(ctx.statsData.totalEarnings)}</p>
+                <p className="text-2xl font-bold text-green-900">{ctx.formatCurrency(ctx.statsData.totalEarnings, NATIVE_CURRENCY)}</p>
               </div>
             </div>
           </div>
@@ -94,7 +98,7 @@ export function RevenueDisplay() {
               <CreditCard className="w-8 h-8 text-blue-600 mr-4" />
               <div>
                 <p className="text-sm font-medium text-blue-600">{t('revenueDisplay.paymentRevenue')}</p>
-                <p className="text-2xl font-bold text-blue-900">{ctx.formatCurrency(ctx.statsData.paymentRevenue)}</p>
+                <p className="text-2xl font-bold text-blue-900">{ctx.formatCurrency(ctx.statsData.paymentRevenue, NATIVE_CURRENCY)}</p>
               </div>
             </div>
           </div>
@@ -103,7 +107,7 @@ export function RevenueDisplay() {
               <FileText className="w-8 h-8 text-purple-600 mr-4" />
               <div>
                 <p className="text-sm font-medium text-purple-600">{t('revenueDisplay.subscriptionRevenue')}</p>
-                <p className="text-2xl font-bold text-purple-900">{ctx.formatCurrency(ctx.statsData.subscriptionRevenue)}</p>
+                <p className="text-2xl font-bold text-purple-900">{ctx.formatCurrency(ctx.statsData.subscriptionRevenue, NATIVE_CURRENCY)}</p>
               </div>
             </div>
           </div>

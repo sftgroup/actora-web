@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useStudio } from '@/components/studio/StudioContext'
 import { StepNav } from '@/components/studio/StepNav'
 import { AGENT_CATEGORY_OPTIONS } from '@/components/studio/types'
+import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 
 const PRESET_TAGS = [
   'Customer Service', 'Sales', 'Marketing', 'Trading',
@@ -54,7 +55,7 @@ export default function BasicsPage() {
               <select value={form.planPeriod}
                 onChange={e => setForm({ ...form, planPeriod: e.target.value as typeof form.planPeriod })}
                 className="px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm text-text-secondary focus:outline-none focus:border-accent-cyan/40">
-                {(['day', 'week', 'month', 'year'] as const).map(p => (
+                {ONCHAIN_PERIODS.map(p => (
                   <option key={p} value={p}>{PERIOD_LABELS[p]}</option>
                 ))}
               </select>

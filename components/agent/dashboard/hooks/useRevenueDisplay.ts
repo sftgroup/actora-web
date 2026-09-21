@@ -10,7 +10,10 @@ import {
 import { useSubscription, type Subscription, SubscriptionStatus } from '../../hooks/useSubscription'
 import { useOnChainAgentRegistry as useAgentRegistry } from '../../hooks/useAgentRegistry'
 import { ZERO_ADDRESS } from '../../hooks/contract-address'
-import { KNOWN_TOKEN_META } from '@/lib/wagmi/config'
+import { formatUnits } from 'viem'
+import { resolvePayTokenMeta } from '@/lib/contract-addresses'
+import { formatTimestampDate } from '@/lib/format'
+import { getTokenSymbol as resolveTokenSymbol } from '../subscription-utils'
 import i18n from '@/lib/i18n'
 
 // Re-export 接口，供同目录组件引用
@@ -81,7 +84,7 @@ const TIME_RANGES: TimeRange[] = [
 ]
 
 // ---- Utility functions ----
-export function formatCurrency(amount: number, currency: string = 'ETH'): string {
+export function formatCurrency(amount: number, currency: string): string {
   return `${amount.toFixed(4)} ${currency}`
 }
 
@@ -107,13 +110,11 @@ export function useRevenueDisplay() {
   const { userAgents } = useAgentRegistry()
 
   // ---- Utility functions ----
-  const formatDate = useCallback((timestamp: bigint) => {
-    return new Date(Number(timestamp) * 1000).toLocaleDateString('zh-CN')
-  }, [])
+  const formatDate = useCallback((timestamp: bigint) => formatTimestampDate(timestamp), [])
 
-  const getTokenSymbol = useCallback((tokenAddress: string): string => {
-    return KNOWN_TOKEN_META[tokenAddress]?.symbol || tokenAddress.slice(0, 8) + '...'
-  }, [])
+  // 复用 subscription-utils 的完整实现（按链解析原生币 / 白名单稳定币）；
+  // 本 hook 的支付与订阅数据均来自 OxaChain。
+  const getTokenSymbol = useCallback((tokenAddress: string): string => resolveTokenSymbol(tokenAddress, 'oxachain'), [])
 
   const getPaymentStatusDisplay = useCallback((status: PaymentStatus): { text: string; color: string } => {
     const map: Record<PaymentStatus, { text: string; color: string }> = {
@@ -317,9 +318,15 @@ export function useRevenueDisplay() {
       getPaymentStatusDisplay(payment.status).text, formatDate(payment.createdAt),
       payment.client.slice(0, 8) + '...', payment.serviceDescription
     ])
+    // 订阅数据来自 useSubscription()，该 hook 只读 OxaChain（CONTRACT_ADDR + 默认 publicClient），
+    // 且 Subscription 结构体不含 payToken ⇒ 按该链原生币（OXA, 18 位）解析符号/精度；
+    // 用 formatUnits 做 BigInt 精确换算，避免 Number(x)/1e18 的精度损失。
+    const subMeta = resolvePayTokenMeta(undefined, 'oxachain')
+    const subDecimals = subMeta?.decimals ?? 18
+    const subSymbol = subMeta?.symbol ?? 'OXA'
     const subscriptionData = filteredSubscriptions.map(subscription => [
       i18n.t('useRevenueDisplay.csvSubscription'), subscription.subscriptionId.toString(), subscription.agentId.toString(),
-      (Number(subscription.totalPaid || 0) / 1e18).toString(), 'OXA',
+      formatUnits(subscription.totalPaid || BigInt(0), subDecimals), subSymbol,
       getSubscriptionStatusDisplay(subscription.status).text, formatDate(BigInt(subscription.createdAt)),
       subscription.subscriber.slice(0, 8) + '...', i18n.t('useRevenueDisplay.subscriptionLabel', { id: subscription.subscriptionId })
     ])

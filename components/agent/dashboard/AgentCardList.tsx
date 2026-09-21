@@ -4,8 +4,10 @@
 
 import { Brain, Zap, Server, ExternalLink, Edit, Plus, DollarSign, Coins } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatUnits } from 'viem'
 import type { AgentCard, AgentSkill, A2ASkill } from '../hooks/useA2AProtocol'
 import { ZERO_ADDRESS } from '../hooks/contract-address'
+import { resolvePayTokenMeta } from '@/lib/contract-addresses'
 
 interface AgentCardListProps {
   selectedAgentId: number | null
@@ -265,6 +267,11 @@ export function AgentCardList({
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {agentSkills.map((skill) => {
                       const systemSkill = allSkills.find(s => s.skillId === skill.skillId)
+                      // A2A 技能注册表固定在 OxaChain（A2A_PROTOCOL_ADDRESS 无多链配置），故链名取
+                      // 'oxachain'；计价币按 skill.priceToken 解析（零地址 = 该链原生币 OXA，18 位），
+                      // 未识别的地址回退为截断地址，不再一律按 ETH/18 位展示。
+                      const priceMeta = resolvePayTokenMeta(skill.priceToken, 'oxachain')
+                      const priceSymbol = priceMeta?.symbol ?? `${skill.priceToken.slice(0, 8)}...`
                       return (
                         <div key={skill.skillId.toString()} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-md transition-all duration-300">
                           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-4">
@@ -304,7 +311,9 @@ export function AgentCardList({
                                 <DollarSign className="w-4 h-4 text-green-600 flex-shrink-0" />
                                 <div className="min-w-0">
                                   <span className="text-sm font-medium text-gray-500">{t('agentCardList.callPrice')}</span>
-                                  <p className="text-gray-900 truncate">{Number(skill.price) / 1e18} ETH</p>
+                                  <p className="text-gray-900 truncate">
+                                    {formatUnits(skill.price, priceMeta?.decimals ?? 18)} {priceSymbol}
+                                  </p>
                                 </div>
                               </div>
                             )}

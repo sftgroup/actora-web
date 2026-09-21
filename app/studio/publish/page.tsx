@@ -4,7 +4,8 @@
 import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/navigation'
 import { Check, Upload, Loader2, AlertCircle, ExternalLink } from 'lucide-react'
-import { useStudio } from '@/components/studio/StudioContext'
+import { useStudio, PUBLISH_CHAIN } from '@/components/studio/StudioContext'
+import { getExplorerTxUrl } from '@/lib/contract-addresses'
 
 export default function PublishPage() {
   const router = useRouter()
@@ -53,7 +54,7 @@ export default function PublishPage() {
           <div className="p-4 rounded-xl bg-green-400/5 border border-green-400/10">
             <div className="text-sm text-green-400 font-medium mb-1">{t('studio.publishedTitle')}</div>
             {ipfsHash && <div className="text-xs text-text-muted">{t('studio.ipfsLabel')} {ipfsHash}</div>}
-            <a href={`https://sepolia.etherscan.io/tx/${txHash}`} target="_blank" className="text-xs text-accent-cyan flex items-center gap-1 mt-1 hover:underline">
+            <a href={getExplorerTxUrl(PUBLISH_CHAIN, txHash)} target="_blank" className="text-xs text-accent-cyan flex items-center gap-1 mt-1 hover:underline">
               {t('studio.viewExplorer')} <ExternalLink className="w-3 h-3" />
             </a>
           </div>

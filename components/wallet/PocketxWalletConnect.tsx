@@ -16,9 +16,8 @@ import { PocketxChatModal } from '@/components/wallet/PocketxChatModal'
 import { PocketxSessionModal } from '@/components/wallet/PocketxSessionModal'
 import { ChainSwitcher } from '@/components/wallet/ChainSwitcher'
 import { brandCssVars } from '@/lib/pocketx/brand'
+import { shortAddress } from '@/lib/format'
 import { formatUnits, isAddress } from 'viem'
-
-const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 
 /** 已连接徽标（owner + 余额 + 智能账户地址 + 功能入口 + 链切换 + 断开） */
 export function PocketxWalletBadge() {
@@ -43,7 +42,7 @@ export function PocketxWalletBadge() {
     <div className="flex flex-col items-end gap-1" style={brandCssVars(px.brand)}>
       <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
         <Smartphone className="w-3.5 h-3.5 text-brand-primary" />
-        <span className="text-sm font-medium text-text-primary">{px.brand.name} {short(px.address!)}</span>
+        <span className="text-sm font-medium text-text-primary">{px.brand.name} {shortAddress(px.address!)}</span>
         {showSessionKey && (
           <button
             onClick={() => setSessionOpen(true)}
@@ -87,7 +86,7 @@ export function PocketxWalletBadge() {
             {px.isBalanceLoading && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
           </span>
           <span className="text-[10px] text-text-muted" title={px.smartAccount}>
-            {t('pocketx.smartAccount')}: {short(px.smartAccount)}
+            {t('pocketx.smartAccount')}: {shortAddress(px.smartAccount)}
           </span>
         </>
       )}
@@ -362,7 +361,7 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
             <div className="flex items-center gap-2 p-2 bg-green-500/10 border border-green-500/20 rounded-lg text-xs text-green-400 break-all">
               <CheckCircle className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {t('pocketx.txSuccess')}: {short(result.txHash)}
+                {t('pocketx.txSuccess')}: {shortAddress(result.txHash)}
               </span>
             </div>
           )}
@@ -371,14 +370,14 @@ function PocketxTransferModal({ onClose }: { onClose: () => void }) {
               <XCircle className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {t('pocketx.txFailed')}
-                {result?.userOpHash ? ` (userOpHash: ${short(result.userOpHash)})` : ''}
+                {result?.userOpHash ? ` (userOpHash: ${shortAddress(result.userOpHash)})` : ''}
               </span>
             </div>
           )}
           {finalStatus === 'success' && result && !result.txHash && (
             <div className="flex items-center gap-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-xs text-yellow-400 break-all">
               <XCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('pocketx.txFailed')} (userOpHash: {short(result.userOpHash)})</span>
+              <span>{t('pocketx.txFailed')} (userOpHash: {shortAddress(result.userOpHash)})</span>
             </div>
           )}
 

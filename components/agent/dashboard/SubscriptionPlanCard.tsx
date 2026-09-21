@@ -4,7 +4,7 @@
 'use client'
 
 import { useTranslation } from 'react-i18next'
-import { type SubscriptionPlan, BillingPeriod } from '../hooks/useSubscription'
+import { type SubscriptionPlan, type SubscriptionChain, BillingPeriod } from '../hooks/useSubscription'
 import {
   formatPrice,
   getPeriodLabel,
@@ -16,9 +16,11 @@ import { ZERO_ADDRESS } from '../hooks/contract-address'
 
 interface SubscriptionPlanCardProps {
   plan: SubscriptionPlan
+  /** 计价币解析必须带链：同一地址在不同链可能是不同代币，符号/精度不可跨链复用 */
+  chain: SubscriptionChain
 }
 
-export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
+export function SubscriptionPlanCard({ plan, chain }: SubscriptionPlanCardProps) {
   const { t } = useTranslation()
   const planDeactivated = isPlanDeactivated(plan)
   // v2 链上计划用 payToken（原生币=ZERO_ADDRESS）；v1 计划回退到 token 字段。
@@ -63,7 +65,7 @@ export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
         <div className="flex justify-between items-center">
           <span className="text-sm text-gray-600">{t('subscriptionPlanCard.price')}</span>
           <span className="font-semibold">
-            {formatPrice(plan.price, payToken)}
+            {formatPrice(plan.price, payToken, chain)}
           </span>
         </div>
         <div className="flex justify-between items-center">
@@ -75,7 +77,7 @@ export function SubscriptionPlanCard({ plan }: SubscriptionPlanCardProps) {
         <div className="flex justify-between items-center">
           <span className="text-sm text-gray-600">{t('subscriptionPlanCard.token')}</span>
           <span className="text-sm">
-            {getTokenSymbol(payToken)}
+            {getTokenSymbol(payToken, chain)}
           </span>
         </div>
         <div className="flex justify-between items-center">

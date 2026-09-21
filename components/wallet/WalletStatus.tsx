@@ -4,6 +4,7 @@ import { useAccount, useChainId } from 'wagmi'
 import { useTranslation } from 'react-i18next'
 import { Wallet, AlertCircle } from 'lucide-react'
 import { supportedChains } from '@/lib/wagmi/config'
+import { shortAddress } from '@/lib/format'
 
 export function WalletStatus() {
   const { t } = useTranslation()
@@ -25,7 +26,7 @@ export function WalletStatus() {
   return (
     <div className="flex items-center gap-2 text-xs">
       <Wallet className="w-3.5 h-3.5 text-text-muted" />
-      <span className="text-text-secondary">{address?.slice(0, 6)}...{address?.slice(-4)}</span>
+      <span className="text-text-secondary">{shortAddress(address)}</span>
       <span className="px-1.5 py-0.5 bg-accent-purple/10 text-accent-purple rounded text-[10px] font-medium">{getChainName(chainId)}</span>
     </div>
   )

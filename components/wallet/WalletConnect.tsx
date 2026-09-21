@@ -5,6 +5,7 @@ import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } fro
 import { Wallet, LogOut, ChevronDown, CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { oxaChain, supportedChains } from '@/lib/wagmi/config'
+import { shortAddress } from '@/lib/format'
 import type { Connector } from 'wagmi'
 
 const OXACHAIN_ID = oxaChain.id
@@ -49,8 +50,6 @@ export function WalletConnect() {
     }
   }, [isConnected, isCorrectChain, isSwitching, switchChain])
 
-  const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
-
   if (isConnected && address) {
     return (
       <div className="flex items-center gap-2">
@@ -70,7 +69,7 @@ export function WalletConnect() {
         </div>
         <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
           <Wallet className="w-3.5 h-3.5 text-text-muted" />
-          <span className="text-sm font-medium text-text-primary">{formatAddress(address)}</span>
+          <span className="text-sm font-medium text-text-primary">{shortAddress(address)}</span>
         </div>
         <button onClick={() => disconnect()} className="p-1.5 text-text-muted hover:text-red-400 transition-colors rounded-lg hover:bg-red-500/10" title={t('common.disconnect')}>
           <LogOut className="w-4 h-4" />

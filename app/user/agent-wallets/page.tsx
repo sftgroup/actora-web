@@ -16,7 +16,7 @@ import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useMyAgentIds } from '@/hooks/user/useMyAgentIds'
 import { useAgentWallets } from '@/hooks/user/useAgentWallets'
-import { formatOxa } from '@/lib/format'
+import { formatOxa, shortAddress } from '@/lib/format'
 import ApplyWalletModal from '@/components/agent-wallets/ApplyWalletModal'
 import UnlockModal from '@/components/agent-wallets/UnlockModal'
 import { AgentWalletSessionKeyCard } from '@/components/agent-wallets/AgentWalletSessionKeyCard'
@@ -26,7 +26,6 @@ import {
   Receipt,
 } from 'lucide-react'
 
-const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
 const MPC_APP_KEY = 'actora-mpc-pay-app'
 
 function loadAppliedWallet(): { email: string; address: string } | null {
@@ -158,7 +157,7 @@ export default function AgentWalletsPage() {
                     <span className="text-xs px-2 py-0.5 rounded-full bg-green-400/10 text-green-400">{t('userAgentWallets.available')}</span>
                   </div>
                   <div className="text-xs text-text-muted mt-0.5">
-                    {applied.email} · {short(applied.address)}
+                    {applied.email} · {shortAddress(applied.address)}
                   </div>
                 </div>
               </div>

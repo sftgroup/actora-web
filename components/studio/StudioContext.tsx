@@ -9,7 +9,15 @@ import type { AgentPayload, AgentPrivatePayload, EncryptedPayload, PackResult } 
 import { makeEmptyForm, type AgentForm } from './types'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL } from '@/lib/gateway'
+import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
 import { useTranslation } from 'react-i18next'
+
+// 链上发布（registerWithMetadata）固定走 OxaChain —— useOnChainAgentRegistry 的 register*
+// 写操作绑定该链（见 components/agent/hooks/useAgentRegistry.ts 顶部说明），因此计价币就是
+// 该链原生币。链上 agentPayload 与上传 IPFS 的 metadata 必须取同一个值，否则同一次发布会
+// 产生两份互相矛盾的计价声明（此前一处写 'OXA'、另一处写 'ETH'）。
+export const PUBLISH_CHAIN = 'oxachain' as const
+export const PUBLISH_CURRENCY = NATIVE_SYMBOL[PUBLISH_CHAIN]
 
 interface StudioCtx {
   form: AgentForm
@@ -132,7 +140,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         authenticationMethod: 'ecdsa',
         pricing: {
           type: form.pricingType === 'subscription' ? 'subscription' as const : 'pay_per_use' as const,
-          currency: 'OXA',
+          currency: PUBLISH_CURRENCY,
           amount: form.price || '0',
         },
         skills: form.skills.map(s => ({
@@ -166,7 +174,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               name: form.name, description: form.description,
               tags: tagList,
               category: form.category || 'other',
-              pricing: { type: form.pricingType, amount: form.price || '0', currency: 'ETH' },
+              pricing: { type: form.pricingType, amount: form.price || '0', currency: PUBLISH_CURRENCY },
               version: '1.0.0',
             },
             schema_version: 'actora/v2',

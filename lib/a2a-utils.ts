@@ -6,13 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import { createPublicClient, http } from 'viem'
-import type { TFunction } from 'i18next'
-import { GATEWAY_URL } from '@/lib/gateway'
-import { oxaChain, A2A_REGISTRY } from '@/lib/wagmi/config'
-
-export { GATEWAY_URL }
-// 链与合约地址统一来源为 lib/wagmi/config（此处 re-export 保持旧引用兼容）
-export { oxaChain, A2A_REGISTRY }
+import { oxaChain } from '@/lib/wagmi/config'
 
 export const publicClient = createPublicClient({ chain: oxaChain, transport: http() })
 
@@ -40,13 +34,3 @@ export interface GatewayTaskStatus {
 }
 
 export interface AgentOption { id: number; name: string; description: string; owner?: string }
-
-export type TaskFilter = 'all' | 'active' | 'completed'
-
-export function friendlyError(e: unknown, t: TFunction): string {
-  const err = e as { message?: unknown; toString?: () => string } | null | undefined
-  const msg = typeof err?.message === 'string' ? err.message : String(err?.toString?.() ?? err ?? '')
-  if (msg.includes('User rejected') || msg.includes('denied')) return t('a2a.userRejected')
-  if (msg.includes('insufficient funds')) return t('a2a.insufficientFunds')
-  return msg.length > 120 ? msg.slice(0, 120) + '...' : msg
-}

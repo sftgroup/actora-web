@@ -11,6 +11,7 @@ import { useSubscription, BillingPeriod, type SubscriptionChain } from '@/compon
 import { useHasActiveSubscription } from '@/components/guard/SubscriptionGuard'
 import { useCentralSubscription } from '@/hooks/useCentralSubscription'
 import { resolvePayToken, NATIVE_SYMBOL } from '@/lib/contract-addresses'
+import { shortAddress } from '@/lib/format'
 import { useAccount } from 'wagmi'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -90,11 +91,6 @@ export default function AgentDetailPage() {
       setReviewDone(true)
     } catch (e: any) { /* */ }
     finally { setReviewSubmitting(false) }
-  }
-
-  const shortenAddress = (addr: string) => {
-    if (!addr || addr.length < 10) return addr || ''
-    return `${addr.slice(0, 6)}...${addr.slice(-4)}`
   }
 
   // 计划周期展示：链上计划用 billingPeriod 枚举，中心化计划用 period 字符串。
@@ -313,7 +309,7 @@ export default function AgentDetailPage() {
                           {r.isRevoked && (
                             <span className="px-2 py-0.5 rounded-full bg-red-400/10 text-red-400 text-xs">{t('agentDetail.revoked')}</span>
                           )}
-                          <span className="text-xs font-mono text-text-muted">{shortenAddress(r.client)}</span>
+                          <span className="text-xs font-mono text-text-muted">{shortAddress(r.client)}</span>
                         </div>
                       </div>
                       {(r.tag1 || r.tag2) && (

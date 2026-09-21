@@ -9,11 +9,15 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts'
 import type { ChartData, RevenueSourceData } from './hooks/useRevenueDisplay'
+import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
+
+// 收益图表以平台原生币（OxaChain OXA）计价。
+const NATIVE_CURRENCY = NATIVE_SYMBOL.oxachain
 
 interface RevenueChartSectionProps {
   revenueTrendData: ChartData[]
   revenueSourceData: RevenueSourceData[]
-  formatCurrency: (amount: number, currency?: string) => string
+  formatCurrency: (amount: number, currency: string) => string
 }
 
 function CustomTooltip({ active, payload, label, formatCurrency: fc }: any) {
@@ -23,7 +27,7 @@ function CustomTooltip({ active, payload, label, formatCurrency: fc }: any) {
         <p className="font-medium text-gray-900">{label}</p>
         {payload.map((entry: any, index: number) => (
           <p key={index} className="text-sm" style={{ color: entry.color }}>
-            {entry.name}: {fc(entry.value)}
+            {entry.name}: {fc(entry.value, NATIVE_CURRENCY)}
           </p>
         ))}
       </div>
@@ -79,7 +83,7 @@ export function RevenueChartSection({ revenueTrendData, revenueSourceData, forma
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value: any) => [formatCurrency(Number(value)), t('revenueChartSection.revenue')]} />
+                <Tooltip formatter={(value: any) => [formatCurrency(Number(value), NATIVE_CURRENCY), t('revenueChartSection.revenue')]} />
                 <Legend />
               </RechartsPieChart>
             </ResponsiveContainer>

@@ -8,6 +8,7 @@ import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useTranslation } from 'react-i18next'
 import { Wrench, Search, Plus, CheckCircle, Clock, XCircle, Filter, Upload } from 'lucide-react'
 import { GATEWAY_URL_OPTIONAL as gatewayUrl } from '@/lib/gateway'
+import { shortAddress } from '@/lib/format'
 
 interface SkillItem {
   id: number
@@ -304,7 +305,7 @@ export default function SkillsPage() {
                         <CheckCircle className="w-3 h-3 text-green-400/60" />
                         {s.usageCount} {t('marketplaceSkills.uses')}
                       </span>
-                      <span className="truncate">{s.publisher?.slice(0, 6)}...{s.publisher?.slice(-4)}</span>
+                      <span className="truncate">{shortAddress(s.publisher)}</span>
                     </div>
                   </div>
                 ))}

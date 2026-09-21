@@ -64,9 +64,7 @@ export const validateForm = (formData: EndpointFormData): ValidationResult => {
   return { isValid: true, message: '' }
 }
 
-export const formatTimestamp = (timestamp: bigint): string => {
-  return new Date(Number(timestamp) * 1000).toLocaleDateString('zh-CN')
-}
+export { formatTimestampDate as formatTimestamp } from '@/lib/format'
 
 export const getEndpointTypeIcon = (type: string): LucideIcon => {
   const endpointType = ENDPOINT_TYPES.find(t => t.value === type)

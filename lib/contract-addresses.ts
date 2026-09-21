@@ -62,6 +62,19 @@ export const CHAIN_ID_BY_CHAIN = {
   base: 8453,
 } as const
 
+/** 链 → 区块浏览器 base URL（唯一来源；wagmi chain 配置的 blockExplorers 由其派生） */
+export const EXPLORER_URL_BY_CHAIN: Record<string, string> = {
+  oxachain: 'https://explorer-oxa.0xainet.top',
+  bsc: 'https://bscscan.com',
+  ethereum: 'https://etherscan.io',
+  base: 'https://basescan.org',
+}
+
+/** 交易哈希 → 对应链区块浏览器 URL（未知链回退 oxachain）。 */
+export function getExplorerTxUrl(chain: string, hash: string): string {
+  return `${EXPLORER_URL_BY_CHAIN[parseSubscriptionChain(chain)]}/tx/${hash}`
+}
+
 /** 订阅链白名单（与网关 chain 白名单同构） */
 export const SUBSCRIPTION_CHAINS = ['oxachain', 'bsc', 'ethereum', 'base'] as const
 export type SubscriptionChainKey = (typeof SUBSCRIPTION_CHAINS)[number]

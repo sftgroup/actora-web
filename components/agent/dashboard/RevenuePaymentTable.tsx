@@ -5,11 +5,13 @@
 import { useTranslation } from 'react-i18next'
 import { CreditCard, FileText } from 'lucide-react'
 import type { Payment, Subscription } from './hooks/useRevenueDisplay'
+import { shortAddress } from '@/lib/format'
+import { ZERO_ADDRESS } from '@/lib/contract-addresses'
 
 interface RevenuePaymentTableProps {
   filteredPayments: Payment[]
   filteredSubscriptions: Subscription[]
-  formatCurrency: (amount: number, currency?: string) => string
+  formatCurrency: (amount: number, currency: string) => string
   formatDate: (timestamp: bigint) => string
   getTokenSymbol: (address: string) => string
   getPaymentStatusDisplay: (status: number) => { text: string; color: string }
@@ -59,7 +61,7 @@ export function RevenuePaymentTable({
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatDate(payment.createdAt)}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {payment.client.slice(0, 8)}...{payment.client.slice(-6)}
+                        {shortAddress(payment.client, { lead: 8, tail: 6 })}
                       </td>
                     </tr>
                   )
@@ -104,7 +106,7 @@ export function RevenuePaymentTable({
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">#{subscription.subscriptionId.toString()}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">Agent #{subscription.agentId.toString()}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {formatCurrency(Number(subscription.totalPaid || 0) / 1e18)}
+                        {formatCurrency(Number(subscription.totalPaid || 0) / 1e18, getTokenSymbol(ZERO_ADDRESS))}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.text}</span>
