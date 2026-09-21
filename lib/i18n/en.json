@@ -383,12 +383,6 @@
     "tokensTotal": "{{count}} tokens total"
   },
   "ipfs": {
-    "uploadFailed": "Upload failed (HTTP {{status}})",
-    "missingCid": "IPFS upload succeeded but no content identifier (CID) was returned",
-    "fileTooLarge": "File is too large ({{size}} bytes)",
-    "unsupportedFileType": "Unsupported file type: {{type}}",
-    "proxyOk": "IPFS proxy is working ({{cid}})",
-    "proxyError": "IPFS proxy error: {{error}}",
     "unknownError": "Unknown error",
     "noFile": "No file was provided",
     "noPinataJwt": "Pinata JWT is not configured on the server",
@@ -583,7 +577,8 @@
     "unbindFailed": "Unbind failed",
     "unbound": "Unbound",
     "unlockPayment": "Unlock Payments",
-    "unlockedAutoPay": "Unlocked (auto-pay)"
+    "unlockedAutoPay": "Unlocked (auto-pay)",
+    "agentNumber": "Agent #{{id}}"
   },
   "userAgents": {
     "add": "Add",
@@ -629,7 +624,8 @@
     "subtitle": "Agents you’ve created on-chain or centralized (off-chain)",
     "title": "My Agents",
     "unlisted": "Unlisted",
-    "view": "View"
+    "view": "View",
+    "agentNumber": "Agent #{{id}}"
   },
   "userBilling": {
     "choosePlan": "Choose a plan",
@@ -683,7 +679,18 @@
     "tokenUsage": "{{used}} / {{quota}} tokens",
     "callingTool": "Calling {name}...",
     "error": "Error",
-    "toolResultReceived": "Tool result received"
+    "toolResultReceived": "Tool result received",
+    "agentNumber": "Agent #{{id}}",
+    "a2aTasks": "A2A tasks",
+    "clearHistory": "Clear history",
+    "errorMessage": "Error: {{message}}",
+    "unknownError": "Unknown error",
+    "thinking": "Thinking...",
+    "placeholder": "Type a message...",
+    "placeholderNoModel": "Select a model above to start",
+    "placeholderStreaming": "Type a message, streaming reply...",
+    "platformSuffix": " (platform)",
+    "ownKeySuffix": " (own key)"
   },
   "userSchedules": {
     "confirmDelete": "Delete scheduled task #{{id}}? Run history will be kept.",
@@ -713,7 +720,8 @@
     "runHistory": "Run History",
     "scheduleId": "Scheduled task #{{id}}",
     "secondsUnit": "{{count}} seconds",
-    "title": "Scheduled Tasks"
+    "title": "Scheduled Tasks",
+    "agentNumber": "Agent #{{id}}"
   },
   "userSubscriptionDetail": {
     "active": "Active",
@@ -783,7 +791,8 @@
     "tabActive": "Active",
     "tabExpired": "Expired",
     "tabExpiring": "Expiring Soon",
-    "title": "My Subscriptions"
+    "title": "My Subscriptions",
+    "agentNumber": "Agent #{{id}}"
   },
   "onchainApprovalModal": {
     "amountDue": "Amount Due",
@@ -1053,7 +1062,23 @@
     "distributionPlaceholder": "e.g. embedded in our SaaS dashboard, marketing site, API integrations…",
     "channelPlaceholder": "e.g. my-platform (optional)",
     "sharePlaceholder": "e.g. 1.25 (optional)",
-    "walletPlaceholder": "0x… (optional)"
+    "walletPlaceholder": "0x… (optional)",
+    "partner": "Channel Partner",
+    "heroDesc": "Join the Actora channel program, distribute agents to your users and earn an ongoing share of subscription revenue.",
+    "selfServe": "B-end tenants: instant self-serve onboarding",
+    "benefit1Title": "Revenue Share",
+    "benefit1Desc": "Earn a share of subscription revenue, settled to your payout wallet.",
+    "benefit2Title": "Direct Payout",
+    "benefit2Desc": "Earnings settle straight to the payout wallet you register, with no manual withdrawal.",
+    "benefit3Title": "Your Own Channel",
+    "benefit3Desc": "Get a dedicated channel ID and distribute agents to end users your own way.",
+    "companyLabel": "Company Name *",
+    "websiteLabel": "Website (optional)",
+    "emailPlaceholder": "you@company.com",
+    "websitePlaceholder": "https://example.com (optional)",
+    "submit": "Submit Application",
+    "reviewNote": "We will review your application shortly and get back to you by email.",
+    "submissionFailed": "Submission failed. Please try again later."
   },
   "userChatPage": {
     "connectWallet": "Connect Your Wallet",
@@ -1070,7 +1095,12 @@
     "manageCentral": "Manage Published Agents",
     "manageCentralHint": "Edit, delist or set subscription plans",
     "emptyOwned": "No agents yet",
-    "emptyOwnedHint": "Create one in Studio, or explore the marketplace"
+    "emptyOwnedHint": "Create one in Studio, or explore the marketplace",
+    "agentNumber": "Agent #{{id}}",
+    "owned": "Owned",
+    "subscribed": "Subscribed",
+    "noDescription": "No description",
+    "emptyHint": "Subscribe to an agent and you can start chatting with it here."
   },
   "userChatHistory": {
     "connectWallet": "Connect Your Wallet",
@@ -1080,7 +1110,10 @@
     "empty": "No sessions yet",
     "startChat": "Start a Chat",
     "resume": "Resume chat",
-    "emptyHint": "Start a conversation with one of your agents and it will show up here."
+    "emptyHint": "Start a conversation with one of your agents and it will show up here.",
+    "agentNumber": "Agent #{{id}}",
+    "noDescription": "No description",
+    "events": "events"
   },
   "userDashboard": {
     "connectWallet": "Connect Your Wallet",
@@ -1159,7 +1192,13 @@
     "redirecting": "Redirecting to dashboard...",
     "title": "Renew Subscription",
     "priceLabel": "Renewal price",
-    "renewNow": "Renew Now"
+    "renewNow": "Renew Now",
+    "agentNumber": "Agent #{{id}}",
+    "back": "Back",
+    "expires": "Expires {{date}}",
+    "processing": "Processing...",
+    "renewed": "Renewal complete!",
+    "renewalFailed": "Renewal failed. Please try again."
   },
   "admin": {
     "title": "Admin Panel",

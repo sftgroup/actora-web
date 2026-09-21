@@ -427,15 +427,9 @@
     "noFile": "未提供文件",
     "noJsonData": "未提供JSON資料",
     "noPinataJwt": "服務器未設定 PINATA_JWT",
-    "pinataFailed": "Pinata 上傳失敗: {{JSON.stringify(data)}",
-    "serverError": "服務器錯誤: {{error instanceof Error ? error.message :",
-    "unknownError": "服務器錯誤: {{error instanceof Error ? error.message :",
-    "uploadFailed": "IPFS 上傳失敗 (HTTP {{res.status})",
-    "missingCid": "IPFS 返回資料缺少 CID",
-    "fileTooLarge": "文件大小超過限制: {{file.size} bytes",
-    "unsupportedFileType": "不支援的文件類型: {{file.type}",
-    "proxyOk": "IPFS 代理正常 - CID: {{cid}",
-    "proxyError": "IPFS 代理錯誤: {{error instanceof Error ? error.message :"
+    "pinataFailed": "Pinata 上傳失敗: {{detail}}",
+    "serverError": "服務器錯誤: {{error}}",
+    "unknownError": "未知錯誤"
   },
   "studioBasics": {
     "categoryHint": "（決定 Agent 落入哪個應用分類 / 篩選）",
@@ -484,7 +478,7 @@
     "bindFailed": "綁定失敗",
     "bindToOwnAgents": "綁定到自有 Agent",
     "bindWalletTitle": "綁定支付錢包",
-    "boundButCodeInvalid": "${err.message}（已綁定，請稍後用同一驗證碼「解鎖付款」）",
+    "boundButCodeInvalid": "{{message}}（已綁定，請稍後用同一驗證碼「解鎖付款」）",
     "boundLocked": "已綁定 · 會話未解鎖",
     "browseAgents": "瀏覽 Agent",
     "colAgent": "Agent",
@@ -513,7 +507,8 @@
     "unbindFailed": "解綁失敗",
     "unbound": "未綁定",
     "unlockPayment": "解鎖付款",
-    "unlockedAutoPay": "已解鎖（自動代付）"
+    "unlockedAutoPay": "已解鎖（自動代付）",
+    "agentNumber": "Agent #{{id}}"
   },
   "userAgents": {
     "add": "新增",
@@ -559,7 +554,8 @@
     "subtitle": "你建立的鏈上或中心化（鏈下）Agent",
     "title": "我的 Agent",
     "unlisted": "已下架",
-    "view": "查看"
+    "view": "查看",
+    "agentNumber": "Agent #{{id}}"
   },
   "userBilling": {
     "choosePlan": "選擇一個方案",
@@ -613,7 +609,18 @@
     "tokenUsage": "{{used}} / {{quota}} tokens",
     "callingTool": "正在呼叫 {name}...",
     "error": "錯誤",
-    "toolResultReceived": "已收到工具結果"
+    "toolResultReceived": "已收到工具結果",
+    "agentNumber": "Agent #{{id}}",
+    "a2aTasks": "A2A 任務",
+    "clearHistory": "清空對話",
+    "errorMessage": "出錯了：{{message}}",
+    "unknownError": "未知錯誤",
+    "thinking": "思考中…",
+    "placeholder": "輸入訊息…",
+    "placeholderNoModel": "請先在上方選擇模型",
+    "placeholderStreaming": "輸入訊息，流式回覆…",
+    "platformSuffix": "（平台）",
+    "ownKeySuffix": "（自有金鑰）"
   },
   "userSchedules": {
     "confirmDelete": "刪除定時任務 #{{id}}？運行歷史將保留。",
@@ -643,7 +650,8 @@
     "runHistory": "運行歷史",
     "scheduleId": "定時任務 #{{id}}",
     "secondsUnit": "{{count}} 秒",
-    "title": "定時任務"
+    "title": "定時任務",
+    "agentNumber": "Agent #{{id}}"
   },
   "userSubscriptionDetail": {
     "active": "生效中",
@@ -713,7 +721,8 @@
     "tabActive": "生效中",
     "tabExpired": "已過期",
     "tabExpiring": "即將到期",
-    "title": "我的訂閱"
+    "title": "我的訂閱",
+    "agentNumber": "Agent #{{id}}"
   },
   "useAgentRegistry": {
     "invalidAgentId": "無效的 Agent ID",
@@ -765,7 +774,7 @@
     "weekly": "按週",
     "monthly": "按月",
     "yearly": "按年",
-    "periodDays": "{{billingPeriod}天",
+    "periodDays": "{{count}} 天",
     "unknown": "每日 每週 每月 每年"
   },
   "subscriptionPlanModal": {
@@ -1053,7 +1062,23 @@
     "distributionPlaceholder": "例如：嵌入我們的 SaaS 儀表板、營銷網站、API 集成…",
     "channelPlaceholder": "例如：my-platform（可選）",
     "sharePlaceholder": "例如：1.25（可選）",
-    "walletPlaceholder": "0x…（可選）"
+    "walletPlaceholder": "0x…（可選）",
+    "partner": "合作夥伴",
+    "heroDesc": "加入 Actora 渠道計劃，將 Agent 分發給你的使用者，並按訂閱收入獲得持續分成。",
+    "selfServe": "B 端租戶自助接入（即時開通）",
+    "benefit1Title": "收入分成",
+    "benefit1Desc": "按訂閱收入比例分成，結算至你的收款錢包。",
+    "benefit2Title": "直接結算",
+    "benefit2Desc": "收益直接結算到你綁定的收款錢包，無需人工提領。",
+    "benefit3Title": "專屬渠道",
+    "benefit3Desc": "獲得專屬渠道 ID，按你的方式將 Agent 分發給終端使用者。",
+    "companyLabel": "公司名稱 *",
+    "websiteLabel": "網站（可選）",
+    "emailPlaceholder": "you@company.com",
+    "websitePlaceholder": "https://example.com（可選）",
+    "submit": "提交申請",
+    "reviewNote": "提交後我們會儘快審核，並透過郵件與你聯繫。",
+    "submissionFailed": "提交失敗，請稍後重試"
   },
   "userChatPage": {
     "connectWallet": "連接您的錢包",
@@ -1070,7 +1095,12 @@
     "manageCentral": "管理已發佈 Agent",
     "manageCentralHint": "編輯、下架或設置訂閱計劃",
     "emptyOwned": "還沒有 Agent",
-    "emptyOwnedHint": "前往 Studio 創建，或瀏覽市場發現更多"
+    "emptyOwnedHint": "前往 Studio 創建，或瀏覽市場發現更多",
+    "agentNumber": "Agent #{{id}}",
+    "owned": "我擁有的",
+    "subscribed": "已訂閱",
+    "noDescription": "暫無描述",
+    "emptyHint": "訂閱一個 Agent 後，就能在這裡與它對話。"
   },
   "userChatHistory": {
     "connectWallet": "連接您的錢包",
@@ -1080,7 +1110,10 @@
     "empty": "還沒有會話",
     "startChat": "開始對話",
     "resume": "繼續對話",
-    "emptyHint": "與您的一個智能體開始對話，它會顯示在這裡。"
+    "emptyHint": "與您的一個智能體開始對話，它會顯示在這裡。",
+    "agentNumber": "Agent #{{id}}",
+    "noDescription": "暫無描述",
+    "events": "則事件"
   },
   "userDashboard": {
     "connectWallet": "連接您的錢包",
@@ -1159,7 +1192,13 @@
     "redirecting": "正在跳轉到儀表板…",
     "title": "續訂訂閱",
     "priceLabel": "續訂價格",
-    "renewNow": "立即續訂"
+    "renewNow": "立即續訂",
+    "agentNumber": "Agent #{{id}}",
+    "back": "返回",
+    "expires": "{{date}} 到期",
+    "processing": "處理中…",
+    "renewed": "續訂成功！",
+    "renewalFailed": "續訂失敗，請稍後重試"
   },
   "admin": {
     "title": "管理後台",
