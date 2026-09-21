@@ -1,9 +1,16 @@
 // components/agent/hooks/useConfiguration.ts
+// P5 拆分：本文件保留为「公开入口」——对外导出（含 ConfigDataType 枚举）与行为完全不变。
+// 实现按职责拆到：
+//   - ./configuration-types.ts      枚举 / 接口（纯类型真源）
+//   - ./configuration-utils.ts      注册表地址常量 + 纯校验函数
+//   - ./useConfigurationQueries.ts  不写 hook 状态的链上只读查询
+// 说明：写侧（setConfig/setConfigsBulk/removeConfig）与读侧（getAgentConfigs/getConfigKeys/
+// getConfigCount）共享 currentAgentId 与交易确认（isConfirmed → refetchData）状态，属有状态
+// 耦合，未硬拆；错误状态亦由写交易驱动，保持原样。
 'use client'
 
 import { 
   useWriteContract, 
-  useReadContract, 
   useAccount, 
   usePublicClient 
 } from 'wagmi'
@@ -11,89 +18,16 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
 import i18n from '@/lib/i18n'
 
-import { validateAddress } from './contract-address'
-
-const CONFIGURATION_REGISTRY_ADDRESS = validateAddress(process.env.NEXT_PUBLIC_CONFIGURATION_REGISTRY_ADDRESS)
+import { CONFIGURATION_REGISTRY_ADDRESS, getSupportedDataTypes, validateConfigValue } from './configuration-utils'
+import { useConfigurationQueries } from './useConfigurationQueries'
+import type { BulkConfigInput, ConfigDataType, ConfigEntry, UseConfigurationReturn } from './configuration-types'
 
 // 完整的 ABI 定义，与智能合约完全匹配
 import { CONFIGURATION_REGISTRY_ABI } from '@/abis/ConfigurationRegistry'
 
-// TypeScript 接口定义
-export enum ConfigDataType {
-  String = 'string',
-  Number = 'number',
-  Boolean = 'boolean',
-  Array = 'array',
-  Object = 'object'
-}
-
-export interface ConfigEntry {
-  configId: bigint
-  agentId: bigint
-  configKey: string
-  configValue: string
-  dataType: ConfigDataType
-  description: string
-  isActive: boolean
-  createdAt: bigint
-  updatedAt: bigint
-  createdBy: `0x${string}`
-}
-
-// 修复：导出 BulkConfigInput 接口
-export interface BulkConfigInput {
-  configKey: string
-  configValue: string
-  dataType: ConfigDataType
-  description: string
-}
-
-interface UseConfigurationReturn {
-  // 配置操作
-  setConfig: (
-    agentId: number,
-    configKey: string,
-    configValue: string,
-    dataType: ConfigDataType,
-    description: string
-  ) => Promise<`0x${string}` | undefined>
-  setConfigsBulk: (
-    agentId: number,
-    configs: BulkConfigInput[]
-  ) => Promise<`0x${string}` | undefined>
-  removeConfig: (agentId: number, configKey: string) => Promise<`0x${string}` | undefined>
-  
-  // 查询功能
-  getConfig: (agentId: number, configKey: string) => Promise<ConfigEntry | null>
-  getAgentConfigs: (agentId: number) => Promise<ConfigEntry[]>
-  getConfigKeys: (agentId: number) => Promise<string[]>
-  getConfigCount: (agentId: number) => Promise<number>
-  configExists: (agentId: number, configKey: string) => Promise<boolean>
-  getConfigCounter: () => Promise<number>
-  
-  // 验证功能
-  validateConfigValue: (value: string, dataType: ConfigDataType) => boolean
-  getSupportedDataTypes: () => ConfigDataType[]
-  
-  // 实时数据
-  agentConfigs: ConfigEntry[]
-  configKeys: string[]
-  configCount: number
-  
-  // 状态
-  isSettingConfig: boolean
-  isSettingConfigsBulk: boolean
-  isRemovingConfig: boolean
-  isLoading: boolean
-  error: Error | null
-  transactionHash: `0x${string}` | undefined
-  isConfirming: boolean
-  isConfirmed: boolean
-  
-  // 工具函数
-  refetchData: (agentId: number) => Promise<void>
-  resetState: () => void
-}
+// 对外导出保持原样（原文件即这些符号的公开入口）
+export { ConfigDataType } from './configuration-types'
+export type { ConfigEntry, BulkConfigInput } from './configuration-types'
 
 export function useConfiguration(): UseConfigurationReturn {
   const { address, isConnected } = useAccount()
@@ -104,6 +38,9 @@ export function useConfiguration(): UseConfigurationReturn {
   const [agentConfigs, setAgentConfigs] = useState<ConfigEntry[]>([])
   const [configKeys, setConfigKeys] = useState<string[]>([])
   const [configCount, setConfigCount] = useState<number>(0)
+
+  // 不写 hook 状态的链上只读查询（getConfig / configExists / getConfigCounter）
+  const { getConfig, configExists, getConfigCounter } = useConfigurationQueries()
 
   // 修复：使用 writeContractAsync 并确保参数正确传递
   const { 
@@ -143,54 +80,6 @@ export function useConfiguration(): UseConfigurationReturn {
     setConfigsBulkError, 
     removeConfigError
   ])
-
-  // 验证配置值
-  const validateConfigValue = useCallback((value: string, dataType: ConfigDataType): boolean => {
-    try {
-      switch (dataType) {
-        case ConfigDataType.String:
-          return typeof value === 'string' && value.length > 0
-        
-        case ConfigDataType.Number:
-          return !isNaN(Number(value)) && isFinite(Number(value))
-        
-        case ConfigDataType.Boolean:
-          return value === 'true' || value === 'false'
-        
-        case ConfigDataType.Array:
-          try {
-            const parsed = JSON.parse(value)
-            return Array.isArray(parsed)
-          } catch {
-            return false
-          }
-        
-        case ConfigDataType.Object:
-          try {
-            const parsed = JSON.parse(value)
-            return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-          } catch {
-            return false
-          }
-        
-        default:
-          return false
-      }
-    } catch {
-      return false
-    }
-  }, [])
-
-  // 获取支持的数据类型
-  const getSupportedDataTypes = useCallback((): ConfigDataType[] => {
-    return [
-      ConfigDataType.String,
-      ConfigDataType.Number,
-      ConfigDataType.Boolean,
-      ConfigDataType.Array,
-      ConfigDataType.Object
-    ]
-  }, [])
 
   // 设置配置
   const setConfig = useCallback(async (
@@ -250,7 +139,7 @@ export function useConfiguration(): UseConfigurationReturn {
       console.error('Set config error:', err)
       return undefined
     }
-  }, [isConnected, address, setConfigAsync, validateConfigValue, getSupportedDataTypes, setTransactionHash])
+  }, [isConnected, address, setConfigAsync, setTransactionHash])
 
   // 批量设置配置
   const setConfigsBulk = useCallback(async (
@@ -327,7 +216,7 @@ export function useConfiguration(): UseConfigurationReturn {
       console.error('Set configs bulk error:', err)
       return undefined
     }
-  }, [isConnected, address, setConfigsBulkAsync, validateConfigValue, getSupportedDataTypes, setTransactionHash])
+  }, [isConnected, address, setConfigsBulkAsync, setTransactionHash])
 
   // 删除配置
   const removeConfig = useCallback(async (
@@ -366,36 +255,6 @@ export function useConfiguration(): UseConfigurationReturn {
       return undefined
     }
   }, [isConnected, address, removeConfigAsync, setTransactionHash])
-
-  // 获取配置详情 - 使用 publicClient 手动调用
-  const getConfig = useCallback(async (agentId: number, configKey: string): Promise<ConfigEntry | null> => {
-    try {
-      if (agentId <= 0) {
-        return null
-      }
-
-      if (!configKey || configKey.trim().length === 0) {
-        return null
-      }
-
-      if (!publicClient) {
-        console.error('Public client not available')
-        return null
-      }
-
-      const result = await publicClient.readContract({
-        address: CONFIGURATION_REGISTRY_ADDRESS,
-        abi: CONFIGURATION_REGISTRY_ABI,
-        functionName: 'getConfig',
-        args: [BigInt(agentId), configKey.trim()],
-      })
-
-      return result as ConfigEntry || null
-    } catch (err) {
-      console.error('Get config error:', err)
-      return null
-    }
-  }, [publicClient])
 
   // 获取Agent的所有配置 - 修复：使用 publicClient 手动调用
   const getAgentConfigs = useCallback(async (agentId: number): Promise<ConfigEntry[]> => {
@@ -478,55 +337,6 @@ export function useConfiguration(): UseConfigurationReturn {
       return count
     } catch (err) {
       console.error('Get config count error:', err)
-      return 0
-    }
-  }, [publicClient])
-
-  // 检查配置是否存在 - 使用 publicClient 手动调用
-  const configExists = useCallback(async (agentId: number, configKey: string): Promise<boolean> => {
-    try {
-      if (agentId <= 0) {
-        return false
-      }
-
-      if (!configKey || configKey.trim().length === 0) {
-        return false
-      }
-
-      if (!publicClient) {
-        return false
-      }
-
-      const result = await publicClient.readContract({
-        address: CONFIGURATION_REGISTRY_ADDRESS,
-        abi: CONFIGURATION_REGISTRY_ABI,
-        functionName: 'configExists',
-        args: [BigInt(agentId), configKey.trim()],
-      })
-
-      return result as boolean || false
-    } catch (err) {
-      console.error('Check config exists error:', err)
-      return false
-    }
-  }, [publicClient])
-
-  // 获取配置计数器 - 使用 publicClient 手动调用
-  const getConfigCounter = useCallback(async (): Promise<number> => {
-    try {
-      if (!publicClient) {
-        return 0
-      }
-
-      const result = await publicClient.readContract({
-        address: CONFIGURATION_REGISTRY_ADDRESS,
-        abi: CONFIGURATION_REGISTRY_ABI,
-        functionName: 'getConfigCounter',
-      })
-
-      return result ? Number(result) : 0
-    } catch (err) {
-      console.error('Get config counter error:', err)
       return 0
     }
   }, [publicClient])

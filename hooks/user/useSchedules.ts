@@ -8,7 +8,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { gatewayFetchAuthed } from '@/lib/gateway'
 
 export interface ScheduleRow {
   id: number
@@ -37,7 +37,7 @@ export function useSchedules(accessToken: string | null) {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/schedules`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      const res = await gatewayFetchAuthed('/api/v1/schedules', { token: accessToken })
       const data = await res.json() as { schedules?: ScheduleRow[]; error?: string }
       if (!res.ok) throw new Error(data.error || 'Load failed')
       setSchedules(data.schedules ?? [])
@@ -68,10 +68,10 @@ export function useSchedules(accessToken: string | null) {
     }
     if (params.scheduleType === 'one_time') body.runAt = params.runAt
     else body.intervalSeconds = params.intervalSeconds
-    const res = await fetch(`${GATEWAY_URL}/api/v1/schedules`, {
+    const res = await gatewayFetchAuthed('/api/v1/schedules', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify(body),
+      token: accessToken,
+      body,
     })
     const data = await res.json() as { error?: string }
     if (!res.ok) throw new Error(data.error || 'Create failed')
@@ -80,10 +80,10 @@ export function useSchedules(accessToken: string | null) {
 
   /** 启停切换。 */
   const toggle = useCallback(async (scheduleId: number, enabled: boolean) => {
-    const res = await fetch(`${GATEWAY_URL}/api/v1/schedules/${scheduleId}`, {
+    const res = await gatewayFetchAuthed(`/api/v1/schedules/${scheduleId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify({ enabled }),
+      token: accessToken,
+      body: { enabled },
     })
     const data = await res.json() as { error?: string }
     if (!res.ok) throw new Error(data.error || 'Update failed')
@@ -92,9 +92,9 @@ export function useSchedules(accessToken: string | null) {
 
   /** 删除定时任务。 */
   const remove = useCallback(async (scheduleId: number) => {
-    const res = await fetch(`${GATEWAY_URL}/api/v1/schedules/${scheduleId}`, {
+    const res = await gatewayFetchAuthed(`/api/v1/schedules/${scheduleId}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${accessToken}` },
+      token: accessToken,
     })
     const data = await res.json() as { error?: string }
     if (!res.ok) throw new Error(data.error || 'Delete failed')

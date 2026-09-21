@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
-import { GATEWAY_URL_OPTIONAL as gatewayUrl } from '@/lib/gateway'
+import { GATEWAY_URL_OPTIONAL as gatewayUrl, gatewayFetchAuthed } from '@/lib/gateway'
 
 export interface SessionSummary {
   session_id: string | number
@@ -37,8 +37,8 @@ export function useSessionHistory(limit = 50): UseSessionHistoryReturn {
     setIsError(false)
     setError(null)
     try {
-      const res = await fetch(`${gatewayUrl}/api/v1/traces/sessions?limit=${limit}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+      const res = await gatewayFetchAuthed(`/api/v1/traces/sessions?limit=${limit}`, {
+        token: accessToken,
       })
       if (!res.ok) throw new Error(`Gateway returned ${res.status}`)
       const data = await res.json()

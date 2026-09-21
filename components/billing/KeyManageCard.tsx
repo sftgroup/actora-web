@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import { AlertTriangle, Check, Copy, KeyRound, Loader2, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { gatewayFetchAuthed } from '@/lib/gateway'
 
 function copy(text: string, done: (v: boolean) => void) {
   navigator.clipboard?.writeText(text)
@@ -33,9 +33,9 @@ export function KeyManageCard({ accessToken }: { accessToken: string }) {
     setNewKey(null)
     setSaved(false)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/tenant/rotate-key`, {
+      const res = await gatewayFetchAuthed('/api/v1/tenant/rotate-key', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
+        token: accessToken,
       })
       const data = await res.json() as { api_key?: string; error?: string }
       if (!res.ok) throw new Error(data.error || t('billing.rotateFailed'))

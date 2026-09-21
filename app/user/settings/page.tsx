@@ -9,7 +9,7 @@ import { Settings, Plus, Trash2, Check, X, Zap, Key, Copy, Eye, EyeOff, Loader2,
 import { useAccount } from 'wagmi'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useTranslation } from 'react-i18next'
-import { GATEWAY_URL_OPTIONAL } from '@/lib/gateway'
+import { GATEWAY_URL_OPTIONAL, gatewayFetchAuthed } from '@/lib/gateway'
 
 // Preset OpenAI-compatible providers (endpoint base, no /chat/completions suffix).
 // Users may also pick "custom" and enter their own endpoint + model.
@@ -45,8 +45,8 @@ export default function SettingsPage() {
   const deleteKey = async (id: string) => {
     setBusy(true); setError(null)
     try {
-      const r = await fetch(`${GATEWAY}/api/v1/tenant/keys/${id}`, {
-        method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` },
+      const r = await gatewayFetchAuthed(`/api/v1/tenant/keys/${id}`, {
+        method: 'DELETE', token: accessToken,
       })
       if (!r.ok) throw new Error((await r.json()).error || t('userSettings.deleteFailed'))
       await refreshContext()
@@ -57,8 +57,8 @@ export default function SettingsPage() {
   const validateKey = async (id: string) => {
     setBusy(true); setError(null)
     try {
-      const r = await fetch(`${GATEWAY}/api/v1/tenant/keys/${id}/validate`, {
-        method: 'POST', headers: { Authorization: `Bearer ${accessToken}` },
+      const r = await gatewayFetchAuthed(`/api/v1/tenant/keys/${id}/validate`, {
+        method: 'POST', token: accessToken,
       })
       const d = await r.json()
       if (!r.ok) throw new Error(d.error || t('userSettings.validateFailed'))
@@ -70,10 +70,10 @@ export default function SettingsPage() {
   const addKey = async (input: { provider: string; endpoint: string; api_key: string; model: string; label?: string }) => {
     setBusy(true); setError(null)
     try {
-      const r = await fetch(`${GATEWAY}/api/v1/tenant/keys`, {
+      const r = await gatewayFetchAuthed('/api/v1/tenant/keys', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify(input),
+        token: accessToken,
+        body: input,
       })
       const d = await r.json()
       if (!r.ok) throw new Error(d.error || t('userSettings.addFailed'))
@@ -317,8 +317,8 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
       // challenge/sign/verify. An independent challenge would overwrite the
       // first hook's pending nonce (one pending challenge per wallet), making
       // one of the two verifies 401 "Challenge expired or not found".
-      const keyRes = await fetch(`${gatewayUrl}/api/v1/auth/api-key`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+      const keyRes = await gatewayFetchAuthed('/api/v1/auth/api-key', {
+        token: accessToken,
       })
       const keyData = await keyRes.json()
       if (!keyRes.ok) throw new Error(keyData.error || t('userSettings.fetchKeyFailed'))

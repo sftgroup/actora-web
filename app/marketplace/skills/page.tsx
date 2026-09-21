@@ -7,7 +7,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useTranslation } from 'react-i18next'
 import { Wrench, Search, Plus, CheckCircle, Clock, XCircle, Filter, Upload } from 'lucide-react'
-import { GATEWAY_URL_OPTIONAL as gatewayUrl } from '@/lib/gateway'
+import { GATEWAY_URL_OPTIONAL as gatewayUrl, gatewayFetchAuthed } from '@/lib/gateway'
 import { shortAddress } from '@/lib/format'
 
 interface SkillItem {
@@ -74,8 +74,8 @@ export default function SkillsPage() {
     if (!isAuthenticated || !context?.accessToken) return
     setLoadingMySkills(true)
     try {
-      const res = await fetch(`${gatewayUrl}/api/v1/skills/my`, {
-        headers: { 'Authorization': `Bearer ${context.accessToken}` },
+      const res = await gatewayFetchAuthed('/api/v1/skills/my', {
+        token: context.accessToken,
       })
       if (res.ok) {
         const data = await res.json()
@@ -114,18 +114,15 @@ export default function SkillsPage() {
     setSubmitSuccess('')
 
     try {
-      const res = await fetch(`${gatewayUrl}/api/v1/skills`, {
+      const res = await gatewayFetchAuthed('/api/v1/skills', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${context.accessToken}`,
-        },
-        body: JSON.stringify({
+        token: context.accessToken,
+        body: {
           name: formName,
           description: formDesc,
           category: formCategory,
           inputSchema: parsedSchema,
-        }),
+        },
       })
 
       if (res.ok) {

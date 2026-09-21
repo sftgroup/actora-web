@@ -13,6 +13,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useWalletClient, useAccount } from 'wagmi'
 import { useOptionalPocketxWallet } from '@/hooks/usePocketxWallet'
+import { gatewayFetchAuthed } from '@/lib/gateway'
 
 // 认证 token 持久化（按地址区分）：刷新页面时复用，避免每次重新签名
 const C_TOKEN_KEY = (addr: string) => `actora_gateway_token_c_${addr.toLowerCase()}`
@@ -146,8 +147,8 @@ export function useGatewayAuth(
       const stored = getStoredCToken(signerAddress)
       if (stored) {
         try {
-          const detailRes = await fetch(`${gatewayUrl}/api/v1/tenant/me`, {
-            headers: { Authorization: `Bearer ${stored}` },
+          const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
+            token: stored,
           })
           if (detailRes.ok) {
             const detail = await detailRes.json() as {
@@ -208,8 +209,8 @@ export function useGatewayAuth(
       tokenRef.current = data.access_token
       storeCToken(signerAddress, data.access_token)
 
-      const detailRes = await fetch(`${gatewayUrl}/api/v1/tenant/me`, {
-        headers: { Authorization: `Bearer ${data.access_token}` },
+      const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
+        token: data.access_token,
       })
       const detail = await detailRes.json() as {
         plan: PlanInfo | null
@@ -245,8 +246,8 @@ export function useGatewayAuth(
   const refreshContext = useCallback(async () => {
     if (!tokenRef.current || !gatewayUrl) return
     try {
-      const detailRes = await fetch(`${gatewayUrl}/api/v1/tenant/me`, {
-        headers: { Authorization: `Bearer ${tokenRef.current}` },
+      const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
+        token: tokenRef.current,
       })
       if (detailRes.ok) {
         const detail = await detailRes.json() as {

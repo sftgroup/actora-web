@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useWalletClient } from 'wagmi'
 import { usePocketxWallet } from '@/hooks/usePocketxWallet'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 
 // 认证 token 持久化（按 intent+address 区分）：刷新页面时复用，避免每次重新签名
 const TOKEN_KEY = (intent: string, addr: string) => `actora_gateway_token_${intent}_${addr.toLowerCase()}`
@@ -99,8 +99,8 @@ export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
       const stored = getStoredToken(intent, address)
       if (stored) {
         try {
-          const detailRes = await fetch(`${GATEWAY_URL}/api/v1/tenant/me`, {
-            headers: { Authorization: `Bearer ${stored}` },
+          const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
+            token: stored,
           })
           if (detailRes.ok) {
             const detail = await detailRes.json() as {
@@ -156,8 +156,8 @@ export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
       tokenRef.current = data.access_token
       storeToken(intent, address, data.access_token)
 
-      const detailRes = await fetch(`${GATEWAY_URL}/api/v1/tenant/me`, {
-        headers: { Authorization: `Bearer ${data.access_token}` },
+      const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
+        token: data.access_token,
       })
       const detail = await detailRes.json() as {
         plan: PartnerPlan | null

@@ -19,38 +19,12 @@ import { IDENTITY_REGISTRY_ADDRESS, CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN } from '@
 // 完整的 ABI 定义，与智能合约完全匹配
 import { IDENTITY_REGISTRY_ABI } from '@/abis/IdentityRegistry'
 
-/** 受支持的市场链（与网关 chain 白名单 / 前端 wagmi supportedChains 同构） */
-export type AgentChain = 'oxachain' | 'bsc' | 'ethereum' | 'base'
+// 类型与纯转换工具（P5 拆分：见 ./agent-registry-types.ts / ./agent-registry-utils.ts）
+import type { AgentChain, UseAgentRegistryReturn } from './agent-registry-types'
+import { bytesToString, stringToBytes } from './agent-registry-utils'
 
-// TypeScript 接口定义
-interface UseAgentRegistryReturn {
-  // 注册功能
-  registerAgent: () => Promise<`0x${string}` | undefined>
-  registerAgentWithTokenURI: (tokenURI: string) => Promise<`0x${string}` | undefined>
-  registerAgentWithMetadata: (tokenURI: string, metadata: Array<{key: string, value: string}>) => Promise<`0x${string}` | undefined>
-
-  // 查询功能
-  userAgents: number[]
-  currentAgentId: number
-  checkAgentExists: (agentId: number) => Promise<boolean>
-  refetchAgents: () => Promise<void>
-  refetchCurrentAgentId: () => Promise<void>
-
-  // 元数据功能
-  setMetadata: (agentId: number, key: string, value: string) => Promise<`0x${string}` | undefined>
-  getMetadata: (agentId: number, key: string) => Promise<string>
-
-  // 状态
-  isRegistering: boolean
-  isConfirming: boolean
-  isConfirmed: boolean
-  isSettingMetadata: boolean
-  error: Error | null
-  hash: `0x${string}` | undefined
-
-  // 工具函数
-  resetState: () => void
-}
+// 对外导出保持原样（原文件即 AgentChain 的公开入口）
+export type { AgentChain } from './agent-registry-types'
 
 export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgentRegistryReturn {
   const { address, isConnected } = useAccount()
@@ -163,18 +137,6 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
     }
   }, [registryPublicClient, registryAddress])
 
-  // bytes 到字符串转换工具函数
-  // 说明：getMetadata 会在依赖数组中引用它，故需定义在其之前
-  // （useCallback 依赖数组为同步求值，否则触发 TDZ）。
-  const bytesToString = useCallback((bytes: `0x${string}`): string => {
-    try {
-      return Buffer.from(bytes.slice(2), 'hex').toString('utf8')
-    } catch (err) {
-      console.error('Error converting bytes to string:', err)
-      return ''
-    }
-  }, [])
-
   // 获取元数据
   const getMetadata = useCallback(async (agentId: number, key: string): Promise<string> => {
     try {
@@ -206,7 +168,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Get metadata error:', err)
       return ''
     }
-  }, [registryPublicClient, registryAddress, bytesToString])
+  }, [registryPublicClient, registryAddress])
 
   // 错误处理 Effect
   useEffect(() => {
@@ -254,16 +216,6 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       refetchCurrentAgentIdQuery()
     }
   }, [isConfirmed, refetchAgentsQuery, refetchCurrentAgentIdQuery])
-
-  // 字符串到 bytes 转换工具函数
-  const stringToBytes = useCallback((value: string): `0x${string}` => {
-    try {
-      return `0x${Buffer.from(value, 'utf8').toString('hex')}` as `0x${string}`
-    } catch (err) {
-      console.error('Error converting string to bytes:', err)
-      return '0x' as `0x${string}`
-    }
-  }, [])
 
   // 注册函数 - 无参数版本
   const registerAgent = useCallback(async (): Promise<`0x${string}` | undefined> => {
@@ -367,7 +319,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Register agent with metadata error:', err)
       return undefined
     }
-  }, [isConnected, address, registerWithMetadataAsync, stringToBytes, setTransactionHash])
+  }, [isConnected, address, registerWithMetadataAsync, setTransactionHash])
 
   // 设置元数据
   const setMetadata = useCallback(async (
@@ -407,7 +359,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Set metadata error:', err)
       return undefined
     }
-  }, [isConnected, address, setMetadataAsync, stringToBytes, setTransactionHash])
+  }, [isConnected, address, setMetadataAsync, setTransactionHash])
 
   // 重新获取用户 Agents
   const refetchAgents = useCallback(async (): Promise<void> => {

@@ -7,7 +7,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { useMyAgentIds } from '@/hooks/user/useMyAgentIds'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 import { useAccount } from 'wagmi'
 import { useState, useMemo, useEffect, useCallback } from 'react'
@@ -82,8 +82,8 @@ export default function MyChatsPage() {
     setLoadingCentral(true)
     setCentralError(null)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/central/mine`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+      const res = await gatewayFetchAuthed('/api/v1/agents/central/mine', {
+        token: accessToken,
       })
       if (!res.ok) throw new Error(t('userAgents.gatewayError', { status: res.status }))
       const data = await res.json()
@@ -128,10 +128,10 @@ export default function MyChatsPage() {
     const token = await gate(); if (!token) return
     setBusyId(agent.id)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/central/${agent.id}`, {
+      const res = await gatewayFetchAuthed(`/api/v1/agents/central/${agent.id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name: editName.trim(), description: editDesc.trim() }),
+        token,
+        body: { name: editName.trim(), description: editDesc.trim() },
       })
       if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       setEditingId(null)
@@ -148,11 +148,11 @@ export default function MyChatsPage() {
     setBusyId(agent.id)
     try {
       const res = agent.is_active
-        ? await fetch(`${GATEWAY_URL}/api/v1/agents/central/${agent.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-        : await fetch(`${GATEWAY_URL}/api/v1/agents/central/${agent.id}`, {
+        ? await gatewayFetchAuthed(`/api/v1/agents/central/${agent.id}`, { method: 'DELETE', token })
+        : await gatewayFetchAuthed(`/api/v1/agents/central/${agent.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ isActive: true }),
+            token,
+            body: { isActive: true },
           })
       if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       await loadCentral()
@@ -169,13 +169,13 @@ export default function MyChatsPage() {
     if (!Number.isFinite(priceOxa) || priceOxa <= 0) { setCentralError(t('userAgents.invalidPrice')); return }
     setBusyId(agentId)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/central/${agentId}/plans`, {
+      const res = await gatewayFetchAuthed(`/api/v1/agents/central/${agentId}/plans`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
+        token,
+        body: {
           priceWei: BigInt(Math.floor(priceOxa * 1e18)).toString(),
           period: planPeriod,
-        }),
+        },
       })
       if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       setPlanFormId(null); setPlanPrice('')
@@ -191,9 +191,9 @@ export default function MyChatsPage() {
     const token = await gate(); if (!token) return
     setBusyId(agentId)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/central/${agentId}/plans/${planId}`, {
+      const res = await gatewayFetchAuthed(`/api/v1/agents/central/${agentId}/plans/${planId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        token,
       })
       if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(b?.error || t('userAgents.httpError', { status: res.status })) }
       await loadCentral()

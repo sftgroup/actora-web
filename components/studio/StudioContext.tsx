@@ -8,7 +8,7 @@ import { packAgentForPublish, encryptPayload, generateAesKey } from '@actora/sdk
 import type { AgentPayload, AgentPrivatePayload, EncryptedPayload, PackResult } from '@actora/sdk/core'
 import { makeEmptyForm, type AgentForm } from './types'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
 import { useTranslation } from 'react-i18next'
 
@@ -70,21 +70,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       throw new Error(t('studioContext.gatewayAuthRequired'))
     }
     const priceWei = BigInt(Math.floor(Number(form.price || '0') * 1e18)).toString()
-    const base = GATEWAY_URL
-    const res = await fetch(`${base}/api/v1/agents/central`, {
+    const res = await gatewayFetchAuthed('/api/v1/agents/central', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({
+      token: accessToken,
+      body: {
         name: form.name,
         description: form.description,
         tags: form.tags,
         capabilities: ['chat', 'mcp'],
         skills: form.skills.map(s => s.name),
         category: form.category || 'other',
-      }),
+      },
     })
     const data = await res.json().catch(() => null) as { agent?: { id: number } } | null
     if (!res.ok || !data?.agent) {
@@ -92,13 +88,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
     const agentId = data.agent.id
     // 默认周期计划（与链上订阅同一付费通道：x402 周期支付）。
-    const planRes = await fetch(`${base}/api/v1/agents/central/${agentId}/plans`, {
+    const planRes = await gatewayFetchAuthed(`/api/v1/agents/central/${agentId}/plans`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({ priceWei, period: form.planPeriod }),
+      token: accessToken,
+      body: { priceWei, period: form.planPeriod },
     })
     if (!planRes.ok) {
       const body = await planRes.json().catch(() => null) as { error?: string } | null

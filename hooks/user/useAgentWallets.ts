@@ -10,7 +10,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { gatewayFetchAuthed } from '@/lib/gateway'
 
 export interface AgentWalletRow {
   agent_id: number
@@ -41,17 +41,13 @@ export function useAgentWallets(accessToken: string | null) {
   const [payments, setPayments] = useState<AgentPaymentRow[]>([])
   const [paymentsLoading, setPaymentsLoading] = useState(false)
 
-  const authHeaders = (): Record<string, string> => ({
-    Authorization: `Bearer ${accessToken}`,
-    'Content-Type': 'application/json',
-  })
-
   const load = useCallback(async () => {
     if (!accessToken) return
     setLoading(true)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets`, {
-        headers: authHeaders(),
+      const res = await gatewayFetchAuthed('/api/v1/billing/agent-wallets', {
+        token: accessToken,
+        headers: { 'Content-Type': 'application/json' },
       })
       const data = await res.json() as { wallets?: AgentWalletRow[]; error?: string }
       if (!res.ok) throw new Error(data.error || 'Failed to load agent wallets')
@@ -69,10 +65,10 @@ export function useAgentWallets(accessToken: string | null) {
 
   /** 绑定 MPC 钱包到自有 agent（chain 由服务端默认，多链时再扩展）。code 可选：提供时绑定即解锁。 */
   const bind = useCallback(async (agentId: number, email: string, walletAddress: string, code?: string) => {
-    const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets`, {
+    const res = await gatewayFetchAuthed('/api/v1/billing/agent-wallets', {
       method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ agentId, email, walletAddress, code }),
+      token: accessToken,
+      body: { agentId, email, walletAddress, code },
     })
     const data = await res.json() as { error?: string; bound?: boolean; unlockRequired?: boolean }
     if (!res.ok) {
@@ -86,10 +82,10 @@ export function useAgentWallets(accessToken: string | null) {
 
   /** 解锁 MPC 付款会话（邮箱验证码） */
   const unlock = useCallback(async (agentId: number, code: string) => {
-    const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets/${agentId}/unlock`, {
+    const res = await gatewayFetchAuthed(`/api/v1/billing/agent-wallets/${agentId}/unlock`, {
       method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ code }),
+      token: accessToken,
+      body: { code },
     })
     const data = await res.json() as { error?: string }
     if (!res.ok) throw new Error(data.error || 'Unlock failed')
@@ -98,9 +94,9 @@ export function useAgentWallets(accessToken: string | null) {
 
   /** 解绑 agent 的 MPC 钱包 */
   const unbind = useCallback(async (agentId: number) => {
-    const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets/${agentId}`, {
+    const res = await gatewayFetchAuthed(`/api/v1/billing/agent-wallets/${agentId}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${accessToken}` },
+      token: accessToken,
     })
     const data = await res.json() as { error?: string }
     if (!res.ok) throw new Error(data.error || 'Unbind failed')
@@ -112,8 +108,8 @@ export function useAgentWallets(accessToken: string | null) {
     if (!accessToken) return
     setPaymentsLoading(true)
     try {
-      const res = await fetch(`${GATEWAY_URL}/api/v1/billing/agent-wallets/payments`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+      const res = await gatewayFetchAuthed('/api/v1/billing/agent-wallets/payments', {
+        token: accessToken,
       })
       const data = await res.json() as { payments?: AgentPaymentRow[]; error?: string }
       if (!res.ok) throw new Error(data.error || 'Failed to load payments')

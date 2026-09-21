@@ -8,7 +8,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { CalendarClock, Plus, Trash2, Play, Pause, Loader2, RefreshCw, AlertCircle, ChevronDown, ChevronUp, Clock } from 'lucide-react'
 import { useAccount } from 'wagmi'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
-import { GATEWAY_URL_OPTIONAL as GATEWAY } from '@/lib/gateway'
+import { GATEWAY_URL_OPTIONAL as GATEWAY, gatewayFetchAuthed } from '@/lib/gateway'
 import { useSchedules, type ScheduleRow } from '@/hooks/user/useSchedules'
 import ScheduleForm, { type ScheduleSubmitParams } from '@/components/agent-panel/ScheduleForm'
 import { formatDateTime } from '@/lib/format'
@@ -62,7 +62,7 @@ export default function SchedulesPage() {
     setRunsOpen(id)
     setRunsLoading(id)
     try {
-      const r = await fetch(`${GATEWAY}/api/v1/schedules/${id}/runs`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      const r = await gatewayFetchAuthed(`/api/v1/schedules/${id}/runs`, { token: accessToken })
       const d = await r.json()
       if (!r.ok) throw new Error(d.error || t('userSchedules.loadFailed'))
       setRuns(prev => ({ ...prev, [id]: d.runs || [] }))

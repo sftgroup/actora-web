@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { Address, WalletClient } from 'viem'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 
 export interface TenantPlanOption {
   id: string
@@ -64,9 +64,8 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
   const loadPlans = useCallback(async () => {
     if (!accessToken) return
     try {
-      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` }
       const [plansRes, infoRes] = await Promise.all([
-        fetch(`${GATEWAY_URL}/api/v1/tenant/plans`, { headers }),
+        gatewayFetchAuthed('/api/v1/tenant/plans', { token: accessToken }),
         fetch(`${GATEWAY_URL}/api/v1/payments/info`),
       ])
       const plansData = await plansRes.json() as { plans?: TenantPlanOption[] }
@@ -106,17 +105,16 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
             chain: undefined,
             account: walletClient.account!,
           })
-      const res = await fetch(`${GATEWAY_URL}/api/v1/payments`, {
+      const res = await gatewayFetchAuthed('/api/v1/payments', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           method: 'x402',
           purpose: 'tenant-plan',
           tenantPlanId: plan.id,
           subscriber,
           txHash: hash,
           chain: x402Chain,
-        }),
+        },
       })
       const data = await res.json() as { error?: string; planSlug?: string }
       if (!res.ok) throw new Error(data.error || 'Purchase failed')

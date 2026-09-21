@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { BarChart3, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { gatewayFetchAuthed } from '@/lib/gateway'
 
 interface UsageSummary {
   key_source: string
@@ -33,9 +33,7 @@ export function UsageStatsCard({ accessToken }: { accessToken: string }) {
 
   useEffect(() => {
     let cancelled = false
-    fetch(`${GATEWAY_URL}/api/v1/tenant/usage?days=30`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    })
+    gatewayFetchAuthed('/api/v1/tenant/usage?days=30', { token: accessToken })
       .then(r => r.json())
       .then((d: { summary?: UsageSummary[]; timeline?: TimelinePoint[] }) => {
         if (cancelled) return

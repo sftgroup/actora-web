@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { Address, WalletClient } from 'viem'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 
 export interface TokenPackSpec {
   id: string
@@ -65,9 +65,8 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
   const load = useCallback(async () => {
     if (!accessToken) return
     try {
-      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` }
       const [packsRes, infoRes] = await Promise.all([
-        fetch(`${GATEWAY_URL}/api/v1/billing/token-packs`, { headers }),
+        gatewayFetchAuthed('/api/v1/billing/token-packs', { token: accessToken }),
         fetch(`${GATEWAY_URL}/api/v1/payments/info`),
       ])
       const data = await packsRes.json() as TokenPacksResponse
@@ -110,17 +109,16 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
             chain: undefined,
             account: walletClient.account!,
           })
-      const res = await fetch(`${GATEWAY_URL}/api/v1/payments`, {
+      const res = await gatewayFetchAuthed('/api/v1/payments', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           method: 'x402',
           purpose: 'token-pack',
           packId: pack.id,
           subscriber,
           txHash: hash,
           chain: x402Chain,
-        }),
+        },
       })
       const data = await res.json() as { error?: string; packId?: string; tokens?: number }
       if (!res.ok) throw new Error(data.error || 'Purchase failed')
