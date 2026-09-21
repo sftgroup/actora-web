@@ -20,4 +20,6 @@ export function randomBytes(size: number): Uint8Array {
   return buf
 }
 
-export default { randomBytes }
+const cryptoShim = { randomBytes }
+
+export default cryptoShim

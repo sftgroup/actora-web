@@ -97,7 +97,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       throw new Error(body?.error || t('studioContext.planCreateFailed'))
     }
     return { agentId }
-  }, [isConnected, address, isGatewayAuth, accessToken, form])
+  }, [isConnected, address, isGatewayAuth, accessToken, form, t])
 
   const publish = useCallback(async () => {
     console.log('[Studio] publish() called, isConnected:', isConnected, 'form.name:', form.name, 'method:', form.publishMethod)
@@ -206,7 +206,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     } catch (e: any) {
       setError(e.message || t('studioContext.publishFailed'))
     } finally { setPublishing(false) }
-  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral])
+  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, t])
 
   return (
     <StudioCtx.Provider value={{

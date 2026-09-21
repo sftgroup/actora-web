@@ -4,7 +4,7 @@
 // v2 合约无 updatePlan/deactivatePlan 能力 → 只保留创建计划流程。
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccount } from 'wagmi'
 import {
@@ -76,18 +76,31 @@ export function SubscriptionManager() {
 
   const { userAgents } = useAgentRegistry(chain)
 
+  // 取数函数用 useCallback 稳定引用：getAgentPlans / getAgentSubscriptionStats 在 hook 内已是 useCallback 稳定值，
+  // 依赖仅收敛为 selectedAgentId / chain 等原始值，列入 effect 依赖不会因取数 setState 自激循环。
+  const loadData = useCallback(async () => {
+    try {
+      if (selectedAgentId) {
+        await getAgentPlans(selectedAgentId, chain)
+        await getAgentSubscriptionStats(selectedAgentId, chain)
+      }
+    } catch (error) {
+      console.error('Failed to load data:', error)
+    }
+  }, [selectedAgentId, chain, getAgentPlans, getAgentSubscriptionStats])
+
   // 切链：重置已选 agent 与表单（agent id 是链内自增的，跨链无意义）
   useEffect(() => {
     setSelectedAgentId(null)
     setFormData(prev => ({ ...prev, token: ZERO_ADDRESS }))
     resetState()
-  }, [chain])
+  }, [chain, resetState])
 
   useEffect(() => {
     if (selectedAgentId) {
       loadData()
     }
-  }, [selectedAgentId])
+  }, [selectedAgentId, loadData])
 
   useEffect(() => {
     if (isConfirmed && selectedAgentId) {
@@ -106,7 +119,7 @@ export function SubscriptionManager() {
         })
       }
     }
-  }, [isConfirmed, selectedAgentId, resetState, showPlanForm])
+  }, [isConfirmed, selectedAgentId, loadData, resetState, showPlanForm])
 
   useEffect(() => {
     if (formData.name && formData.description && formData.price > 0 && formData.maxUsage > 0) {
@@ -114,18 +127,7 @@ export function SubscriptionManager() {
     } else {
       setValidation({ isValid: true, message: '' })
     }
-  }, [formData.name, formData.description, formData.price, formData.maxUsage])
-
-  const loadData = async () => {
-    try {
-      if (selectedAgentId) {
-        await getAgentPlans(selectedAgentId, chain)
-        await getAgentSubscriptionStats(selectedAgentId, chain)
-      }
-    } catch (error) {
-      console.error('Failed to load data:', error)
-    }
-  }
+  }, [formData])
 
   const handleSubmitPlan = async (e: React.FormEvent) => {
     e.preventDefault()

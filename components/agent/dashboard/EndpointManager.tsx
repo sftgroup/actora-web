@@ -3,7 +3,7 @@
 // 纯逻辑拆至 endpoint-utils / endpoint-status
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccount } from 'wagmi'
 import {
@@ -71,38 +71,28 @@ export function EndpointManager() {
 
   const { userAgents, refetchAgents } = useAgentRegistry()
 
-  useEffect(() => {
-    if (selectedAgentId) {
-      loadEndpoints(selectedAgentId)
+  // useMultiEndpoint 的 getAgentEndpoints / getAgentEndpointStats 内部依赖 agentEndpoints / endpointStats 状态，
+  // 每次取数 setState 后二者身份都会变化；若直接列入下方 useCallback 依赖，会让 effect 随 loadEndpoints 变化
+  // 再次取数 → 自激循环。故用 ref 保存其最新引用，使 loadEndpoints 保持稳定身份（语义不变，仍调用最新实现）。
+  const getAgentEndpointsRef = useRef(getAgentEndpoints)
+  const getAgentEndpointStatsRef = useRef(getAgentEndpointStats)
+  getAgentEndpointsRef.current = getAgentEndpoints
+  getAgentEndpointStatsRef.current = getAgentEndpointStats
+
+  const loadEndpoints = useCallback(async (agentId: number) => {
+    try {
+      await Promise.all([
+        getAgentEndpointsRef.current(agentId),
+        getAgentEndpointStatsRef.current(agentId)
+      ])
+    } catch (error) {
+      console.error('Failed to load endpoints:', error)
     }
-  }, [selectedAgentId])
+  }, [])
 
-  useEffect(() => {
-    if (isConfirmed && selectedAgentId) {
-      loadEndpoints(selectedAgentId)
-      resetState()
-
-      if (showForm) {
-        setShowForm(false)
-        setEditingEndpoint(null)
-        setFormData({
-          name: '',
-          endpointType: 'API',
-          protocol: 'HTTP',
-          url: '',
-          description: ''
-        })
-      }
-    }
-  }, [isConfirmed, selectedAgentId, resetState, showForm])
-
-  useEffect(() => {
-    if (agentEndpoints && agentEndpoints.length > 0) {
-      updateEndpointStatuses()
-    }
-  }, [agentEndpoints])
-
-  const updateEndpointStatuses = async () => {
+  // updateEndpointStatuses 依赖 agentEndpoints / testResults；其内部只 setEndpointStatuses，
+  // 不会反过来改动这两个依赖，故列入 effect 依赖后不会自激循环。
+  const updateEndpointStatuses = useCallback(async () => {
     const newStatuses: Record<number, string> = {}
 
     for (const endpoint of agentEndpoints) {
@@ -129,7 +119,38 @@ export function EndpointManager() {
     }
 
     setEndpointStatuses(newStatuses)
-  }
+  }, [agentEndpoints, testResults])
+
+  useEffect(() => {
+    if (selectedAgentId) {
+      loadEndpoints(selectedAgentId)
+    }
+  }, [selectedAgentId, loadEndpoints])
+
+  useEffect(() => {
+    if (isConfirmed && selectedAgentId) {
+      loadEndpoints(selectedAgentId)
+      resetState()
+
+      if (showForm) {
+        setShowForm(false)
+        setEditingEndpoint(null)
+        setFormData({
+          name: '',
+          endpointType: 'API',
+          protocol: 'HTTP',
+          url: '',
+          description: ''
+        })
+      }
+    }
+  }, [isConfirmed, selectedAgentId, loadEndpoints, resetState, showForm])
+
+  useEffect(() => {
+    if (agentEndpoints && agentEndpoints.length > 0) {
+      updateEndpointStatuses()
+    }
+  }, [agentEndpoints, updateEndpointStatuses])
 
   useEffect(() => {
     if (formData.name && formData.url) {
@@ -137,18 +158,7 @@ export function EndpointManager() {
     } else {
       setValidation({ isValid: true, message: '' })
     }
-  }, [formData.name, formData.url, formData.endpointType, formData.protocol])
-
-  const loadEndpoints = async (agentId: number) => {
-    try {
-      await Promise.all([
-        getAgentEndpoints(agentId),
-        getAgentEndpointStats(agentId)
-      ])
-    } catch (error) {
-      console.error('Failed to load endpoints:', error)
-    }
-  }
+  }, [formData])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

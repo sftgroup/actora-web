@@ -62,7 +62,7 @@ export function usePaymentGateway(): UsePaymentGatewayReturn {
   const resetState = useCallback((): void => {
     writes.resetAll()
     setError(null)
-  }, [writes.resetAll])
+  }, [writes])
 
   return {
     // 支付操作

@@ -1,7 +1,7 @@
 // Integration Partners Tab (R11: multi-caller access config) — split from app/admin/page.tsx, R7
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link2, Edit, Plus, Loader2, Key, Check, Copy, Trash2, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GATEWAY } from './shared'
@@ -16,7 +16,7 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
   const [revealedKey, setRevealedKey] = useState<{ slug: string; key: string } | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const fetchItems = async () => {
+  const fetchItems = useCallback(async () => {
     setLoading(true)
     try {
       const r = await fetch(`${GATEWAY}/api/v1/admin/integrations`, { headers })
@@ -24,8 +24,8 @@ export default function IntegrationsTab({ headers }: { headers: Record<string, s
       setItems(d.integrations || [])
     } catch (e) { /* */ }
     finally { setLoading(false) }
-  }
-  useEffect(() => { fetchItems() }, [])
+  }, [headers])
+  useEffect(() => { fetchItems() }, [fetchItems])
 
   const submit = async (method: 'POST' | 'PATCH', id?: string) => {
     setBusy(true)

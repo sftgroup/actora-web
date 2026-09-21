@@ -19,6 +19,7 @@ import {
   resolvePayTokenMeta,
 } from '@/lib/contract-addresses'
 import { AutoRenewCard } from '@/components/user/AutoRenewCard'
+import { fetchFiatAvailable } from '@/lib/payment-rails'
 import {
   useSubscriptionDetail,
   useUserSubscriptions,
@@ -83,8 +84,17 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   // 在该 agent 的计划集合里反查派生。派生失败（计划已下架 / 索引未同步）就置 null，
   // 续费与自动续订入口都不渲染 —— 不能拿 planId=0 去猜。
   const [planId, setPlanId] = useState<number | null>(null)
+  // fiat（Stripe 卡支付）是否已在网关开通：未开通则置灰入口并提示「未开通」，
+  // 不再让用户走到 checkout 才拿到 503（探测失败按未开通处理，见 lib/payment-rails）。
+  const [fiatAvailable, setFiatAvailable] = useState(false)
 
-  useEffect(() => { if (subscriptionId && isConnected) refetch?.() }, [subscriptionId, isConnected])
+  useEffect(() => {
+    let alive = true
+    fetchFiatAvailable().then((ok) => { if (alive) setFiatAvailable(ok) })
+    return () => { alive = false }
+  }, [])
+
+  useEffect(() => { if (subscriptionId && isConnected) refetch?.() }, [subscriptionId, isConnected, refetch])
 
   // 反查 planId（按链 + period + 实付价，见 resolvePlanIdForSubscription）
   useEffect(() => {
@@ -97,7 +107,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
       amountPaid: subscription.currentUsage ?? BigInt(0),
     }).then((id: number | null) => { if (!cancelled) setPlanId(id) })
     return () => { cancelled = true }
-  }, [chain, subscription?.subscriptionId, subscription?.agentId, subscription?.period, subscription?.currentUsage])
+  }, [chain, subscription])
 
   // 加载计划价格（自动续订的 session 限额需要）
   useEffect(() => {
@@ -110,7 +120,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         }
       })
       .catch(() => {})
-  }, [planId, chain])
+  }, [planId, chain, getPlanDetails])
 
   if (!isConnected) {
     return <div className="max-w-4xl mx-auto text-center py-20"><AlertCircle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" /><h2 className="heading-md mb-3">{t('common.connectWallet')}</h2><p className="body text-text-muted">{t('userSubscriptionDetail.connectDesc')}</p></div>
@@ -220,14 +230,19 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
                 { id: 'chain', label: t('userSubscriptionDetail.methodWallet'), icon: Wallet, hint: t('userSubscriptionDetail.methodWalletHint') },
                 { id: 'fiat', label: t('userSubscriptionDetail.methodCard'), icon: CreditCard, hint: t('userSubscriptionDetail.methodCardHint') },
                 { id: 'x402', label: 'x402', icon: Zap, hint: t('userSubscriptionDetail.methodX402Hint') },
-              ] as const).map(m => (
-                <button key={m.id} onClick={() => setPayMethod(m.id)}
-                  className={`p-3 rounded-xl border text-left transition-colors ${payMethod === m.id ? 'border-accent-purple bg-accent-purple/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
-                  <m.icon className={`w-4 h-4 mb-1.5 ${payMethod === m.id ? 'text-accent-purple' : 'text-text-muted'}`} />
-                  <div className="text-sm font-medium">{m.label}</div>
-                  <div className="text-xs text-text-muted mt-0.5">{m.hint}</div>
-                </button>
-              ))}
+              ] as const).map(m => {
+                // 未开通的卡支付：置灰且不可选，提示「未开通」而不是支付描述。
+                const disabled = m.id === 'fiat' && !fiatAvailable
+                const selected = !disabled && payMethod === m.id
+                return (
+                  <button key={m.id} onClick={() => setPayMethod(m.id)} disabled={disabled}
+                    className={`p-3 rounded-xl border text-left transition-colors ${disabled ? 'border-white/5 bg-white/3 opacity-50 cursor-not-allowed' : selected ? 'border-accent-purple bg-accent-purple/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
+                    <m.icon className={`w-4 h-4 mb-1.5 ${selected ? 'text-accent-purple' : 'text-text-muted'}`} />
+                    <div className="text-sm font-medium">{m.label}</div>
+                    <div className="text-xs text-text-muted mt-0.5">{disabled ? t('userSubscriptionDetail.methodCardUnavailable') : m.hint}</div>
+                  </button>
+                )
+              })}
             </div>
           </div>
         )}

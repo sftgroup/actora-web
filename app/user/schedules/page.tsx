@@ -67,7 +67,7 @@ export default function SchedulesPage() {
       setRuns(prev => ({ ...prev, [id]: d.runs || [] }))
     } catch (e: any) { setActionError(e.message || t('userSchedules.loadFailed')) }
     finally { setRunsLoading(null) }
-  }, [accessToken, runsOpen])
+  }, [accessToken, runsOpen, t])
 
   if (!isConnected) {
     return (

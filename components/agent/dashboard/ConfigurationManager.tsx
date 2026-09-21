@@ -3,7 +3,7 @@
 // 纯逻辑拆至 configuration-utils
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccount } from 'wagmi'
 import {
@@ -59,18 +59,45 @@ export function ConfigurationManager() {
 
   const { userAgents, refetchAgents } = useAgentRegistry()
 
+  // 取数函数用 useCallback 稳定引用：getAgentConfigs / getConfigKeys 在 hook 内本身是 useCallback 稳定值，
+  // 列入依赖不会因取数后的 setState 改变其身份，因此可安全加入下方 effect 依赖而不会自激循环。
+  const loadConfigs = useCallback(async (agentId: number) => {
+    try {
+      await Promise.all([
+        getAgentConfigs(agentId),
+        getConfigKeys(agentId)
+      ])
+    } catch (error) {
+      console.error('Failed to load configs:', error)
+    }
+  }, [getAgentConfigs, getConfigKeys])
+
+  // 关闭表单只做 setState + 调用稳定的 resetState，依赖仅 resetState，列入 effect 依赖安全。
+  const handleFormClose = useCallback(() => {
+    setShowForm(false)
+    setEditingConfig(null)
+    setFormData({
+      configKey: '',
+      configValue: '',
+      dataType: ConfigDataType.String,
+      description: ''
+    })
+    setValidation({ isValid: true, message: '' })
+    resetState()
+  }, [resetState])
+
   useEffect(() => {
     if (selectedAgentId) {
       loadConfigs(selectedAgentId)
     }
-  }, [selectedAgentId])
+  }, [selectedAgentId, loadConfigs])
 
   useEffect(() => {
     if (isConfirmed && selectedAgentId) {
       loadConfigs(selectedAgentId)
       handleFormClose()
     }
-  }, [isConfirmed, selectedAgentId])
+  }, [isConfirmed, selectedAgentId, loadConfigs, handleFormClose])
 
   useEffect(() => {
     if (successMessage) {
@@ -87,18 +114,7 @@ export function ConfigurationManager() {
     } else {
       setValidation({ isValid: true, message: '' })
     }
-  }, [formData.configKey, formData.configValue, formData.dataType])
-
-  const loadConfigs = async (agentId: number) => {
-    try {
-      await Promise.all([
-        getAgentConfigs(agentId),
-        getConfigKeys(agentId)
-      ])
-    } catch (error) {
-      console.error('Failed to load configs:', error)
-    }
-  }
+  }, [formData, validateConfigValue])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -171,19 +187,6 @@ export function ConfigurationManager() {
     } catch (error) {
       console.error('Failed to delete config:', error)
     }
-  }
-
-  const handleFormClose = () => {
-    setShowForm(false)
-    setEditingConfig(null)
-    setFormData({
-      configKey: '',
-      configValue: '',
-      dataType: ConfigDataType.String,
-      description: ''
-    })
-    setValidation({ isValid: true, message: '' })
-    resetState()
   }
 
   const applyExample = (example: { key: string; value: string; type: ConfigDataType; description: string; example: string }) => {

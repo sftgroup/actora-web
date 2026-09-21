@@ -1,7 +1,7 @@
 // Platform Keys Tab (split from app/admin/page.tsx, R7)
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Plus, Trash2, Loader2, Edit } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GATEWAY } from './shared'
@@ -14,7 +14,7 @@ export default function PlatformKeysTab({ headers }: { headers: Record<string, s
   const [editing, setEditing] = useState<any | null>(null)
   const [form, setForm] = useState({ provider: 'deepseek', endpoint: 'https://api.deepseek.com/v1', api_key: '', models: '', plan_slugs: 'pro,enterprise', weight: '1', is_active: true })
 
-  const fetchKeys = async () => {
+  const fetchKeys = useCallback(async () => {
     setLoading(true)
     try {
       const r = await fetch(`${GATEWAY}/api/v1/admin/platform-keys`, { headers })
@@ -22,8 +22,8 @@ export default function PlatformKeysTab({ headers }: { headers: Record<string, s
       setKeys(d.keys || [])
     } catch (e) { /* */ }
     finally { setLoading(false) }
-  }
-  useEffect(() => { fetchKeys() }, [])
+  }, [headers])
+  useEffect(() => { fetchKeys() }, [fetchKeys])
 
   const submit = async (payload: any, method: 'POST' | 'PATCH', id?: string) => {
     setAdding(true)

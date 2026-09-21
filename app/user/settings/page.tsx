@@ -329,7 +329,7 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
     } finally {
       setLoading(false)
     }
-  }, [gatewayUrl, accessToken])
+  }, [gatewayUrl, accessToken, t])
 
   useEffect(() => {
     if (accessToken && !apiKey) fetchApiKey()

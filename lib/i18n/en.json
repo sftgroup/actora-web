@@ -1570,6 +1570,7 @@
     "failed": "Failed: {{message}}",
     "methodCard": "Stripe (fiat)",
     "methodCardHint": "Pay with a credit card via Stripe",
+    "methodCardUnavailable": "Not enabled",
     "methodWallet": "On-chain OXA / ERC20",
     "methodWalletHint": "Pay from your connected wallet",
     "methodX402Hint": "Native token",

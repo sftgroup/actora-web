@@ -1,7 +1,7 @@
 // B-end Applications Tab — split from app/admin/page.tsx, R7
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { RefreshCw, Loader2, Copy, X, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GATEWAY } from './shared'
@@ -14,7 +14,7 @@ export default function ApplicationsTab({ headers }: { headers: Record<string, s
   const [note, setNote] = useState<Record<string, string>>({})
   const [issuedKey, setIssuedKey] = useState<{ id: string; key: string; slug: string } | null>(null)
 
-  const fetchApps = async () => {
+  const fetchApps = useCallback(async () => {
     setLoading(true)
     try {
       const r = await fetch(`${GATEWAY}/api/v1/admin/applications`, { headers })
@@ -22,8 +22,8 @@ export default function ApplicationsTab({ headers }: { headers: Record<string, s
       setApps(d.applications || [])
     } catch (e) { /* */ }
     finally { setLoading(false) }
-  }
-  useEffect(() => { fetchApps() }, [])
+  }, [headers])
+  useEffect(() => { fetchApps() }, [fetchApps])
 
   const decide = async (id: string, decision: 'approved' | 'rejected') => {
     setBusy(id)

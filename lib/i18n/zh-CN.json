@@ -1177,6 +1177,7 @@
     "failed": "失败：{{message}}",
     "methodCard": "Stripe（法币）",
     "methodCardHint": "通过 Stripe 信用卡支付",
+    "methodCardUnavailable": "未开通",
     "methodWallet": "链上 OXA / ERC20",
     "methodWalletHint": "从你的连接钱包支付",
     "methodX402Hint": "原生代币",

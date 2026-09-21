@@ -163,6 +163,18 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
     }
   }, [registryPublicClient, registryAddress])
 
+  // bytes 到字符串转换工具函数
+  // 说明：getMetadata 会在依赖数组中引用它，故需定义在其之前
+  // （useCallback 依赖数组为同步求值，否则触发 TDZ）。
+  const bytesToString = useCallback((bytes: `0x${string}`): string => {
+    try {
+      return Buffer.from(bytes.slice(2), 'hex').toString('utf8')
+    } catch (err) {
+      console.error('Error converting bytes to string:', err)
+      return ''
+    }
+  }, [])
+
   // 获取元数据
   const getMetadata = useCallback(async (agentId: number, key: string): Promise<string> => {
     try {
@@ -194,7 +206,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Get metadata error:', err)
       return ''
     }
-  }, [registryPublicClient, registryAddress])
+  }, [registryPublicClient, registryAddress, bytesToString])
 
   // 错误处理 Effect
   useEffect(() => {
@@ -253,16 +265,6 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
     }
   }, [])
 
-  // bytes 到字符串转换工具函数
-  const bytesToString = useCallback((bytes: `0x${string}`): string => {
-    try {
-      return Buffer.from(bytes.slice(2), 'hex').toString('utf8')
-    } catch (err) {
-      console.error('Error converting bytes to string:', err)
-      return ''
-    }
-  }, [])
-
   // 注册函数 - 无参数版本
   const registerAgent = useCallback(async (): Promise<`0x${string}` | undefined> => {
     try {
@@ -287,7 +289,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Register agent error:', err)
       return undefined
     }
-  }, [isConnected, address, registerWithoutURIAsync])
+  }, [isConnected, address, registerWithoutURIAsync, setTransactionHash])
 
   // 注册函数 - 带 tokenURI 版本
   const registerAgentWithTokenURI = useCallback(async (tokenURI: string): Promise<`0x${string}` | undefined> => {
@@ -318,7 +320,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Register agent with tokenURI error:', err)
       return undefined
     }
-  }, [isConnected, address, registerWithURIAsync])
+  }, [isConnected, address, registerWithURIAsync, setTransactionHash])
 
   // 注册函数 - 带元数据版本
   const registerAgentWithFullMetadata = useCallback(async (
@@ -365,7 +367,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Register agent with metadata error:', err)
       return undefined
     }
-  }, [isConnected, address, registerWithMetadataAsync, stringToBytes])
+  }, [isConnected, address, registerWithMetadataAsync, stringToBytes, setTransactionHash])
 
   // 设置元数据
   const setMetadata = useCallback(async (
@@ -405,7 +407,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Set metadata error:', err)
       return undefined
     }
-  }, [isConnected, address, setMetadataAsync, stringToBytes])
+  }, [isConnected, address, setMetadataAsync, stringToBytes, setTransactionHash])
 
   // 重新获取用户 Agents
   const refetchAgents = useCallback(async (): Promise<void> => {
@@ -433,7 +435,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
     resetRegisterWithURI()
     resetRegisterWithMetadata()
     resetSetMetadata()
-  }, [resetRegisterWithoutURI, resetRegisterWithURI, resetRegisterWithMetadata, resetSetMetadata])
+  }, [resetRegisterWithoutURI, resetRegisterWithURI, resetRegisterWithMetadata, resetSetMetadata, setTransactionHash])
 
   // 组合状态
   const isRegistering = isRegisteringWithoutURI || isRegisteringWithURI || isRegisteringWithMetadata

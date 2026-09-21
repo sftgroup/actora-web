@@ -1,7 +1,7 @@
 // Payment / Merchant Status Tab + Channel Admin (split from app/admin/page.tsx, R7)
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, Loader2, Coins, Plus, Eye, Trash2 } from 'lucide-react'
 import { GATEWAY, fmtWei, StatusDot } from './shared'
@@ -11,12 +11,12 @@ export default function PaymentsTab({ headers }: { headers: Record<string, strin
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchData = () => {
+  const fetchData = useCallback(() => {
     setLoading(true)
     globalThis.fetch(`${GATEWAY}/api/v1/admin/payments`, { headers })
       .then(r => r.json()).then(setData).catch(() => { }).finally(() => setLoading(false))
-  }
-  useEffect(() => { fetchData() }, [])
+  }, [headers])
+  useEffect(() => { fetchData() }, [fetchData])
   if (loading) return <Loader2 className="w-6 h-6 animate-spin mx-auto text-text-muted" />
 
   const st = data?.stripe || {}
@@ -75,7 +75,7 @@ function ChannelAdmin({ headers }: { headers: Record<string, string> }) {
   const [detail, setDetail] = useState<any | null>(null)
   const [settleTx, setSettleTx] = useState('')
 
-  const fetchChannels = async () => {
+  const fetchChannels = useCallback(async () => {
     setLoading(true)
     try {
       const r = await fetch(`${GATEWAY}/api/v1/admin/payments`, { headers })
@@ -83,8 +83,8 @@ function ChannelAdmin({ headers }: { headers: Record<string, string> }) {
       setChannels(d.channels || [])
     } catch (e) { /* */ }
     finally { setLoading(false) }
-  }
-  useEffect(() => { fetchChannels() }, [])
+  }, [headers])
+  useEffect(() => { fetchChannels() }, [fetchChannels])
 
   const createChannel = async () => {
     if (!form.id.trim() || !form.name.trim()) return

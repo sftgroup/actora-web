@@ -2,11 +2,13 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAccount } from 'wagmi'
+import { formatUnits } from 'viem'
 import { useSubscriptionDetail, useUserSubscriptions } from '@/hooks/user/useUserSubscriptions'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
+import { parseSubscriptionChain, resolvePayTokenMeta } from '@/lib/contract-addresses'
 import { CreditCard, AlertCircle, CheckCircle, Clock, ArrowLeft, Sparkles, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import Link from 'next/link'
@@ -25,10 +27,14 @@ export default function RenewPage() {
 
 function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId: number; isConnected: boolean; router: any }) {
   const { t } = useTranslation()
+  const searchParams = useSearchParams()
+  // 多链：?chain=bsc → 详情 / 续费都按订阅所在链路由（与详情页同口径）。
+  // subscriptionId 只在链内唯一，不带链会读到 OxaChain 上的同号订阅。
+  const chain = parseSubscriptionChain(searchParams?.get('chain'))
   // hook 必须无条件调用（rules-of-hooks）。此前用 require() 取 hook + 三元短路调用，
   // 既触发 lint error，又让 hook 调用顺序在渲染间漂移。
-  const { data: subscription, isLoading } = useSubscriptionDetail(subscriptionId)
-  const { agents: allAgents } = useAgentRegistry(100)
+  const { data: subscription, isLoading } = useSubscriptionDetail(subscriptionId, chain)
+  const { agents: allAgents } = useAgentRegistry(100, 1, chain)
   const { processPayment } = useUserSubscriptions()
 
   const agent = allAgents?.find((a: any) => a.id === Number(subscription?.agentId))
@@ -43,13 +49,16 @@ function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId:
 
   // v3 `Subscription` 结构体无 `price` 字段 —— 旧代码读的是不存在的属性（恒为 undefined ⇒ 页面恒显示 0）。
   // 计划一经创建不可变（合约只有 createPlan），订阅的实付金额即当时的计划价格，故取 `totalPaid`。
-  // 注：本页仍未读 `?chain=`、也未按 payToken 精度换算（USDC 等 6 位计划的显示精度问题见 CHANGELOG 已知限制）。
-  const price = subscription?.totalPaid ? Number(subscription.totalPaid) / 1e18 : 0
+  // 计价币精度取自链上 `payToken`（USDC/USDT 6 位、原生币 18 位），不再硬编码 /1e18 + ETH。
+  const payMeta = resolvePayTokenMeta(subscription?.payToken, chain)
+  const priceDecimals = payMeta?.decimals ?? 18
+  const priceSymbol = payMeta?.symbol ?? 'OXA'
+  const price = subscription?.totalPaid ? formatUnits(subscription.totalPaid, priceDecimals) : '0'
   const endDate = subscription?.endDate ? new Date(Number(subscription.endDate) * 1000) : null
 
   const handleRenew = async () => {
     setIsProcessing(true); setError(null)
-    try { await processPayment(subscriptionId); setSuccess(true); setTimeout(() => router.push('/user/dashboard'), 2000) }
+    try { await processPayment(subscriptionId, undefined, chain); setSuccess(true); setTimeout(() => router.push('/user/dashboard'), 2000) }
     catch (e: any) { setError(e.message || t('userRenew.renewalFailed')) }
     finally { setIsProcessing(false) }
   }
@@ -69,7 +78,7 @@ function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId:
         {endDate && <p className="text-sm text-text-muted mb-6">{t('userRenew.expires', { date: endDate.toLocaleDateString() })}</p>}
 
         <div className="p-5 rounded-xl bg-white/3 border border-white/5 mb-6">
-          <div className="text-3xl font-bold mb-1">{price} ETH</div>
+          <div className="text-3xl font-bold mb-1">{price} {priceSymbol}</div>
           <div className="text-xs text-text-muted">{t('userRenew.priceLabel')}</div>
         </div>
 

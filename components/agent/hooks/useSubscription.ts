@@ -249,7 +249,7 @@ export function useSubscription(): UseSubscriptionReturn {
       return result.txHash
     } catch(e) { setError(e as Error); return undefined }
     finally { setIsSubbing(false) }
-  }, [isConnected,address,managerForChain,publicForChain,approveAsync])
+  }, [isConnected,address,managerForChain,publicForChain,approveAsync,setTxHash])
 
   const releaseFunds = useCallback(async (sid:number) => {
     if (!address) throw new Error('Wallet not connected')
@@ -257,7 +257,7 @@ export function useSubscription(): UseSubscriptionReturn {
       const h = await releaseAsync({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'releaseFunds', args:[BigInt(sid)] })
       setTxHash(h); return h
     } catch(e) { setError(e as Error); return undefined }
-  }, [address,releaseAsync])
+  }, [address,releaseAsync,setTxHash])
 
   const cancelSubscription = useCallback(async (sid:number) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
@@ -266,7 +266,7 @@ export function useSubscription(): UseSubscriptionReturn {
       const h = await cancelAsync({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'cancelSubscription', args:[BigInt(sid)] })
       setTxHash(h); return h
     } catch(e) { setError(e as Error); return undefined }
-  }, [isConnected,address,cancelAsync])
+  }, [isConnected,address,cancelAsync,setTxHash])
 
   // ── Create plan (v2 signature) ──────────────────────────────────────────
   // payToken 由调用方传入：ZERO_ADDRESS（原生币）或白名单稳定币地址
@@ -287,7 +287,7 @@ export function useSubscription(): UseSubscriptionReturn {
       const h = await createAsync({ address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan', args:[BigInt(agentId),BigInt(price),periodStr,payToken,BigInt(0)] })
       setTxHash(h); return h
     } catch(e) { setError(e as Error); return undefined }
-  }, [isConnected,address,createAsync])
+  }, [isConnected,address,createAsync,setTxHash])
 
   // ── Queries ─────────────────────────────────────────────────────────────
   // getPlan via SDK — correct struct (tuple components) decoding, same fix
@@ -382,7 +382,7 @@ export function useSubscription(): UseSubscriptionReturn {
   }, [getSubscriptionDetail])
 
   const refetchData = useCallback(async () => {}, [])
-  const resetState = useCallback(() => { setError(null); setTxHash(undefined) }, [])
+  const resetState = useCallback(() => { setError(null); setTxHash(undefined) }, [setTxHash])
 
   return {
     createSubscriptionPlan,

@@ -64,7 +64,7 @@ export default function SkillsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [gatewayUrl, category])
+  }, [category])
 
   useEffect(() => { fetchSkills() }, [fetchSkills])
 
@@ -82,7 +82,7 @@ export default function SkillsPage() {
       }
     } catch { /* ignore */ }
     finally { setLoadingMySkills(false) }
-  }, [gatewayUrl, isAuthenticated, context])
+  }, [isAuthenticated, context])
 
   useEffect(() => {
     if (showMySkills) fetchMySkills()

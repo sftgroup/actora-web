@@ -47,7 +47,8 @@ export function usePaymentGatewayReads(opts: { isConfirmed: boolean }): PaymentG
   const { data: blockNumber } = useBlockNumber({ watch: true })
   const publicClient = usePublicClient()
 
-  const [forceRefresh, setForceRefresh] = useState<number>(0)
+  // forceRefresh 仅用于通过 setState 触发一次重渲染，不参与 memo 计算，故不作为 useMemo 依赖
+  const [, setForceRefresh] = useState<number>(0)
 
   // 获取所有 Agent 的支付记录（publicClient 直接调用）
   const [agentPayments, setAgentPayments] = useState<Payment[]>([])
@@ -289,17 +290,17 @@ export function usePaymentGatewayReads(opts: { isConfirmed: boolean }): PaymentG
   // 实时数据
   const clientPayments = useMemo(() =>
     (clientPaymentsData as Payment[]) || [],
-    [clientPaymentsData, forceRefresh]
+    [clientPaymentsData]
   )
 
   const agentEarnings = useMemo(() =>
     agentEarningsData ? Number(agentEarningsData) : 0,
-    [agentEarningsData, forceRefresh]
+    [agentEarningsData]
   )
 
   const totalPaymentCount = useMemo(() =>
     totalPaymentCountData ? Number(totalPaymentCountData) : 0,
-    [totalPaymentCountData, forceRefresh]
+    [totalPaymentCountData]
   )
 
   return {

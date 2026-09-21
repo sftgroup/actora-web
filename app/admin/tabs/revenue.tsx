@@ -1,7 +1,7 @@
 // Revenue Tab (split from app/admin/page.tsx, R7)
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, Loader2 } from 'lucide-react'
 import { GATEWAY, fmtWei, fmtCents } from './shared'
@@ -11,12 +11,12 @@ export default function RevenueTab({ headers }: { headers: Record<string, string
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchData = () => {
+  const fetchData = useCallback(() => {
     setLoading(true)
     globalThis.fetch(`${GATEWAY}/api/v1/admin/revenue`, { headers })
       .then(r => r.json()).then(setData).catch(() => { }).finally(() => setLoading(false))
-  }
-  useEffect(() => { fetchData() }, [])
+  }, [headers])
+  useEffect(() => { fetchData() }, [fetchData])
   if (loading) return <Loader2 className="w-6 h-6 animate-spin mx-auto text-text-muted" />
 
   const oc = data?.onChain || {}

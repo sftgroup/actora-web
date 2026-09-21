@@ -130,13 +130,6 @@ export function useConfiguration(): UseConfigurationReturn {
   // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
   const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
-  // 修复：在交易确认后手动刷新数据，而不是依赖自动刷新
-  useEffect(() => {
-    if (isConfirmed && currentAgentId) {
-      refetchData(currentAgentId)
-    }
-  }, [isConfirmed, currentAgentId])
-
   // 错误处理 Effect
   useEffect(() => {
     const currentError = setConfigError || setConfigsBulkError || removeConfigError
@@ -257,7 +250,7 @@ export function useConfiguration(): UseConfigurationReturn {
       console.error('Set config error:', err)
       return undefined
     }
-  }, [isConnected, address, setConfigAsync, validateConfigValue, getSupportedDataTypes])
+  }, [isConnected, address, setConfigAsync, validateConfigValue, getSupportedDataTypes, setTransactionHash])
 
   // 批量设置配置
   const setConfigsBulk = useCallback(async (
@@ -334,7 +327,7 @@ export function useConfiguration(): UseConfigurationReturn {
       console.error('Set configs bulk error:', err)
       return undefined
     }
-  }, [isConnected, address, setConfigsBulkAsync, validateConfigValue, getSupportedDataTypes])
+  }, [isConnected, address, setConfigsBulkAsync, validateConfigValue, getSupportedDataTypes, setTransactionHash])
 
   // 删除配置
   const removeConfig = useCallback(async (
@@ -372,7 +365,7 @@ export function useConfiguration(): UseConfigurationReturn {
       console.error('Remove config error:', err)
       return undefined
     }
-  }, [isConnected, address, removeConfigAsync])
+  }, [isConnected, address, removeConfigAsync, setTransactionHash])
 
   // 获取配置详情 - 使用 publicClient 手动调用
   const getConfig = useCallback(async (agentId: number, configKey: string): Promise<ConfigEntry | null> => {
@@ -555,6 +548,14 @@ export function useConfiguration(): UseConfigurationReturn {
     }
   }, [getAgentConfigs, getConfigKeys, getConfigCount])
 
+  // 修复：在交易确认后手动刷新数据，而不是依赖自动刷新
+  // 说明：依赖数组含 refetchData，必须定义在其之后（依赖数组为同步求值，否则 TDZ）。
+  useEffect(() => {
+    if (isConfirmed && currentAgentId) {
+      refetchData(currentAgentId)
+    }
+  }, [isConfirmed, currentAgentId, refetchData])
+
   // 重置状态
   const resetState = useCallback((): void => {
     setError(null)
@@ -569,7 +570,8 @@ export function useConfiguration(): UseConfigurationReturn {
   }, [
     resetSetConfig,
     resetSetConfigsBulk,
-    resetRemoveConfig
+    resetRemoveConfig,
+    setTransactionHash
   ])
 
   // 计算状态

@@ -56,7 +56,9 @@ export default function AgentDetailPage() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false)
   const [reviewDone, setReviewDone] = useState(false)
 
-  useEffect(() => { if (agentId) { getAgentPlans(agentId, chain); if (address) getUserSubscriptions() } }, [agentId, address, chain])
+  // getAgentPlans / getUserSubscriptions 来自 useSubscription（内部已 useCallback），
+  // 身份稳定（仅随 publicClient/address 变化），列入依赖不会自激循环。
+  useEffect(() => { if (agentId) { getAgentPlans(agentId, chain); if (address) getUserSubscriptions() } }, [agentId, address, chain, getAgentPlans, getUserSubscriptions])
 
   const handleSubscribe = useCallback(async (planId: number) => {
     if (!isConnected) return
@@ -77,7 +79,7 @@ export default function AgentDetailPage() {
       setTimeout(() => { getAgentPlans(agentId, chain); getUserSubscriptions() }, 2000)
     } catch (e: any) { setSubscribeError(e.message || t('agentDetail.subscriptionFailed')) }
     finally { setTimeout(() => setSubscribingPlanId(null), 2000) }
-  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain])
+  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain, t])
 
   const handleSubmitReview = async () => {
     if (reviewRating < 1) return

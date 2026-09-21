@@ -260,7 +260,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       console.error('❌ Create template error:', err)
       return undefined
     }
-  }, [isConnected, address, createTemplateAsync])
+  }, [isConnected, address, createTemplateAsync, setTransactionHash])
 
   // 更新模板
   const updateTemplate = useCallback(async (
@@ -314,7 +314,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       console.error('❌ Update template error:', err)
       return undefined
     }
-  }, [isConnected, address, updateTemplateAsync])
+  }, [isConnected, address, updateTemplateAsync, setTransactionHash])
 
   // 设置模板激活状态
   const setTemplateActive = useCallback(async (
@@ -347,7 +347,28 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       console.error('❌ Set template active error:', err)
       return undefined
     }
-  }, [isConnected, address, setTemplateActiveAsync])
+  }, [isConnected, address, setTemplateActiveAsync, setTransactionHash])
+
+  // 检查模板是否存在 - 辅助函数
+  // 说明：createAgentFromTemplate / createAgentsFromTemplate 会在依赖数组中引用它，
+  // 故需定义在两者之前（useCallback 依赖数组为同步求值，否则触发 TDZ）。
+  const checkTemplateExists = useCallback(async (templateId: number): Promise<boolean> => {
+    try {
+      if (!publicClient) return false
+      
+      const result = await publicClient.readContract({
+        address: AGENT_FACTORY_ADDRESS,
+        abi: AGENT_FACTORY_ABI,
+        functionName: 'templateExists',
+        args: [BigInt(templateId)],
+      })
+      
+      return result as boolean
+    } catch (err) {
+      console.error('Check template exists error:', err)
+      return false
+    }
+  }, [publicClient])
 
   // 从模板创建单个 Agent - 使用真实合约数据
   const createAgentFromTemplate = useCallback(async (
@@ -386,7 +407,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       console.error('❌ Create agent from template error:', err)
       return undefined
     }
-  }, [isConnected, address, createAgentAsync])
+  }, [isConnected, address, createAgentAsync, checkTemplateExists, setTransactionHash])
 
   // 从模板批量创建 Agents - 使用真实合约数据
   const createAgentsFromTemplate = useCallback(async (
@@ -434,26 +455,7 @@ export function useAgentFactory(): UseAgentFactoryReturn {
       console.error('❌ Create agents from template error:', err)
       return undefined
     }
-  }, [isConnected, address, createAgentsAsync])
-
-  // 检查模板是否存在 - 辅助函数
-  const checkTemplateExists = useCallback(async (templateId: number): Promise<boolean> => {
-    try {
-      if (!publicClient) return false
-      
-      const result = await publicClient.readContract({
-        address: AGENT_FACTORY_ADDRESS,
-        abi: AGENT_FACTORY_ABI,
-        functionName: 'templateExists',
-        args: [BigInt(templateId)],
-      })
-      
-      return result as boolean
-    } catch (err) {
-      console.error('Check template exists error:', err)
-      return false
-    }
-  }, [publicClient])
+  }, [isConnected, address, createAgentsAsync, checkTemplateExists, setTransactionHash])
 
   // 获取单个模板 - 从合约读取真实数据
   const getTemplate = useCallback(async (templateId: number): Promise<AgentTemplate | null> => {
@@ -607,7 +609,8 @@ export function useAgentFactory(): UseAgentFactoryReturn {
     resetUpdateTemplate,
     resetSetTemplateActive,
     resetCreateAgent,
-    resetCreateAgents
+    resetCreateAgents,
+    setTransactionHash
   ])
 
   // 组合状态

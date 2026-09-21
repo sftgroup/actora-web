@@ -310,7 +310,7 @@ export function useReputation(): UseReputationReturn {
       console.error('Give feedback error:', err)
       return undefined
     }
-  }, [isConnected, address, giveFeedbackAsync])
+  }, [isConnected, address, giveFeedbackAsync, setTransactionHash])
 
   // 撤销反馈
   const revokeFeedback = useCallback(async (
@@ -343,7 +343,7 @@ export function useReputation(): UseReputationReturn {
       console.error('Revoke feedback error:', err)
       return undefined
     }
-  }, [isConnected, address, revokeFeedbackAsync])
+  }, [isConnected, address, revokeFeedbackAsync, setTransactionHash])
 
   // 追加回复
   const appendResponse = useCallback(async (
@@ -385,7 +385,7 @@ export function useReputation(): UseReputationReturn {
       console.error('Append response error:', err)
       return undefined
     }
-  }, [isConnected, address, appendResponseAsync])
+  }, [isConnected, address, appendResponseAsync, setTransactionHash])
 
   // 重新获取所有数据
   const refetchData = useCallback(async (agentId: number): Promise<void> => {
@@ -412,7 +412,7 @@ export function useReputation(): UseReputationReturn {
     resetGiveFeedback()
     resetRevokeFeedback()
     resetAppendResponse()
-  }, [resetGiveFeedback, resetRevokeFeedback, resetAppendResponse])
+  }, [resetGiveFeedback, resetRevokeFeedback, resetAppendResponse, setTransactionHash])
 
   // 计算加载状态
   const isLoading = useMemo(() => 

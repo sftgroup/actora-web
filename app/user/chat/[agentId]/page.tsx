@@ -70,7 +70,8 @@ export default function ChatPage() {
       const saved = localStorage.getItem(historyKey)
       if (saved && useSseStreaming) setSseMessages(JSON.parse(saved) as ChatMessage[])
     } catch { /* ignore */ }
-  }, [historyKey, useSseStreaming])
+    // setSseMessages 来自 useState，身份永久稳定，列入依赖不会导致 effect 重跑
+  }, [historyKey, useSseStreaming, setSseMessages])
 
   useEffect(() => {
     if (sseMessages.length > 0 && useSseStreaming) {
@@ -119,8 +120,11 @@ export default function ChatPage() {
       }
 
       setModelOptions(options)
-      if (options.length > 0 && !selectedModel) {
-        setSelectedModel(options[0]!)
+      if (options.length > 0) {
+        // 用函数式更新读取最新 selectedModel（仅在尚未选中时落默认值），
+        // 从而把 selectedModel 从 effect 依赖中剥离：本 effect 只在
+        // gatewayCtx / 语言变化时重建选项，不应因用户切换模型而重跑。
+        setSelectedModel(prev => prev ?? options[0]!)
       }
     } else if (!gatewayUrl) {
       try {
@@ -143,7 +147,8 @@ export default function ChatPage() {
         }
       } catch { /* ignore */ }
     }
-  }, [gatewayUrl, gatewayCtx])
+    // gatewayUrl 是模块作用域常量，不是合法依赖；t 变化（切换语言）时需重建文案
+  }, [gatewayCtx, t])
 
   // ── Init chat session (R1): capability probe (P9) + session/task restore ──
   const sessionKey = gatewayCtx?.tenant?.wallet_address
@@ -309,7 +314,7 @@ export default function ChatPage() {
       setIsLoading(false)
       loopRef.current = null
     }
-  }, [inputMessage, isLoading, ctx, selectedModel, gatewayUrl, gatewayCtx, sseMessages, useSseStreaming, agentId, sendSseMessage])
+  }, [inputMessage, isLoading, ctx, selectedModel, gatewayCtx, sseMessages, useSseStreaming, agentId, sendSseMessage, setSseMessages, t])
 
   const handleStop = useCallback(() => {
     if (useSseStreaming) stopSse()
@@ -341,7 +346,7 @@ export default function ChatPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [clarification, clarificationAnswer, gatewayCtx, sseMessages, gatewayUrl, agentId, sendSseMessage])
+  }, [clarification, clarificationAnswer, gatewayCtx, sseMessages, agentId, sendSseMessage, t])
 
   const isLoadingState = isLoading || isSseStreaming
   const currentThinking = sseThinking

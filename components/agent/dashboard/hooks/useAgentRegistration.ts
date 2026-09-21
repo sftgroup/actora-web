@@ -112,6 +112,30 @@ export function useAgentRegistration() {
     }, 3000)
   }, [isConfirmed, transactionHash, resetState, refetchAgents, refetchCurrentAgentId])
 
+  const loadExistingMetadata = useCallback(async (agentId: number) => {
+    if (!agentId) return
+    setIsLoadingMetadata(true)
+    try {
+      const commonKeys = ['name', 'description', 'version', 'tag', 'prompt', 'created_at', 'updated_at']
+      const existingMeta: MetadataEntry[] = []
+      for (const key of commonKeys) {
+        try {
+          const value = await getMetadata(agentId, key)
+          if (value && value.trim()) { existingMeta.push({ key, value }) }
+        } catch { /* key not found, skip */ }
+      }
+      setAgentMetadata(prev => ({ ...prev, existingMetadata: existingMeta }))
+    } catch (err) {
+      console.error('Failed to load existing metadata:', err)
+    } finally {
+      setIsLoadingMetadata(false)
+    }
+  }, [getMetadata])
+
+  const loadExistingMetadataSilent = useCallback((agentId: number) => {
+    loadExistingMetadata(agentId).catch(console.error)
+  }, [loadExistingMetadata])
+
   // ---- Metadata update confirmation ----
   useEffect(() => {
     if (!isConfirmed || !transactionHash || !showMetadataForm || isSettingMetadata) return
@@ -134,8 +158,7 @@ export function useAgentRegistration() {
       resetState()
       successMessageTimerRef.current = null
     }, 3000)
-  }, [isConfirmed, transactionHash, showMetadataForm, isSettingMetadata])
-  // selectedAgentId intentional stale closure — used for inline loadExistingMetadata call
+  }, [isConfirmed, transactionHash, showMetadataForm, isSettingMetadata, selectedAgentId, loadExistingMetadataSilent, refetchAgents, resetState])
 
   // ---- Error handling ----
   useEffect(() => {
@@ -292,30 +315,6 @@ export function useAgentRegistration() {
       console.error('❌ Registration failed:', err)
     }
   }, [isConnected, address, registrationForm, validateForm, registerAgentWithMetadata])
-
-  const loadExistingMetadata = useCallback(async (agentId: number) => {
-    if (!agentId) return
-    setIsLoadingMetadata(true)
-    try {
-      const commonKeys = ['name', 'description', 'version', 'tag', 'prompt', 'created_at', 'updated_at']
-      const existingMeta: MetadataEntry[] = []
-      for (const key of commonKeys) {
-        try {
-          const value = await getMetadata(agentId, key)
-          if (value && value.trim()) { existingMeta.push({ key, value }) }
-        } catch { /* key not found, skip */ }
-      }
-      setAgentMetadata(prev => ({ ...prev, existingMetadata: existingMeta }))
-    } catch (err) {
-      console.error('Failed to load existing metadata:', err)
-    } finally {
-      setIsLoadingMetadata(false)
-    }
-  }, [getMetadata])
-
-  const loadExistingMetadataSilent = useCallback((agentId: number) => {
-    loadExistingMetadata(agentId).catch(console.error)
-  }, [loadExistingMetadata])
 
   const handleMetadataSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()

@@ -35,7 +35,7 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
   useEffect(() => {
     fetch(`${GATEWAY}/api/v1/admin/plans`, { headers })
       .then(r => r.json()).then(d => setPlans(d.plans || [])).catch(() => { }).finally(() => setLoading(false))
-  }, [])
+  }, [headers])
 
   // P9: plan-level capability bit — parallel tasks / sub-agents
   const toggleParallelTasks = async (p: PlanRow) => {

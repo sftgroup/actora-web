@@ -1,7 +1,7 @@
 // Tenants Tab (split from app/admin/page.tsx, R7)
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { GATEWAY } from './shared'
@@ -12,15 +12,16 @@ export default function TenantsTab({ headers }: { headers: Record<string, string
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
 
-  const fetch = async (p: number) => {
+  // 组件内局部函数 fetch（遮蔽全局 fetch），内部显式用 globalThis.fetch 发请求；用 useCallback 稳定引用
+  const fetch = useCallback(async (p: number) => {
     setLoading(true)
     try {
       const r = await (await globalThis.fetch(`${GATEWAY}/api/v1/admin/tenants?page=${p}&limit=15`, { headers })).json()
       setData(r)
     } catch (e) { /* */ }
     finally { setLoading(false) }
-  }
-  useEffect(() => { fetch(page) }, [page])
+  }, [headers])
+  useEffect(() => { fetch(page) }, [fetch, page])
 
   const updateTenant = async (id: string, plan_slug?: string, status?: string, allow_parallel_tasks?: boolean | null) => {
     await globalThis.fetch(`${GATEWAY}/api/v1/admin/tenants/${id}`, {

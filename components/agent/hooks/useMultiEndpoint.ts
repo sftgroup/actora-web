@@ -88,7 +88,117 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
     createEndpointError, updateEndpointError, deactivateEndpointError, addProtocolSupportError
   ])
 
-  // 数据自动刷新 Effect
+  // 修复：使用 publicClient 加载数据
+  const loadAgentEndpoints = useCallback(async (agentId: number) => {
+    try {
+      if (!publicClient) return
+      
+      const result = await publicClient.readContract({
+        address: MULTI_ENDPOINT_ADDRESS,
+        abi: MULTI_ENDPOINT_ABI,
+        functionName: 'getAgentEndpoints',
+        args: [BigInt(agentId)],
+      })
+      
+      setAgentEndpoints(result as Endpoint[])
+    } catch (err) {
+      console.error('Load agent endpoints error:', err)
+      setAgentEndpoints([])
+    }
+  }, [publicClient])
+
+  const loadActiveAgentEndpoints = useCallback(async (agentId: number) => {
+    try {
+      if (!publicClient) return
+      
+      const result = await publicClient.readContract({
+        address: MULTI_ENDPOINT_ADDRESS,
+        abi: MULTI_ENDPOINT_ABI,
+        functionName: 'getActiveAgentEndpoints',
+        args: [BigInt(agentId)],
+      })
+      
+      setActiveAgentEndpoints(result as Endpoint[])
+    } catch (err) {
+      console.error('Load active agent endpoints error:', err)
+      setActiveAgentEndpoints([])
+    }
+  }, [publicClient])
+
+  const loadSupportedProtocols = useCallback(async () => {
+    try {
+      if (!publicClient) return
+      
+      const result = await publicClient.readContract({
+        address: MULTI_ENDPOINT_ADDRESS,
+        abi: MULTI_ENDPOINT_ABI,
+        functionName: 'getSupportedProtocols',
+      })
+      
+      setSupportedProtocols(result as string[])
+    } catch (err) {
+      console.error('Load supported protocols error:', err)
+      setSupportedProtocols([])
+    }
+  }, [publicClient])
+
+  const loadProtocolConfig = useCallback(async (protocol: string) => {
+    try {
+      if (!publicClient) return
+      
+      const result = await publicClient.readContract({
+        address: MULTI_ENDPOINT_ADDRESS,
+        abi: MULTI_ENDPOINT_ABI,
+        functionName: 'getProtocolConfig',
+        args: [protocol],
+      })
+      
+      setProtocolConfig(result as ProtocolConfig)
+    } catch (err) {
+      console.error('Load protocol config error:', err)
+      setProtocolConfig(null)
+    }
+  }, [publicClient])
+
+  const loadEndpointStats = useCallback(async (agentId: number) => {
+    try {
+      if (!publicClient) return
+      
+      const result = await publicClient.readContract({
+        address: MULTI_ENDPOINT_ADDRESS,
+        abi: MULTI_ENDPOINT_ABI,
+        functionName: 'getAgentEndpointStats',
+        args: [BigInt(agentId)],
+      })
+      
+      // 修复：正确处理元组返回类型
+      const stats = tupleToEndpointStats(result as readonly [bigint, bigint, bigint, bigint, bigint])
+      setEndpointStats(stats)
+    } catch (err) {
+      console.error('Load endpoint stats error:', err)
+      setEndpointStats(null)
+    }
+  }, [publicClient])
+
+  const loadSearchResults = useCallback(async (endpointType: string, protocol: string) => {
+    try {
+      if (!publicClient) return
+      
+      const result = await publicClient.readContract({
+        address: MULTI_ENDPOINT_ADDRESS,
+        abi: MULTI_ENDPOINT_ABI,
+        functionName: 'searchEndpoints',
+        args: [endpointType, protocol],
+      })
+      
+      setSearchResults(result as Endpoint[])
+    } catch (err) {
+      console.error('Load search results error:', err)
+      setSearchResults([])
+    }
+  }, [publicClient])
+
+  // 数据自动刷新 Effect（loader 已 useCallback 化，构成稳定引用，可直接列入依赖）
   useEffect(() => {
     if (blockNumber) {
       if (currentAgentId !== null) {
@@ -108,118 +218,14 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
     blockNumber,
     currentAgentId,
     currentProtocol,
-    searchParams
+    searchParams,
+    loadAgentEndpoints,
+    loadActiveAgentEndpoints,
+    loadEndpointStats,
+    loadSupportedProtocols,
+    loadProtocolConfig,
+    loadSearchResults,
   ])
-
-  // 修复：使用 publicClient 加载数据
-  const loadAgentEndpoints = async (agentId: number) => {
-    try {
-      if (!publicClient) return
-      
-      const result = await publicClient.readContract({
-        address: MULTI_ENDPOINT_ADDRESS,
-        abi: MULTI_ENDPOINT_ABI,
-        functionName: 'getAgentEndpoints',
-        args: [BigInt(agentId)],
-      })
-      
-      setAgentEndpoints(result as Endpoint[])
-    } catch (err) {
-      console.error('Load agent endpoints error:', err)
-      setAgentEndpoints([])
-    }
-  }
-
-  const loadActiveAgentEndpoints = async (agentId: number) => {
-    try {
-      if (!publicClient) return
-      
-      const result = await publicClient.readContract({
-        address: MULTI_ENDPOINT_ADDRESS,
-        abi: MULTI_ENDPOINT_ABI,
-        functionName: 'getActiveAgentEndpoints',
-        args: [BigInt(agentId)],
-      })
-      
-      setActiveAgentEndpoints(result as Endpoint[])
-    } catch (err) {
-      console.error('Load active agent endpoints error:', err)
-      setActiveAgentEndpoints([])
-    }
-  }
-
-  const loadSupportedProtocols = async () => {
-    try {
-      if (!publicClient) return
-      
-      const result = await publicClient.readContract({
-        address: MULTI_ENDPOINT_ADDRESS,
-        abi: MULTI_ENDPOINT_ABI,
-        functionName: 'getSupportedProtocols',
-      })
-      
-      setSupportedProtocols(result as string[])
-    } catch (err) {
-      console.error('Load supported protocols error:', err)
-      setSupportedProtocols([])
-    }
-  }
-
-  const loadProtocolConfig = async (protocol: string) => {
-    try {
-      if (!publicClient) return
-      
-      const result = await publicClient.readContract({
-        address: MULTI_ENDPOINT_ADDRESS,
-        abi: MULTI_ENDPOINT_ABI,
-        functionName: 'getProtocolConfig',
-        args: [protocol],
-      })
-      
-      setProtocolConfig(result as ProtocolConfig)
-    } catch (err) {
-      console.error('Load protocol config error:', err)
-      setProtocolConfig(null)
-    }
-  }
-
-  const loadEndpointStats = async (agentId: number) => {
-    try {
-      if (!publicClient) return
-      
-      const result = await publicClient.readContract({
-        address: MULTI_ENDPOINT_ADDRESS,
-        abi: MULTI_ENDPOINT_ABI,
-        functionName: 'getAgentEndpointStats',
-        args: [BigInt(agentId)],
-      })
-      
-      // 修复：正确处理元组返回类型
-      const stats = tupleToEndpointStats(result as readonly [bigint, bigint, bigint, bigint, bigint])
-      setEndpointStats(stats)
-    } catch (err) {
-      console.error('Load endpoint stats error:', err)
-      setEndpointStats(null)
-    }
-  }
-
-  const loadSearchResults = async (endpointType: string, protocol: string) => {
-    try {
-      if (!publicClient) return
-      
-      const result = await publicClient.readContract({
-        address: MULTI_ENDPOINT_ADDRESS,
-        abi: MULTI_ENDPOINT_ABI,
-        functionName: 'searchEndpoints',
-        args: [endpointType, protocol],
-      })
-      
-      setSearchResults(result as Endpoint[])
-    } catch (err) {
-      console.error('Load search results error:', err)
-      setSearchResults([])
-    }
-  }
 
   // 创建端点 - 修复：使用 writeContractAsync
   const createEndpoint = useCallback(async (
@@ -287,7 +293,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Create endpoint error:', err)
       return undefined
     }
-  }, [isConnected, address, createEndpointAsync])
+  }, [isConnected, address, createEndpointAsync, setTransactionHash])
 
   // 更新端点 - 修复：使用 writeContractAsync
   const updateEndpoint = useCallback(async (
@@ -355,7 +361,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Update endpoint error:', err)
       return undefined
     }
-  }, [isConnected, address, updateEndpointAsync])
+  }, [isConnected, address, updateEndpointAsync, setTransactionHash])
 
   // 停用端点 - 修复：使用 writeContractAsync
   const deactivateEndpoint = useCallback(async (
@@ -388,7 +394,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Deactivate endpoint error:', err)
       return undefined
     }
-  }, [isConnected, address, deactivateEndpointAsync])
+  }, [isConnected, address, deactivateEndpointAsync, setTransactionHash])
 
   // 添加协议支持 - 修复：使用 writeContractAsync
   const addProtocolSupport = useCallback(async (
@@ -431,7 +437,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Add protocol support error:', err)
       return undefined
     }
-  }, [isConnected, address, addProtocolSupportAsync])
+  }, [isConnected, address, addProtocolSupportAsync, setTransactionHash])
 
   // 获取端点详情 - 修复：使用 publicClient 替代 refetch
   const getEndpoint = useCallback(async (endpointId: number): Promise<Endpoint | null> => {
@@ -473,7 +479,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Get agent endpoints error:', err)
       return []
     }
-  }, [publicClient, agentEndpoints])
+  }, [loadAgentEndpoints, agentEndpoints])
 
   // 获取Agent的活跃端点 - 修复：使用 publicClient 替代 refetch
   const getActiveAgentEndpoints = useCallback(async (agentId: number): Promise<Endpoint[]> => {
@@ -489,7 +495,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Get active agent endpoints error:', err)
       return []
     }
-  }, [publicClient, activeAgentEndpoints])
+  }, [loadActiveAgentEndpoints, activeAgentEndpoints])
 
   // 获取指定协议的所有端点 - 修复：使用 publicClient 替代 refetch
   const getEndpointsByProtocol = useCallback(async (protocol: string): Promise<Endpoint[]> => {
@@ -527,7 +533,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Get supported protocols error:', err)
       return []
     }
-  }, [publicClient, supportedProtocols])
+  }, [loadSupportedProtocols, supportedProtocols])
 
   // 获取协议配置 - 修复：使用 publicClient 替代 refetch
   const getProtocolConfig = useCallback(async (protocol: string): Promise<ProtocolConfig | null> => {
@@ -543,7 +549,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Get protocol config error:', err)
       return null
     }
-  }, [publicClient, protocolConfig])
+  }, [loadProtocolConfig, protocolConfig])
 
   // 检查协议是否支持
   const isProtocolSupported = useCallback(async (protocol: string): Promise<boolean> => {
@@ -574,7 +580,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Get agent endpoint stats error:', err)
       return null
     }
-  }, [publicClient, endpointStats])
+  }, [loadEndpointStats, endpointStats])
 
   // 搜索端点 - 修复：使用 publicClient 替代 refetch
   const searchEndpoints = useCallback(async (
@@ -589,7 +595,7 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
       console.error('Search endpoints error:', err)
       return []
     }
-  }, [publicClient, searchResults])
+  }, [loadSearchResults, searchResults])
 
   // 重新获取所有数据
   const refetchData = useCallback(async (): Promise<void> => {
@@ -608,7 +614,13 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
   }, [
     currentAgentId,
     currentProtocol,
-    searchParams
+    searchParams,
+    loadAgentEndpoints,
+    loadActiveAgentEndpoints,
+    loadEndpointStats,
+    loadSupportedProtocols,
+    loadProtocolConfig,
+    loadSearchResults,
   ])
 
   // 重置状态
@@ -626,7 +638,8 @@ export function useMultiEndpoint(): UseMultiEndpointReturn {
     resetCreateEndpoint,
     resetUpdateEndpoint,
     resetDeactivateEndpoint,
-    resetAddProtocolSupport
+    resetAddProtocolSupport,
+    setTransactionHash,
   ])
 
   // 计算状态

@@ -2,7 +2,7 @@
 'use client'
 
 import { useWriteContract, useReadContract, useAccount } from 'wagmi'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import i18n from '@/lib/i18n'
 import { useContractTx } from '@/hooks/useContractTx'
 import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
@@ -308,7 +308,7 @@ export function useA2AProtocol() {
   }
 
   // 修复：简化 getAgentCard 函数，直接设置 currentAgentId 触发 useReadContract
-  const getAgentCard = async (agentId: number): Promise<AgentCard | null> => {
+  const getAgentCard = useCallback(async (agentId: number): Promise<AgentCard | null> => {
     try {
       setCurrentAgentId(BigInt(agentId))
       const result = await refetchAgentCard()
@@ -317,7 +317,7 @@ export function useA2AProtocol() {
       console.error('Failed to get agent card:', error)
       return null
     }
-  }
+  }, [refetchAgentCard])
 
   // 卡片创建交易确认后刷新卡片数据（替代原 setTimeout(2s) 硬等待）
   useEffect(() => {
@@ -325,7 +325,7 @@ export function useA2AProtocol() {
       getAgentCard(pendingCardAgentId)
       setPendingCardAgentId(null)
     }
-  }, [isConfirmed, pendingCardAgentId])
+  }, [isConfirmed, pendingCardAgentId, getAgentCard])
 
   // 修复：简化 getAgentSkills 函数
   const getAgentSkills = async (agentId: number): Promise<AgentSkill[]> => {

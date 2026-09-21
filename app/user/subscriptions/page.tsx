@@ -18,6 +18,9 @@ import Link from 'next/link'
 
 type TabFilter = 'active' | 'expiring' | 'expired'
 
+/** 「即将到期」判定窗口：30 天（模块作用域常量，无需列入依赖数组） */
+const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000
+
 /** 合并后的订阅项：链上订阅 + 中心化（fiat/x402）订阅，统一展示与筛选。 */
 interface SubItem {
   key: string
@@ -42,7 +45,6 @@ export default function SubscriptionsPage() {
   const [renewingId, setRenewingId] = useState<number | null>(null)
   const [renewError, setRenewError] = useState<string | null>(null)
   const now = Date.now()
-  const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000
 
   const centralPeriodLabel = (period?: string | null): string => {
     switch (period) {

@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccount, useChainId, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi'
 import { Copy, ExternalLink, Loader2, RefreshCw, ShieldCheck, Sparkles, Wallet, Zap } from 'lucide-react'
@@ -80,7 +80,9 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
   // 计价币元数据：payToken 为空 / ZERO_ADDRESS / 'native' = 该链原生币；白名单稳定币 = 其符号与精度。
   // 轨 A（ERC-20 计价）：payToken 非零时合约按 plan.price 走 safeTransferFrom pull，
   // 所以「余额」是该 token 的余额而非原生币，价格与授权额度都必须按 token 精度展示。
-  const payMeta = resolvePayTokenMeta(payToken, chainKey)
+  // resolvePayTokenMeta 每次调用都返回新对象，直接列入依赖会让 effect 每帧重跑
+  // （触发重复链上读取）→ 按原始入参 useMemo 固化引用，值不变则引用不变。
+  const payMeta = useMemo(() => resolvePayTokenMeta(payToken, chainKey), [payToken, chainKey])
   const isTokenPlan = !!payMeta && payMeta.address !== ZERO_ADDRESS
   const priceDecimals = payMeta?.decimals ?? 18
   const priceSymbol = payMeta?.symbol ?? (NATIVE_SYMBOL[chainKey] ?? 'OXA')
@@ -152,7 +154,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
       .then(b => { if (!cancelled) setTokenBalance(b as bigint) })
       .catch(() => { if (!cancelled) setTokenBalance(null) })
     return () => { cancelled = true }
-  }, [isTokenPlan, payMeta?.address, row?.account_address, row?.renew_count, publicClient])
+  }, [isTokenPlan, payMeta, row?.account_address, row?.renew_count, publicClient])
 
   // —— 开启：创建 session + 部署账户，返回 enable digest ——
   // L12 自愈：若账户链上残留旧 session（Kernel v3 单 session），先 eth_sign

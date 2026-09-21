@@ -6,7 +6,7 @@ import {
   useWriteContract,
   useAccount,
 } from 'wagmi'
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
 import i18n from '@/lib/i18n'
 
@@ -191,7 +191,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('❌ Create payment error:', err)
       return undefined
     }
-  }, [guard, createPaymentAsync, onError])
+  }, [guard, createPaymentAsync, onError, setTransactionHash])
 
   // 完成支付
   const completePayment = useCallback(async (
@@ -221,7 +221,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('Complete payment error:', err)
       return undefined
     }
-  }, [guard, completePaymentAsync, onError])
+  }, [guard, completePaymentAsync, onError, setTransactionHash])
 
   // 释放托管
   const releaseEscrow = useCallback(async (
@@ -251,7 +251,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('Release escrow error:', err)
       return undefined
     }
-  }, [guard, releaseEscrowAsync, onError])
+  }, [guard, releaseEscrowAsync, onError, setTransactionHash])
 
   // 提出争议
   const raiseDispute = useCallback(async (
@@ -286,7 +286,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('Raise dispute error:', err)
       return undefined
     }
-  }, [guard, raiseDisputeAsync, onError])
+  }, [guard, raiseDisputeAsync, onError, setTransactionHash])
 
   // 解决争议
   const resolveDispute = useCallback(async (
@@ -317,7 +317,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('Resolve dispute error:', err)
       return undefined
     }
-  }, [guard, resolveDisputeAsync, onError])
+  }, [guard, resolveDisputeAsync, onError, setTransactionHash])
 
   // 设置平台费用
   const setPlatformFee = useCallback(async (
@@ -347,7 +347,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('Set platform fee error:', err)
       return undefined
     }
-  }, [guard, setPlatformFeeAsync, onError])
+  }, [guard, setPlatformFeeAsync, onError, setTransactionHash])
 
   // 设置费用收集器
   const setFeeCollector = useCallback(async (
@@ -377,7 +377,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('Set fee collector error:', err)
       return undefined
     }
-  }, [guard, setFeeCollectorAsync, onError])
+  }, [guard, setFeeCollectorAsync, onError, setTransactionHash])
 
   // 设置托管周期
   const setEscrowPeriod = useCallback(async (
@@ -407,7 +407,7 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       console.error('Set escrow period error:', err)
       return undefined
     }
-  }, [guard, setEscrowPeriodAsync, onError])
+  }, [guard, setEscrowPeriodAsync, onError, setTransactionHash])
 
   // 重置所有写操作状态
   const resetAll = useCallback((): void => {
@@ -429,9 +429,12 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
     resetSetPlatformFee,
     resetSetFeeCollector,
     resetSetEscrowPeriod,
+    setTransactionHash,
   ])
 
-  return {
+  // 用 useMemo 固化返回对象（writes/status/pending/errors/resetAll 均为稳定引用），
+  // 使宿主 hook 可以直接把该对象列入依赖，而不会每帧重建、进而反复触发下游 effect。
+  return useMemo(() => ({
     writes: {
       createPayment,
       completePayment,
@@ -468,5 +471,34 @@ export function usePaymentGatewayWrites(onError: (e: Error | null) => void): Pay
       setEscrowPeriodError,
     },
     resetAll,
-  }
+  }), [
+    createPayment,
+    completePayment,
+    releaseEscrow,
+    raiseDispute,
+    resolveDispute,
+    setPlatformFee,
+    setFeeCollector,
+    setEscrowPeriod,
+    transactionHash,
+    isConfirming,
+    isConfirmed,
+    isCreatingPayment,
+    isCompletingPayment,
+    isReleasingEscrow,
+    isRaisingDispute,
+    isResolvingDispute,
+    isSettingPlatformFee,
+    isSettingFeeCollector,
+    isSettingEscrowPeriod,
+    createPaymentError,
+    completePaymentError,
+    releaseEscrowError,
+    raiseDisputeError,
+    resolveDisputeError,
+    setPlatformFeeError,
+    setFeeCollectorError,
+    setEscrowPeriodError,
+    resetAll,
+  ])
 }
