@@ -1,14 +1,97 @@
 // app/studio/encrypt/page.tsx — Step 3: Encrypt & Configure
 'use client'
 
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Shield, Key } from 'lucide-react'
+import { Shield, Key, Download, RefreshCw } from 'lucide-react'
 import { useStudio, PUBLISH_CURRENCY } from '@/components/studio/StudioContext'
 import { StepNav } from '@/components/studio/StepNav'
+import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
+import { useGatewayAuth } from '@/hooks/useGatewayAuth'
+
+/** 网关托管的 payload 密钥（每个 Agent 一把）。私钥绝不出现在列表响应里。 */
+interface HostedPayloadKey {
+  keyId: string
+  publicKey: string
+  payloadKeyMode: string
+  chain: string | null
+  agentId: number | null
+  exportCount: number
+  lastExportedAt: string | null
+  createdAt: string
+}
+
+type ExportedPayloadKey = HostedPayloadKey & { privateKey: string }
 
 export default function EncryptPage() {
   const { t } = useTranslation()
   const { form, setForm, fieldErrors } = useStudio()
+  // 导出需要网关身份（密钥归属登录钱包）；lazy 触发，避免进页面就弹签名。
+  const { accessToken, isLoading: authLoading, isAuthenticated, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
+
+  const [keys, setKeys] = useState<HostedPayloadKey[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [hint, setHint] = useState<string | null>(null)
+  const [keyError, setKeyError] = useState<string | null>(null)
+
+  /** 取当前可用 token；未登录时触发一次签名并提示用户重试。 */
+  const ensureToken = useCallback(async (): Promise<string | null> => {
+    if (isAuthenticated && accessToken) return accessToken
+    if (!authLoading) {
+      await authenticate()
+      setHint(t('studio.hostedKeySignThenRetry'))
+    }
+    return null
+  }, [isAuthenticated, accessToken, authLoading, authenticate, t])
+
+  const loadKeys = useCallback(async () => {
+    setBusy(true); setKeyError(null); setHint(null)
+    try {
+      const token = await ensureToken()
+      if (!token) return
+      const res = await gatewayFetchAuthed('/api/v1/agents/payload-keys', { token })
+      const data = (await res.json().catch(() => null)) as { keys?: HostedPayloadKey[]; error?: string } | null
+      if (!res.ok) throw new Error(data?.error || t('studio.hostedKeyLoadFailed', { status: res.status }))
+      setKeys(data?.keys ?? [])
+    } catch (e: any) {
+      setKeyError(e?.message || t('studio.hostedKeyLoadFailed', { status: '?' }))
+    } finally { setBusy(false) }
+  }, [ensureToken, t])
+
+  const exportKey = useCallback(async (keyId: string) => {
+    setBusy(true); setKeyError(null); setHint(null)
+    try {
+      const token = await ensureToken()
+      if (!token) return
+      const res = await gatewayFetchAuthed(`/api/v1/agents/payload-keys/${keyId}/export`, { method: 'POST', token })
+      const data = (await res.json().catch(() => null)) as { key?: ExportedPayloadKey; error?: string } | null
+      if (!res.ok || !data?.key?.privateKey) {
+        throw new Error(data?.error || t('studio.hostedKeyExportFailed', { status: res.status }))
+      }
+      const k = data.key
+      // 私钥只经浏览器内存流转：直接落成本地 JSON 文件，不经任何第三方。
+      const blob = new Blob([
+        JSON.stringify({
+          keyId: k.keyId,
+          agentId: k.agentId,
+          chain: k.chain,
+          payloadKeyMode: k.payloadKeyMode,
+          publicKey: k.publicKey,
+          privateKey: k.privateKey,
+          exportedAt: new Date().toISOString(),
+        }, null, 2),
+      ], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `actora-payload-key-${k.agentId ?? k.keyId}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      await loadKeys()
+    } catch (e: any) {
+      setKeyError(e?.message || t('studio.hostedKeyExportFailed', { status: '?' }))
+    } finally { setBusy(false) }
+  }, [ensureToken, loadKeys, t])
 
   return (
     <>
@@ -55,6 +138,54 @@ export default function EncryptPage() {
               <p>{t('studio.sdkStep4')}</p>
               <p>{t('studio.sdkStep5')}</p>
             </div>
+          </div>
+
+          {/* 平台托管私钥：每个 Agent 一把，私钥由平台加密保管，作者可随时导出 */}
+          <div className="p-4 rounded-xl bg-white/3 border border-white/5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-medium text-text-secondary">
+                <Download className="w-4 h-4" /> {t('studio.hostedKeyTitle')}
+              </div>
+              <button onClick={() => void loadKeys()} disabled={busy}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-white/5 border border-white/5 text-text-muted hover:text-text-secondary transition-colors disabled:opacity-50">
+                <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
+                {keys === null ? t('studio.hostedKeyLoad') : t('studio.hostedKeyRefresh')}
+              </button>
+            </div>
+            <p className="text-xs text-text-muted">{t('studio.hostedKeyDesc')}</p>
+
+            {hint && <p className="text-xs text-accent-purple">{hint}</p>}
+            {keyError && <p className="text-xs text-red-400">{keyError}</p>}
+
+            {keys !== null && keys.length === 0 && (
+              <p className="text-xs text-text-muted">{t('studio.hostedKeyEmpty')}</p>
+            )}
+
+            {keys !== null && keys.length > 0 && (
+              <div className="space-y-2">
+                {keys.map(k => (
+                  <div key={k.keyId} className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-white/3 border border-white/5">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-xs text-text-secondary truncate">
+                        {k.agentId != null
+                          ? t('studio.hostedKeyAgent', { id: k.agentId })
+                          : t('studio.hostedKeyUnbound')}
+                      </div>
+                      <div className="text-[11px] text-text-muted font-mono truncate">{k.keyId}</div>
+                      <div className="text-[11px] text-text-muted">
+                        {t('studio.hostedKeyExportCount', { count: k.exportCount })}
+                        {' · '}
+                        {new Date(k.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <button onClick={() => void exportKey(k.keyId)} disabled={busy}
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-accent-purple/15 text-accent-purple border border-accent-purple/20 hover:bg-accent-purple/20 transition-colors disabled:opacity-50">
+                      <Download className="w-3.5 h-3.5" /> {t('studio.hostedKeyExport')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

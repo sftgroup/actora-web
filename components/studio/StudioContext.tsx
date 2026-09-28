@@ -4,8 +4,8 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
 import { useAccount } from 'wagmi'
 import { useOnChainAgentRegistry as useAgentRegistry } from '@/components/agent/hooks/useAgentRegistry'
-import { packAgentForPublish, encryptPayload, generateAesKey } from '@actora/sdk/core'
-import type { AgentPayload, AgentPrivatePayload, EncryptedPayload, PackResult } from '@actora/sdk/core'
+import { encryptPayload, generateAesKey, eciesEncrypt } from '@actora/sdk/core'
+import type { AgentPayload, AgentPrivatePayload, EncryptedPayload } from '@actora/sdk/core'
 import { makeEmptyForm, type AgentForm } from './types'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
@@ -117,6 +117,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      // 链上发布会向网关申领一把托管 payload 密钥（每 Agent 一把），因此需要网关
+      // 身份；未登录则先触发一次钱包签名，再让用户重新发布。
+      if (!isGatewayAuth || !accessToken) {
+        if (!authLoading) {
+          await authenticate()
+          throw new Error(t('studioContext.signCompleteRepublish'))
+        }
+        throw new Error(t('studioContext.gatewayAuthRequired'))
+      }
+
       const tagList = form.tags
       console.log('[Studio] tagList:', tagList, 'skills:', form.skills.length)
 
@@ -153,7 +163,23 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }
       const aesKey = generateAesKey()
       const encrypted: EncryptedPayload = encryptPayload(privatePayload, aesKey)
-      packAgentForPublish(agentPayload, '', aesKey)
+
+      // 平台托管 payload 密钥（每 Agent 一把）：向网关申领一把全新的 secp256k1
+      // 密钥对，用其公钥 ECIES 包裹 AES key。私钥由平台用 KEK 加密保管、绝不
+      // 明文上链；作者可在 Studio 里随时导出。返回的 keyId 写进链上属性
+      // `payload_key_id`，使 agentId → keyId → 公钥 的绑定在链上永久可查。
+      const keyRes = await gatewayFetchAuthed('/api/v1/agents/payload-keys', {
+        method: 'POST',
+        token: accessToken,
+      })
+      const keyData = (await keyRes.json().catch(() => null)) as
+        | { key?: { keyId: string; publicKey: string; payloadKeyMode: string }; error?: string }
+        | null
+      if (!keyRes.ok || !keyData?.key?.publicKey) {
+        throw new Error(keyData?.error || t('studioContext.payloadKeyIssueFailed', { status: keyRes.status }))
+      }
+      const { keyId, publicKey, payloadKeyMode } = keyData.key
+      const eciesEncryptedKey = eciesEncrypt(aesKey, publicKey)
 
       // 加密负载上传到 IPFS（经服务端代理，Pinata JWT 由服务端持有，浏览器不接触密钥）
       let cid: string
@@ -196,7 +222,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         { key: 'category', value: `0x${Buffer.from(form.category || 'other', 'utf8').toString('hex')}` },
         { key: 'pricing_type', value: `0x${Buffer.from(form.pricingType, 'utf8').toString('hex')}` },
         { key: 'price_wei', value: `0x${Buffer.from(String(Math.floor(Number(form.price || '0') * 1e18)), 'utf8').toString('hex')}` },
-        { key: 'aes_key_hex', value: `0x${aesKey}` },
+        // 托管密钥链上属性。值按 SDK 约定写**明文文本**（写入合约时再 UTF-8 编码为
+        // bytes），与 SDK `getAttributes()` / 索引器的解码口径一致：
+        //   eciesEncryptedKey   — 用托管公钥 ECIES 包裹后的 AES key（替代原先的明文
+        //                         `aes_key_hex`，链上再也拿不到可直接解密的密钥）
+        //   payload_key_mode    — 'hosted'（平台托管，区别于 v1/v2/v3 客户端派生）
+        //   payload_key_id      — 网关托管密钥 id，使 agentId → keyId 绑定链上可查
+        //   encryptedPayloadCid — 加密载荷 CID，供持有导出私钥的一方定位并解密
+        { key: 'eciesEncryptedKey', value: eciesEncryptedKey },
+        { key: 'payload_key_mode', value: payloadKeyMode },
+        { key: 'payload_key_id', value: keyId },
+        { key: 'encryptedPayloadCid', value: cid },
       ]
       if (tagList.length > 0) {
         metadataPairs.push({ key: 'tags', value: `0x${Buffer.from(tagList.join(','), 'utf8').toString('hex')}` })
