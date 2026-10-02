@@ -452,6 +452,7 @@
     "planCreateFailed": "创建订阅计划失败",
     "publishFailed": "发布失败",
     "signCompleteRepublish": "签名完成，请再次点击发布",
+    "unsupportedChain": "请先将钱包切换到 {{chains}} 网络后再发布",
     "walletNotConnected": "钱包未连接"
   },
   "studioTypes": {

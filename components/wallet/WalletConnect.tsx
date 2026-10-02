@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react'
 import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from 'wagmi'
 import { Wallet, LogOut, ChevronDown, CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { oxaChain, supportedChains } from '@/lib/wagmi/config'
+import { supportedChains, DEFAULT_CHAIN } from '@/lib/wagmi/config'
 import { shortAddress } from '@/lib/format'
 import type { Connector } from 'wagmi'
 
-const OXACHAIN_ID = oxaChain.id
+const DEFAULT_CHAIN_ID = DEFAULT_CHAIN.id
 
 // 连接器品牌显示名映射（wagmi 注入连接器在部分环境 name 为空，用 id 兜底）
 const WALLET_NAMES: Record<string, string> = {
@@ -34,16 +34,16 @@ export function WalletConnect() {
   const chainId = useChainId()
   const { switchChain } = useSwitchChain()
 
-  // 4 条市场链（OxaChain/BSC/Ethereum/Base）均为合法网络；仅当钱包停留在
-  // 未支持的链时才回落到 OxaChain L1（否则会把 BSC/Base 用户强行踢回 OxaChain）
+  // 对外市场链（BSC/Ethereum/Base）均为合法网络；仅当钱包停留在未支持的链
+  // （含内部测试网 OxaChain 19505）时才回落到默认链（BSC）—— OxaChain 不在可选列表内
   const currentChain = supportedChains.find(c => c.id === chainId)
   const isCorrectChain = !!currentChain
 
-  // 钱包处于未支持网络时自动切换至 OxaChain L1
+  // 钱包处于未支持网络（含 OxaChain 19505）时自动切换至默认链
   useEffect(() => {
     if (isConnected && !isCorrectChain && !isSwitching) {
       setIsSwitching(true)
-      switchChain({ chainId: OXACHAIN_ID }, {
+      switchChain({ chainId: DEFAULT_CHAIN_ID }, {
         onSuccess: () => setIsSwitching(false),
         onError: () => setIsSwitching(false),
       })

@@ -452,6 +452,7 @@
     "planCreateFailed": "建立訂閱計畫失敗",
     "publishFailed": "發布失敗",
     "signCompleteRepublish": "簽名完成，請再次點擊發布",
+    "unsupportedChain": "請先將錢包切換到 {{chains}} 網路後再發布",
     "walletNotConnected": "錢包未連接"
   },
   "studioTypes": {

@@ -14,7 +14,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
 import i18n from '@/lib/i18n'
 
-import { IDENTITY_REGISTRY_ADDRESS, CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN } from '@/lib/contract-addresses'
+import { CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 
 // 完整的 ABI 定义，与智能合约完全匹配
 import { IDENTITY_REGISTRY_ABI } from '@/abis/IdentityRegistry'
@@ -26,16 +26,17 @@ import { bytesToString, stringToBytes } from './agent-registry-utils'
 // 对外导出保持原样（原文件即 AgentChain 的公开入口）
 export type { AgentChain } from './agent-registry-types'
 
-export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgentRegistryReturn {
+export function useOnChainAgentRegistry(chain: AgentChain = DEFAULT_CHAIN_KEY): UseAgentRegistryReturn {
   const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
 
-  // 多链：chain 决定查询哪个 IdentityRegistry + chainId（钱包会切换网络）。
-  // 注意：register/setMetadata 等写操作仍固定在 OxaChain（本 hook 默认链），
-  // 非 OxaChain 的 agent 铸造走 SDK mint（链上 register(tokenURI)），此处仅用于
-  // 仪表盘按链列出用户拥有的 agent。
-  const registryAddress = CHAIN_CONTRACTS[chain]?.identityRegistry ?? IDENTITY_REGISTRY_ADDRESS
-  const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN.oxachain
+  // 多链：chain 决定查询/写入哪条链的 IdentityRegistry + chainId（钱包会切换网络）。
+  // 写操作（register/setMetadata）与查询用**同一条链**的地址并显式传 chainId ——
+  // 此前写操作固定 OxaChain 且未传 chainId，钱包在别的链上时会把交易发到该链上
+  // 根本不存在的合约地址。现由调用方传入用户钱包所在的链（Studio 发布）。
+  // 缺省回退默认对外链 BSC：OxaChain 是内部测试网，不在用户可见/可选路径上。
+  const registryAddress = CHAIN_CONTRACTS[chain]?.identityRegistry ?? CHAIN_CONTRACTS[DEFAULT_CHAIN_KEY].identityRegistry
+  const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN[DEFAULT_CHAIN_KEY]
   const registryPublicClient = usePublicClient({ chainId })
 
   const [userAgents, setUserAgents] = useState<number[]>([])
@@ -227,10 +228,11 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       setError(null)
 
       const hash = await registerWithoutURIAsync({
-        address: IDENTITY_REGISTRY_ADDRESS,
+        address: registryAddress,
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'register',
-        value: BigInt(1000000000000000), // 0.001 ETH
+        chainId,
+        value: BigInt(1000000000000000), // 0.001 原生币（BSC=BNB / ETH 链=ETH）
       })
 
       setTransactionHash(hash)
@@ -241,7 +243,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Register agent error:', err)
       return undefined
     }
-  }, [isConnected, address, registerWithoutURIAsync, setTransactionHash])
+  }, [isConnected, address, registerWithoutURIAsync, setTransactionHash, registryAddress, chainId])
 
   // 注册函数 - 带 tokenURI 版本
   const registerAgentWithTokenURI = useCallback(async (tokenURI: string): Promise<`0x${string}` | undefined> => {
@@ -257,11 +259,12 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       setError(null)
 
       const hash = await registerWithURIAsync({
-        address: IDENTITY_REGISTRY_ADDRESS,
+        address: registryAddress,
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'register',
         args: [tokenURI],
-        value: BigInt(1000000000000000), // 0.001 ETH
+        chainId,
+        value: BigInt(1000000000000000), // 0.001 原生币（BSC=BNB / ETH 链=ETH）
       })
 
       setTransactionHash(hash)
@@ -272,7 +275,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Register agent with tokenURI error:', err)
       return undefined
     }
-  }, [isConnected, address, registerWithURIAsync, setTransactionHash])
+  }, [isConnected, address, registerWithURIAsync, setTransactionHash, registryAddress, chainId])
 
   // 注册函数 - 带元数据版本
   const registerAgentWithFullMetadata = useCallback(async (
@@ -304,11 +307,12 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       setError(null)
 
       const hash = await registerWithMetadataAsync({
-        address: IDENTITY_REGISTRY_ADDRESS,
+        address: registryAddress,
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'registerWithMetadata',
         args: [tokenURI, formattedMetadata],
-        value: BigInt(1000000000000000), // 0.001 ETH
+        chainId,
+        value: BigInt(1000000000000000), // 0.001 原生币（BSC=BNB / ETH 链=ETH）
       })
 
       setTransactionHash(hash)
@@ -319,7 +323,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Register agent with metadata error:', err)
       return undefined
     }
-  }, [isConnected, address, registerWithMetadataAsync, setTransactionHash])
+  }, [isConnected, address, registerWithMetadataAsync, setTransactionHash, registryAddress, chainId])
 
   // 设置元数据
   const setMetadata = useCallback(async (
@@ -345,10 +349,11 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       const valueBytes = stringToBytes(value)
 
       const hash = await setMetadataAsync({
-        address: IDENTITY_REGISTRY_ADDRESS,
+        address: registryAddress,
         abi: IDENTITY_REGISTRY_ABI,
         functionName: 'setMetadata',
         args: [BigInt(agentId), key, valueBytes],
+        chainId,
       })
 
       setTransactionHash(hash)
@@ -359,7 +364,7 @@ export function useOnChainAgentRegistry(chain: AgentChain = 'oxachain'): UseAgen
       console.error('Set metadata error:', err)
       return undefined
     }
-  }, [isConnected, address, setMetadataAsync, setTransactionHash])
+  }, [isConnected, address, setMetadataAsync, setTransactionHash, registryAddress, chainId])
 
   // 重新获取用户 Agents
   const refetchAgents = useCallback(async (): Promise<void> => {

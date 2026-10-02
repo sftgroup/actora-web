@@ -103,11 +103,22 @@ export const baseChain = {
   },
 } as const
 
-/** 前端支持的链（wagmi createConfig.chains 与钱包切网白名单） */
-export const supportedChains = [oxaChain, bscChain, ethereumChain, baseChain] as const
+/**
+ * 前端支持的钱包链 —— **仅对外市场链**。OxaChain(19505) 是平台内部测试网，
+ * 不作为用户可选网络（其 gas 币 OXA 不对外发放）；用户发布与订阅都在自己钱包
+ * 所在的 BSC / Ethereum / Base 上进行。`oxaChain` 仍导出，供需要直连该链的
+ * 内部只读客户端（如 lib/a2a-utils.ts）复用同一份链定义。
+ */
+export const supportedChains = [bscChain, ethereumChain, baseChain] as const
+
+/** 钱包未连接或处于不受支持网络时的默认链。 */
+export const DEFAULT_CHAIN = bscChain
 
 export const config = createConfig({
-  chains: [oxaChain, bscChain, ethereumChain, baseChain],
+  // oxaChain 仅作**内部链注册**：平台内部轨道（x402/pocketx/AA）的只读客户端与
+  // 少量历史数据读取仍需要它，故保留在 wagmi config 中；但它不在 supportedChains
+  // （UI 可选网络）里，用户界面不会出现 OxaChain。
+  chains: [bscChain, ethereumChain, baseChain, oxaChain],
   connectors: [
     metaMask(),
     injected(),
@@ -118,10 +129,10 @@ export const config = createConfig({
     safe(),
   ],
   transports: {
-    [oxaChain.id]: http(RPC_URL),
     [bscChain.id]: http(BSC_RPC_URL),
     [ethereumChain.id]: http(ETHEREUM_RPC_URL),
     [baseChain.id]: http(BASE_RPC_URL),
+    [oxaChain.id]: http(RPC_URL),
   },
 })
 

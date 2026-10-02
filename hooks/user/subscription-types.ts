@@ -61,10 +61,13 @@ export interface UseUserSubscriptionsReturn {
   isError: boolean
   error: Error | null
   refetch: () => void
-  /** chain 缺省 oxachain（历史行为）；多链订阅必须传其所在链，否则会打到 OxaChain 的同号订阅上 */
+  /**
+   * 链缺省为默认对外链（BSC）；多链订阅必须传其所在链，否则会打到默认链的同号订阅上。
+   * 用户订阅一律走对外链（BSC / Ethereum / Base），OxaChain 不再是对外订阅链。
+   */
   processPayment: (subscriptionId: number, planDetails?: SubscriptionPlan, chain?: string) => Promise<`0x${string}` | undefined>
-  /** chain 缺省 oxachain；多链订阅必须传其所在链 */
+  /** chain 缺省默认对外链（BSC）；多链订阅必须传其所在链 */
   cancelSubscription: (subscriptionId: number, chain?: string) => Promise<`0x${string}` | undefined>
-  checkSubscriptionActive: (subscriptionId: number) => Promise<boolean>
+  checkSubscriptionActive: (subscriptionId: number, chain?: string) => Promise<boolean>
   getPlanDetails: (planId: number, chain?: string) => Promise<SubscriptionPlan | null>
 }

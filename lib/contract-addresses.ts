@@ -79,8 +79,27 @@ export function getExplorerTxUrl(chain: string, hash: string): string {
 export const SUBSCRIPTION_CHAINS = ['oxachain', 'bsc', 'ethereum', 'base'] as const
 export type SubscriptionChainKey = (typeof SUBSCRIPTION_CHAINS)[number]
 
-/** 解析订阅链（来自 URL 等不可信输入）；未知值回退 oxachain，与历史默认行为一致 */
-export function parseSubscriptionChain(v: unknown, fallback: SubscriptionChainKey = 'oxachain'): SubscriptionChainKey {
+/**
+ * 对外市场可见链：OxaChain 是平台内部测试网（gas 币 OXA 不对外发放），
+ * 前端不得把它作为可选网络展示给用户 —— 用户发布/订阅一律走自己钱包所在的
+ * BSC / Ethereum / Base。数组顺序即 UI 展示顺序，也是默认链的推导来源。
+ */
+export const PUBLIC_CHAINS = ['bsc', 'ethereum', 'base'] as const
+
+/** 钱包未连接、或处于不受支持网络（如 OxaChain）时的默认链。 */
+export const DEFAULT_CHAIN_KEY: SubscriptionChainKey = PUBLIC_CHAINS[0]
+
+/**
+ * 钱包 chainId → 对外市场链 key。非对外链（含 OxaChain 19505、未连接）返回 null，
+ * 调用方必须显式提示用户切链，而不是悄悄回退到某条链上发交易。
+ */
+export function publicChainFromChainId(chainId: number | undefined): SubscriptionChainKey | null {
+  if (!chainId) return null
+  return PUBLIC_CHAINS.find(c => CHAIN_ID_BY_CHAIN[c] === chainId) ?? null
+}
+
+/** 解析订阅链（来自 URL 等不可信输入）；未知值回退默认链（BSC），与「用户链为准」一致 */
+export function parseSubscriptionChain(v: unknown, fallback: SubscriptionChainKey = DEFAULT_CHAIN_KEY): SubscriptionChainKey {
   const s = String(v ?? '').toLowerCase()
   return (SUBSCRIPTION_CHAINS as readonly string[]).includes(s) ? (s as SubscriptionChainKey) : fallback
 }

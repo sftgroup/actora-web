@@ -534,6 +534,7 @@
     "planCreateFailed": "Failed to create subscription plan",
     "publishFailed": "Publish failed",
     "signCompleteRepublish": "Signature complete — click Publish again",
+    "unsupportedChain": "Please switch your wallet to the {{chains}} network before publishing",
     "walletNotConnected": "Wallet not connected"
   },
   "userAgentWallets": {

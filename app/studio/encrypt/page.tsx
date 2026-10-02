@@ -4,7 +4,7 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Shield, Key, Download, RefreshCw } from 'lucide-react'
-import { useStudio, PUBLISH_CURRENCY } from '@/components/studio/StudioContext'
+import { useStudio } from '@/components/studio/StudioContext'
 import { StepNav } from '@/components/studio/StepNav'
 import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
@@ -25,7 +25,7 @@ type ExportedPayloadKey = HostedPayloadKey & { privateKey: string }
 
 export default function EncryptPage() {
   const { t } = useTranslation()
-  const { form, setForm, fieldErrors } = useStudio()
+  const { form, setForm, fieldErrors, publishCurrency } = useStudio()
   // 导出需要网关身份（密钥归属登录钱包）；lazy 触发，避免进页面就弹签名。
   const { accessToken, isLoading: authLoading, isAuthenticated, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
 
@@ -120,8 +120,8 @@ export default function EncryptPage() {
           <div>
             <label className="text-sm text-text-secondary mb-1.5 block">
               {form.pricingType === 'subscription'
-                ? t('studio.monthlyPrice', { symbol: PUBLISH_CURRENCY })
-                : t('studio.pricePerUse', { symbol: PUBLISH_CURRENCY })}
+                ? t('studio.monthlyPrice', { symbol: publishCurrency })
+                : t('studio.pricePerUse', { symbol: publishCurrency })}
             </label>
             <input value={form.price} onChange={e => setForm({...form, price: e.target.value})} placeholder={t('studio.pricePlaceholder')}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none transition-colors ${fieldErrors.price ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`} />

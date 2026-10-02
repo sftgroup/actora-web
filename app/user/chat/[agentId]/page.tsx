@@ -20,14 +20,16 @@ import { Send, Brain, AlertCircle, ArrowLeft, ArrowRight, Loader2, Trash2, Squar
 import Link from 'next/link'
 import { ModelOption, HISTORY_KEY_PREFIX, llmApiKeyFromLocalStorage } from './chat-utils'
 import { GATEWAY_URL_OPTIONAL as gatewayUrl } from '@/lib/gateway'
+import { DEFAULT_CHAIN_KEY, type SubscriptionChainKey } from '@/lib/contract-addresses'
 
 export default function ChatPage() {
   const { t } = useTranslation()
   const params = useParams()
   const searchParams = useSearchParams()
   const agentId = Number(params.agentId)
-  // 多链：?chain=bsc → BSC 市场 agent 的详情/订阅门禁读取对应链数据。
-  const chain = (searchParams.get('chain') || 'oxachain') as 'oxachain' | 'bsc'
+  // 多链：?chain=bsc|ethereum|base → 对外市场链 agent 的详情/订阅门禁读取对应链数据。
+  // 缺省回退默认对外链 BSC；OxaChain 是内部测试网，不再作为用户可见链。
+  const chain = (searchParams.get('chain') || DEFAULT_CHAIN_KEY) as SubscriptionChainKey
   const historyKey = `${HISTORY_KEY_PREFIX}${agentId}`
 
   const [inputMessage, setInputMessage] = useState('')

@@ -1,7 +1,6 @@
 // hooks/user/useUserSubscriptions.ts
 // P5 拆分：本文件保留为「公开入口」——对外导出与行为完全不变，实现按职责拆到：
 //   - ./subscription-types.ts           枚举 / 接口（纯类型真源）
-//   - ./subscription-utils.ts           地址解析、合约原始数据转换
 //   - ./useSubscriptionDetail.ts        单条订阅详情 hook
 //   - ./subscription-plan-resolver.ts   由链上订阅反查 planId
 'use client'
@@ -15,12 +14,13 @@ import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
 import {
   CHAIN_CONTRACTS,
   CHAIN_ID_BY_CHAIN,
+  DEFAULT_CHAIN_KEY,
+  PUBLIC_CHAINS,
   parseSubscriptionChain,
   type SubscriptionChainKey,
 } from '@/lib/contract-addresses'
 
 import { BillingPeriod, SubscriptionPlan, SubscriptionStatus, type Subscription, type UseUserSubscriptionsReturn } from './subscription-types'
-import { getSubscriptionManagerAddress } from './subscription-utils'
 
 // 对外导出保持原样（原文件即这些符号的公开入口）
 export { SubscriptionStatus, BillingPeriod } from './subscription-types'
@@ -34,8 +34,6 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   const queryClient = useQueryClient()
   const { writeContractAsync } = useWriteContract()
   const [error, setError] = useState<Error | null>(null)
-
-  const subscriptionManagerAddress = getSubscriptionManagerAddress()
 
   // 多链读：稳定币计价计划只在 BSC / Ethereum / Base 登记白名单，读计划必须走对应链的
   // SubscriptionManager + public client，否则会拿 OxaChain 地址在别的链上读（必然读空）。
@@ -51,7 +49,9 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
   }, [publicClient, publicClientBsc, publicClientEth, publicClientBase])
 
-  // 获取用户订阅
+  // 获取用户订阅：逐条对外链（BSC / Ethereum / Base）读各自的 SubscriptionManager。
+  // OxaChain 是平台内部测试网、不在对外市场展示，故不再读取；用户订阅一律走对外链。
+  // subscriptionId 只在链内唯一，读到的每条都标上 chain，供详情 / 续费按链路由。
   const {
     data: subscriptions,
     isLoading,
@@ -61,70 +61,65 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   } = useQuery({
     queryKey: ['userSubscriptions', address],
     queryFn: async (): Promise<Subscription[] | null> => {
-      if (!address || !publicClient || !isConnected) {
+      if (!address || !isConnected) {
         return null
       }
 
-      try {
-        // v3 合约：getUserSubscriptions 返回 uint256[]（订阅 ID 列表），详情走 getSubscriptionDetail
-        const ids = await publicClient.readContract({
-          address: subscriptionManagerAddress,
-          abi: SUBSCRIPTION_MANAGER_ABI,
-          functionName: 'getUserSubscriptions',
-          args: [address]
-        }) as unknown as bigint[]
-
-        const subs: Subscription[] = []
-        const now = BigInt(Math.floor(Date.now() / 1000))
-        for (const id of ids) {
-          const d = await publicClient.readContract({
-            address: subscriptionManagerAddress,
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      const perChain = await Promise.all(PUBLIC_CHAINS.map(async (chainKey): Promise<Subscription[]> => {
+        const pc = publicForChain(chainKey)
+        if (!pc) return []
+        const manager = CHAIN_CONTRACTS[chainKey].subscriptionManager
+        try {
+          // v3 合约：getUserSubscriptions 返回 uint256[]（订阅 ID 列表），详情走 getSubscriptionDetail
+          const ids = await pc.readContract({
+            address: manager,
             abi: SUBSCRIPTION_MANAGER_ABI,
-            functionName: 'getSubscriptionDetail',
-            args: [id]
-          }) as any
-          if (!d || Number(d.subscriptionId) === 0 || Number(d.agentId) === 0) continue
-          const status = Number(d.status)
-          const expiresAt = BigInt(d.expiresAt?.toString() || '0')
-          const startedAt = BigInt(d.startedAt?.toString() || '0')
-          subs.push({
-            subscriptionId: BigInt(d.subscriptionId.toString()),
-            planId: BigInt(0), // v3 无 planId（按 agent+period 订阅）
-            agentId: BigInt(d.agentId.toString()),
-            subscriber: (typeof d.subscriber === 'string' && d.subscriber.startsWith('0x')) ? d.subscriber as `0x${string}` : ZERO_ADDRESS,
-            status: status as SubscriptionStatus,
-            startDate: startedAt,
-            nextBillingDate: expiresAt,
-            endDate: expiresAt,
-            currentUsage: BigInt(d.amountPaid?.toString() || '0'),
-            totalPaid: BigInt(d.amountPaid?.toString() || '0'),
-            createdAt: BigInt(0),
-            isActive: status === SubscriptionStatus.Active && expiresAt + BigInt(3 * 24 * 60 * 60) > now,
-          })
-        }
-        const transformedData = subs
-        return transformedData
-      } catch (err) {
-        console.error('❌ 获取用户订阅失败:', err)
+            functionName: 'getUserSubscriptions',
+            args: [address]
+          }) as unknown as bigint[]
 
-        // 检查是否是合约不存在或方法不存在
-        const errorMessage = err instanceof Error ? err.message : 'Unknown error'
-        if (errorMessage.includes('execution reverted') || errorMessage.includes('Contract method not found')) {
-          const friendlyError = new Error(i18n.t('subscriptionErrors.contractUnavailable'))
-          setError(friendlyError)
-          throw friendlyError
+          const subs: Subscription[] = []
+          for (const id of ids) {
+            const d = await pc.readContract({
+              address: manager,
+              abi: SUBSCRIPTION_MANAGER_ABI,
+              functionName: 'getSubscriptionDetail',
+              args: [id]
+            }) as any
+            if (!d || Number(d.subscriptionId) === 0 || Number(d.agentId) === 0) continue
+            const status = Number(d.status)
+            const expiresAt = BigInt(d.expiresAt?.toString() || '0')
+            const startedAt = BigInt(d.startedAt?.toString() || '0')
+            subs.push({
+              subscriptionId: BigInt(d.subscriptionId.toString()),
+              planId: BigInt(0), // v3 无 planId（按 agent+period 订阅）
+              agentId: BigInt(d.agentId.toString()),
+              subscriber: (typeof d.subscriber === 'string' && d.subscriber.startsWith('0x')) ? d.subscriber as `0x${string}` : ZERO_ADDRESS,
+              status: status as SubscriptionStatus,
+              startDate: startedAt,
+              nextBillingDate: expiresAt,
+              endDate: expiresAt,
+              currentUsage: BigInt(d.amountPaid?.toString() || '0'),
+              totalPaid: BigInt(d.amountPaid?.toString() || '0'),
+              createdAt: BigInt(0),
+              period: String(d.period ?? ''),
+              payToken: (typeof d.payToken === 'string' && d.payToken.startsWith('0x')) ? d.payToken as `0x${string}` : ZERO_ADDRESS,
+              chain: chainKey,
+              isActive: status === SubscriptionStatus.Active && expiresAt + BigInt(3 * 24 * 60 * 60) > now,
+            })
+          }
+          return subs
+        } catch (err) {
+          // 单链读失败（RPC 抖动 / 该链暂无订阅）不应让整个面板报错，跳过该链继续聚合。
+          console.warn(`获取用户订阅失败 (chain=${chainKey}):`, err)
+          return []
         }
+      }))
 
-        const friendlyError = new Error(
-          err instanceof Error
-            ? i18n.t('subscriptionErrors.fetchFailed', { message: err.message })
-            : i18n.t('subscriptionErrors.cannotConnect')
-        )
-        setError(friendlyError)
-        throw friendlyError
-      }
+      return perChain.flat()
     },
-    enabled: !!address && !!publicClient && isConnected,
+    enabled: !!address && isConnected,
     staleTime: 2 * 60 * 1000, // 2分钟
     retry: 2,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
@@ -137,8 +132,8 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
   }, [queryError])
 
-  // 获取计划详情（chain 缺省 oxachain；读 token 计价计划必须传其所在链）
-  const getPlanDetails = useCallback(async (planId: number, chain: string = 'oxachain'): Promise<SubscriptionPlan | null> => {
+  // 获取计划详情（chain 缺省默认对外链 BSC；多链订阅必须传其所在链）
+  const getPlanDetails = useCallback(async (planId: number, chain: string = DEFAULT_CHAIN_KEY): Promise<SubscriptionPlan | null> => {
     const chainKey = parseSubscriptionChain(chain)
     const pc = publicForChain(chainKey)
     if (!pc) {
@@ -179,16 +174,18 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
   }, [publicForChain])
 
-  // 检查订阅是否活跃
-  const checkSubscriptionActive = useCallback(async (subscriptionId: number): Promise<boolean> => {
-    if (!publicClient || !address) {
+  // 检查订阅是否活跃（chain 缺省默认对外链 BSC；多链订阅必须传其所在链）
+  const checkSubscriptionActive = useCallback(async (subscriptionId: number, chain: string = DEFAULT_CHAIN_KEY): Promise<boolean> => {
+    const chainKey = parseSubscriptionChain(chain)
+    const pc = publicForChain(chainKey)
+    if (!pc || !address) {
       return false
     }
 
     try {
       // v3 无 isSubscriptionActive，改用 getSubscriptionDetail 读 status
-      const d = await publicClient.readContract({
-        address: subscriptionManagerAddress,
+      const d = await pc.readContract({
+        address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
         abi: SUBSCRIPTION_MANAGER_ABI,
         functionName: 'getSubscriptionDetail',
         args: [BigInt(subscriptionId)]
@@ -200,14 +197,14 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
       console.error('检查订阅活跃状态失败:', err)
       return false
     }
-  }, [publicClient, address])
+  }, [publicForChain, address])
 
-  // 处理支付（续费）。chain 缺省 oxachain；多链订阅必须传其所在链，否则会用 OxaChain 的
+  // 处理支付（续费）。chain 缺省默认对外链 BSC；多链订阅必须传其所在链，否则会用错误的
   // SubscriptionManager 地址去调（必然失败），且 writeContract 的 chainId 也会指错链。
   const processPayment = useCallback(async (
     subscriptionId: number,
     planDetails?: SubscriptionPlan,
-    chain: string = 'oxachain'
+    chain: string = DEFAULT_CHAIN_KEY
   ): Promise<`0x${string}` | undefined> => {
     if (!address) {
       throw new Error(i18n.t('subscriptionErrors.connectWallet'))
@@ -251,8 +248,8 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
   }, [address, writeContractAsync, refetch])
 
-  // 取消订阅。chain 缺省 oxachain；多链订阅必须传其所在链（同 processPayment 的理由）。
-  const cancelSubscription = useCallback(async (subscriptionId: number, chain: string = 'oxachain'): Promise<`0x${string}` | undefined> => {
+  // 取消订阅。chain 缺省默认对外链 BSC；多链订阅必须传其所在链（同 processPayment 的理由）。
+  const cancelSubscription = useCallback(async (subscriptionId: number, chain: string = DEFAULT_CHAIN_KEY): Promise<`0x${string}` | undefined> => {
     if (!address) {
       throw new Error(i18n.t('subscriptionErrors.connectWallet'))
     }

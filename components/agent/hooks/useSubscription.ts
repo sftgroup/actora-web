@@ -16,6 +16,7 @@ import {
   SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS,
   SUBSCRIPTION_MANAGER_BASE_ADDRESS,
   CHAIN_ID_BY_CHAIN,
+  DEFAULT_CHAIN_KEY,
 } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 
@@ -218,11 +219,12 @@ export function useSubscription(): UseSubscriptionReturn {
   }, [publicClient])
 
   // ── Subscribe (SDK — event-parsed subscriptionId/expiresAt) ─────────────
-  // chain: 'oxachain'（默认）/ 'bsc' / 'ethereum' / 'base'。各链使用各自部署的
+  // chain: 缺省默认对外链 BSC / 'bsc' / 'ethereum' / 'base'。各链使用各自部署的
   // SubscriptionManager + 对应 public client（钱包会被引导切换网络）。
+  // 用户订阅一律走对外市场链；OxaChain 已不在对外订阅路径上。
   // payToken：计划的白名单稳定币地址；传非零地址时先 ERC20 approve 再订阅
   // （合约 require msg.value == 0 for ERC20 plans，订阅本身不带 value）。
-  const subscribe = useCallback(async (planId:number, value?:bigint, chain: SubscriptionChain = 'oxachain', payToken?: string) => {
+  const subscribe = useCallback(async (planId:number, value?:bigint, chain: SubscriptionChain = DEFAULT_CHAIN_KEY, payToken?: string) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
     const mgr = managerForChain(chain)
     const pc = publicForChain(chain)
@@ -274,18 +276,18 @@ export function useSubscription(): UseSubscriptionReturn {
   // ── Create plan (v2 signature) ──────────────────────────────────────────
   // payToken 由调用方传入：ZERO_ADDRESS（原生币）或白名单稳定币地址
   // （如 BSC/ETH/Base 的 USDT/USDC）。非白名单 ERC20 会被合约 revert。
-  // chain：目标链（默认 oxachain）。建计划写入对应链的 SubscriptionManager，
+  // chain：目标链（默认对外链 BSC）。建计划写入对应链的 SubscriptionManager，
   // 钱包未连接该链时 wagmi 会先触发 switchChain。
   const createSubscriptionPlan = useCallback(async (
     agentId:number, _name:string, _desc:string, _token:string, price:number, period:BillingPeriod, _max:number,
-    chain: SubscriptionChain = 'oxachain'
+    chain: SubscriptionChain = DEFAULT_CHAIN_KEY
   ) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
     const periodStr = BILLING_PERIOD_TO_ONCHAIN[period]
     if (!periodStr) throw new Error('Quarterly plans are not supported on-chain (only day/week/month/year)')
     const payToken = (_token as Address) || ZERO_ADDRESS
     const smAddress = SM_ADDRESS_BY_CHAIN[chain]
-    const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN.oxachain
+    const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN[DEFAULT_CHAIN_KEY]
     try {
       const h = await createAsync({ address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan', args:[BigInt(agentId),BigInt(price),periodStr,payToken,BigInt(0)] })
       setTxHash(h); return h

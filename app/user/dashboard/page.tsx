@@ -16,7 +16,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { formatUnits } from 'viem'
 import { publicClient } from '@/lib/a2a-utils'
-import { resolvePayTokenMeta, IDENTITY_REGISTRY_ADDRESS } from '@/lib/contract-addresses'
+import { resolvePayTokenMeta, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY, IDENTITY_REGISTRY_ADDRESS } from '@/lib/contract-addresses'
 
 export default function UserDashboard() {
   const { t } = useTranslation()
@@ -58,12 +58,12 @@ export default function UserDashboard() {
   // Stats
   const activeCount = subscriptions?.filter(s => s.isActive).length ?? 0
   const totalUsage = subscriptions?.reduce((acc, s) => acc + Number(s.currentUsage || 0), 0) ?? 0
-  // 订阅来自 useUserSubscriptions()，该 hook 只读 OxaChain（SubscriptionManager 地址 + 默认
-  // publicClient），返回结构体未填充 payToken/chain ⇒ 回退按 OxaChain 原生币（OXA, 18 位）解析；
+  // 订阅来自 useUserSubscriptions()，该 hook 逐条对外链（BSC / Ethereum / Base）读取并给每条
+  // 打上 chain 标记（OxaChain 已不在对外订阅路径上）；按订阅所在链 + payToken 解析计价币。
   // 用 formatUnits 做 BigInt 精确换算，避免 Number(x)/1e18 在 >2^53 wei 时的精度损失。
-  const payMeta = resolvePayTokenMeta(subscriptions?.[0]?.payToken, subscriptions?.[0]?.chain ?? 'oxachain')
+  const payMeta = resolvePayTokenMeta(subscriptions?.[0]?.payToken, subscriptions?.[0]?.chain ?? DEFAULT_CHAIN_KEY)
   const payDecimals = payMeta?.decimals ?? 18
-  const paySymbol = payMeta?.symbol ?? 'OXA'
+  const paySymbol = payMeta?.symbol ?? NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]
   const totalSpent = formatUnits(subscriptions?.reduce((acc, s) => acc + s.totalPaid, BigInt(0)) ?? BigInt(0), payDecimals)
 
   const statCards = [
@@ -165,9 +165,9 @@ export default function UserDashboard() {
                 {filteredSubscriptions.map(sub => {
                   const agent = allAgents.find(a => a.id === Number(sub.agentId))
                   const isActive = sub.isActive === true
-                  // 同上：按订阅所在链 + payToken 解析计价币（缺省 OxaChain 原生币 OXA）
-                  const subMeta = resolvePayTokenMeta(sub.payToken, sub.chain ?? 'oxachain')
-                  const paidDisplay = `${formatUnits(sub.totalPaid, subMeta?.decimals ?? 18)} ${subMeta?.symbol ?? 'OXA'}`
+                  // 按订阅所在链 + payToken 解析计价币（缺省默认对外链 BSC）
+                  const subMeta = resolvePayTokenMeta(sub.payToken, sub.chain ?? DEFAULT_CHAIN_KEY)
+                  const paidDisplay = `${formatUnits(sub.totalPaid, subMeta?.decimals ?? 18)} ${subMeta?.symbol ?? NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
                   return (
                     <div key={sub.subscriptionId.toString()} className="glass-card-hover p-5 rounded-xl border border-white/5">
                       <div className="flex items-start justify-between">
@@ -197,7 +197,7 @@ export default function UserDashboard() {
                       {isActive && sub.endDate > 0 && (
                         <div className="mt-4 p-3 rounded-lg bg-yellow-400/5 border border-yellow-400/10 text-sm text-yellow-400/80 flex justify-between">
                           <span>{t('userDashboard.expires', { date: new Date(Number(sub.endDate) * 1000).toLocaleDateString() })}</span>
-                          <Link href={`/user/subscriptions/${sub.subscriptionId}`} className="font-medium hover:text-yellow-400">{t('userDashboard.renew')}</Link>
+                          <Link href={`/user/subscriptions/${sub.subscriptionId}?chain=${sub.chain ?? DEFAULT_CHAIN_KEY}`} className="font-medium hover:text-yellow-400">{t('userDashboard.renew')}</Link>
                         </div>
                       )}
                     </div>

@@ -2,22 +2,21 @@
 'use client'
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react'
-import { useAccount } from 'wagmi'
+import { useAccount, useChainId } from 'wagmi'
 import { useOnChainAgentRegistry as useAgentRegistry } from '@/components/agent/hooks/useAgentRegistry'
 import { encryptPayload, generateAesKey, eciesEncrypt, generateKeyPair } from '@actora/sdk/core'
 import type { AgentPayload, AgentPrivatePayload, EncryptedPayload } from '@actora/sdk/core'
 import { makeEmptyForm, type AgentForm } from './types'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
-import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
+import { NATIVE_SYMBOL, publicChainFromChainId, DEFAULT_CHAIN_KEY, PUBLIC_CHAINS, type SubscriptionChainKey } from '@/lib/contract-addresses'
 import { useTranslation } from 'react-i18next'
 
-// 链上发布（registerWithMetadata）固定走 OxaChain —— useOnChainAgentRegistry 的 register*
-// 写操作绑定该链（见 components/agent/hooks/useAgentRegistry.ts 顶部说明），因此计价币就是
-// 该链原生币。链上 agentPayload 与上传 IPFS 的 metadata 必须取同一个值，否则同一次发布会
-// 产生两份互相矛盾的计价声明（此前一处写 'OXA'、另一处写 'ETH'）。
-export const PUBLISH_CHAIN = 'oxachain' as const
-export const PUBLISH_CURRENCY = NATIVE_SYMBOL[PUBLISH_CHAIN]
+// 链上发布不再固定走某条链：**发布链 = 用户钱包当前所在的对外市场链**
+// （PUBLIC_CHAINS = BSC / Ethereum / Base）。OxaChain 是平台内部测试网（gas 币 OXA
+// 不对外发放），不再是用户可选网络。计价币随发布链取该链原生币，且链上 agentPayload
+// 与上传 IPFS 的 metadata 必须取同一个值，否则同一次发布会产生两份互相矛盾的计价声明。
+const SUPPORTED_CHAINS_LABEL = PUBLIC_CHAINS.join(' / ')
 
 /** 一次发布所用的 payload 密钥材料。hosted=false 表示网关不可用时的本地兜底。 */
 interface PayloadKeyMaterial {
@@ -61,6 +60,10 @@ interface StudioCtx {
   ipfsHash: string | null
   isConnected: boolean
   isConfirming: boolean
+  /** 本次发布所用的对外市场链（= 用户钱包当前所在链；不在对外链时退到默认链）。 */
+  publishChain: SubscriptionChainKey
+  /** 发布计价币，随 publishChain 取该链原生币。 */
+  publishCurrency: string
   publish: () => Promise<void>
   addSkill: () => void
   updateSkill: (i: number, field: string, value: string) => void
@@ -72,7 +75,13 @@ const StudioCtx = createContext<StudioCtx | null>(null)
 export function StudioProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { isConnected, address } = useAccount()
-  const { registerAgentWithMetadata, isConfirming } = useAgentRegistry()
+  const walletChainId = useChainId()
+  // 发布链 = 用户钱包当前所在的对外链。非对外链（未连接 / OxaChain 19505 / 其它）
+  // 时为 null —— 展示上退到默认链，但真正发布前会被 publish() 拦下要求切链。
+  const publishChainKey = publicChainFromChainId(walletChainId)
+  const publishChain: SubscriptionChainKey = publishChainKey ?? DEFAULT_CHAIN_KEY
+  const publishCurrency = NATIVE_SYMBOL[publishChain]
+  const { registerAgentWithMetadata, isConfirming } = useAgentRegistry(publishChain)
   // 中心化发布需要 Gateway JWT（注册用户 access_token）；lazy 触发，避免进页面就弹签名。
   const { accessToken, isLoading: authLoading, isAuthenticated: isGatewayAuth, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
 
@@ -197,6 +206,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      // 链上发布必须落在对外市场链（BSC / Ethereum / Base）上 —— OxaChain 是平台
+      // 内部测试网，gas 币 OXA 不对外发放。钱包不在这些链上时先要求切换，避免把交易
+      // 发到没有对应合约地址的链上。
+      if (!publishChainKey) {
+        throw new Error(t('studioContext.unsupportedChain', { chains: SUPPORTED_CHAINS_LABEL }))
+      }
+
       // 链上发布会向网关申领一把托管 payload 密钥（每 Agent 一把），因此需要网关
       // 身份；未登录则先触发一次钱包签名，再让用户重新发布。
       if (!isGatewayAuth || !accessToken) {
@@ -223,7 +239,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         authenticationMethod: 'ecdsa',
         pricing: {
           type: form.pricingType === 'subscription' ? 'subscription' as const : 'pay_per_use' as const,
-          currency: PUBLISH_CURRENCY,
+          currency: publishCurrency,
           amount: form.price || '0',
         },
         skills: form.skills.map(s => ({
@@ -265,7 +281,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
               name: form.name, description: form.description,
               tags: tagList,
               category: form.category || 'other',
-              pricing: { type: form.pricingType, amount: form.price || '0', currency: PUBLISH_CURRENCY },
+              pricing: { type: form.pricingType, amount: form.price || '0', currency: publishCurrency },
               version: '1.0.0',
             },
             schema_version: 'actora/v2',
@@ -321,13 +337,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     } catch (e: any) {
       setError(e.message || t('studioContext.publishFailed'))
     } finally { setPublishing(false) }
-  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, claimPayloadKey, t])
+  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, claimPayloadKey, t, publishChainKey, publishCurrency])
 
   return (
     <StudioCtx.Provider value={{
       form, setForm, fieldErrors, setFieldErrors,
       publishing, error, keyWarning, txHash, ipfsHash,
       isConnected, isConfirming,
+      publishChain, publishCurrency,
       publish, addSkill, updateSkill, removeSkill,
     }}>
       {children}

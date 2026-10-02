@@ -7,11 +7,11 @@ import { useAccount, usePublicClient } from 'wagmi'
 import { useQuery } from '@tanstack/react-query'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
-import { CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN, parseSubscriptionChain } from '@/lib/contract-addresses'
+import { CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN, DEFAULT_CHAIN_KEY, parseSubscriptionChain } from '@/lib/contract-addresses'
 import { Subscription, SubscriptionStatus } from './subscription-types'
 
-// 获取单个订阅详情的Hook（chain 缺省 oxachain；稳定币计价订阅必须传其所在链）
-export function useSubscriptionDetail(subscriptionId: number, chain: string = 'oxachain') {
+// 获取单个订阅详情的Hook（chain 缺省默认对外链 BSC；多链订阅必须传其所在链）
+export function useSubscriptionDetail(subscriptionId: number, chain: string = DEFAULT_CHAIN_KEY) {
   const { address, isConnected } = useAccount()
   const chainKey = parseSubscriptionChain(chain)
   const publicClient = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN[chainKey] })

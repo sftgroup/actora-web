@@ -68,12 +68,12 @@ describe('processPayment / cancelSubscription 按链路由', () => {
     }))
   })
 
-  it('不传 chain → 回退 OxaChain（历史行为不变）', async () => {
+  it('不传 chain → 回退默认对外链 BSC（OxaChain 已不在对外订阅路径）', async () => {
     const { result } = renderHook(() => useUserSubscriptions(), { wrapper })
     await result.current.processPayment(1)
     expect(state.writeContractAsync).toHaveBeenCalledWith(expect.objectContaining({
-      address: CHAIN_CONTRACTS.oxachain.subscriptionManager,
-      chainId: CHAIN_ID_BY_CHAIN.oxachain,
+      address: CHAIN_CONTRACTS.bsc.subscriptionManager,
+      chainId: CHAIN_ID_BY_CHAIN.bsc,
     }))
   })
 })

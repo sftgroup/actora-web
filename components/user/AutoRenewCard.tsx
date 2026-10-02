@@ -50,7 +50,7 @@ interface AutoRenewCardProps {
   /** 当前订阅是否 active（仅 active 可开启自动续订） */
   isActive: boolean
   expiresAt?: bigint
-  /** 订阅所在链（oxachain / bsc / ethereum / base），缺省 oxachain。读写与充值都按它路由 */
+  /** 订阅所在链（bsc / ethereum / base），缺省默认对外链 BSC。读写与充值都按它路由 */
   chain?: string
   /** 计划计价币：address(0) 或 'native' = 原生币；白名单稳定币地址 = ERC-20 计价（轨 A） */
   payToken?: string

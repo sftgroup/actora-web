@@ -243,7 +243,7 @@ describe('97/98/99 — enable → pending-sign 与 Cancel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Enable Auto-Renew' }))
     await waitFor(() => expect(state.enableAutoRenew).toHaveBeenCalledTimes(1))
     expect(state.enableAutoRenew).toHaveBeenCalledWith('tok', {
-      agentId: 1, planId: 1, subscriptionId: 10, planPriceWei: '1000000000000000', chain: 'oxachain',
+      agentId: 1, planId: 1, subscriptionId: 10, planPriceWei: '1000000000000000', chain: 'bsc',
     })
     expect(await screen.findByText(/Enable request ready — sign to authorize/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign & Enable' })).toBeInTheDocument()
@@ -296,7 +296,7 @@ describe('100/101/102 — eth_sign 与 confirm', () => {
     await screen.findByRole('button', { name: 'Sign & Enable' })
     await userEvent.click(screen.getByRole('button', { name: 'Sign & Enable' }))
     expect(await screen.findByText('Auto-renew enabled — the smart account will renew this subscription automatically.')).toBeInTheDocument()
-    expect(state.confirmAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, ownerSignature: SIGN, chain: 'oxachain' })
+    expect(state.confirmAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, ownerSignature: SIGN, chain: 'bsc' })
   })
 
   it('confirm revert（receiptSuccess=false）→ 错误含 op 前缀', async () => {
@@ -324,7 +324,7 @@ describe('L12 自愈 — enable 检测残留 session → 先撤销再 enable', (
     await userEvent.click(await screen.findByRole('button', { name: 'Enable Auto-Renew' }))
     await waitFor(() => expect(state.revokeAutoRenew).toHaveBeenCalledTimes(1))
     expect(state.revokeAutoRenew).toHaveBeenCalledWith('tok', {
-      agentId: 1, planId: 1, chain: 'oxachain',
+      agentId: 1, planId: 1, chain: 'bsc',
       disableUserOpHash: '0x' + 'cd'.repeat(32),
       ownerSignature: SIGN,
       accountAddress: ACCOUNT,
@@ -392,7 +392,7 @@ describe('105/106/107 — disable / refresh / copy', () => {
     const btn = await screen.findByRole('button', { name: 'Disable Auto-Renew' })
     await userEvent.click(btn)
     expect(window.confirm).toHaveBeenCalled()
-    await waitFor(() => expect(state.disableAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, chain: 'oxachain' }))
+    await waitFor(() => expect(state.disableAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, chain: 'bsc' }))
     expect(await screen.findByText(/Auto-renew is off/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Re-enable' })).toBeInTheDocument()
     expect(screen.getByText(/Previously renewed 5×/)).toBeInTheDocument()
@@ -454,7 +454,7 @@ describe('resume — 暂停恢复', () => {
     expect(await screen.findByText(/Auto-renew paused/)).toBeInTheDocument()
     expect(screen.getByText(/2 consecutive failures/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Resume Auto-Renew' }))
-    await waitFor(() => expect(state.resumeAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, chain: 'oxachain' }))
+    await waitFor(() => expect(state.resumeAutoRenew).toHaveBeenCalledWith('tok', { agentId: 1, planId: 1, chain: 'bsc' }))
     expect(await screen.findByText(/Auto-renew resumed/)).toBeInTheDocument()
   })
 

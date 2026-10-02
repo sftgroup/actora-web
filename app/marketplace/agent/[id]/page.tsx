@@ -10,7 +10,7 @@ import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
 import { useSubscription, BillingPeriod, type SubscriptionChain } from '@/components/agent/hooks/useSubscription'
 import { useHasActiveSubscription } from '@/components/guard/SubscriptionGuard'
 import { useCentralSubscription } from '@/hooks/useCentralSubscription'
-import { resolvePayToken, NATIVE_SYMBOL } from '@/lib/contract-addresses'
+import { resolvePayToken, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 import { shortAddress } from '@/lib/format'
 import { useAccount } from 'wagmi'
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,8 +26,9 @@ export default function AgentDetailPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   const agentId = Number(params.id)
-  // 多链：?chain=bsc|ethereum|base → 对应链市场 agent；缺省走 oxachain/central 向后兼容。
-  const chain = (searchParams.get('chain') || 'oxachain') as SubscriptionChain
+  // 多链：?chain=bsc|ethereum|base → 对应链市场 agent。缺省回退默认对外链 BSC；
+  // OxaChain 是平台内部测试网，不再作为对外市场链出现在 URL 里。
+  const chain = (searchParams.get('chain') || DEFAULT_CHAIN_KEY) as SubscriptionChain
   const { address, isConnected } = useAccount()
   const queryClient = useQueryClient()
 
@@ -42,8 +43,9 @@ export default function AgentDetailPage() {
   const { isValid: hasActiveSub, isLoading: isCheckingSub } = useHasActiveSubscription(agentId, chain)
 
   const isCentral = agentDetail?.source === 'central'
-  const isBsc = chain === 'bsc'
-  const chatHref = isBsc ? `/user/chat/${agentId}?chain=bsc` : `/user/chat/${agentId}`
+  // 对外市场链徽标（BSC / Ethereum / Base；central 走「中心化」标记，不显示链徽标）
+  const publicChainLabel = chain === 'bsc' ? 'BSC' : chain === 'ethereum' ? 'Ethereum' : chain === 'base' ? 'Base' : null
+  const chatHref = `/user/chat/${agentId}?chain=${chain}`
 
   const [activeTab, setActiveTab] = useState<'overview' | 'skills' | 'reviews' | 'pricing'>('overview')
   const [subscribingPlanId, setSubscribingPlanId] = useState<number | null>(null)
@@ -143,9 +145,9 @@ export default function AgentDetailPage() {
               <p className="body text-text-secondary mb-4">{meta.description || t('agentDetail.noDescription')}</p>
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="flex items-center gap-1 text-yellow-400"><Star className="w-3.5 h-3.5 fill-current" /> {rating} ({count} {t('agentDetail.reviews')})</span>
-                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || (NATIVE_SYMBOL[chain] || 'OXA')}{price.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')}</span>}
+                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}{price.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')}</span>}
                 {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
-                {isBsc && <span className="px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400">BSC</span>}
+                {publicChainLabel && <span className="px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400">{publicChainLabel}</span>}
                 {tags.slice(0, 5).map((t: string) => <span key={t} className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t}</span>)}
                 {hasActiveSub && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-400/10 text-green-400"><CheckCircle className="w-3 h-3" /> {t('agentDetail.subscribed')}</span>}
               </div>
@@ -349,7 +351,7 @@ export default function AgentDetailPage() {
                 const payMeta = resolvePayToken(plan.payToken, chain)
                 const priceDisplay = payMeta
                   ? `${Number(plan.price) / Math.pow(10, payMeta.decimals)} ${payMeta.symbol}`
-                  : `${Number(plan.price) / 1e18} ${NATIVE_SYMBOL[chain] || 'OXA'}`
+                  : `${Number(plan.price) / 1e18} ${NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
                 return (
                   <div key={planId} className="glass-card glass-card-hover p-6">
                     <div className="flex items-center justify-between mb-2">

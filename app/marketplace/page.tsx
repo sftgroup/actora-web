@@ -9,16 +9,18 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Brain, Search, Tag, ArrowRight, Star, X, ChevronDown, Check, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import Link from 'next/link'
-import { SUBSCRIPTION_CHAINS } from '@/lib/contract-addresses'
+import { PUBLIC_CHAINS, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 
-// 链过滤/显示名：过滤项由 SUBSCRIPTION_CHAINS（网关 chain 白名单）驱动，不再写死链列表；
+// 链过滤/显示名：过滤项只列**对外市场链**（PUBLIC_CHAINS，不含内部测试网 OxaChain）；
 // 显示名走 i18n，键与链 key 一一对应（三语键结构一致）。
 const CHAIN_LABEL_KEYS: Record<string, string> = {
-  oxachain: 'marketplace.chainOxachain',
   bsc: 'marketplace.chainBsc',
   ethereum: 'marketplace.chainEthereum',
   base: 'marketplace.chainBase',
 }
+
+/** 对外列表一律排除的内部链（OxaChain：OXA 不对外发放，不作为用户可见市场）。 */
+const EXCLUDED_CHAIN = 'oxachain'
 
 export default function MarketplacePage() {
   const { t } = useTranslation()
@@ -26,7 +28,12 @@ export default function MarketplacePage() {
   const pageSize = 12
   const [chainFilter, setChainFilter] = useState('all')
 
-  const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(pageSize, currentPage, chainFilter === 'all' ? '' : chainFilter)
+  const { agents, isLoading, totalAgents, loadedCount, refetch } = useAgentRegistry(
+    pageSize,
+    currentPage,
+    chainFilter === 'all' ? '' : chainFilter,
+    EXCLUDED_CHAIN,
+  )
   const { filteredAgents, availableTags, filters, setQuery, setTags, setSortBy, resetFilters, hasActiveFilters } = useAgentSearch(agents)
   const { ratings } = useAgentRatings(filteredAgents.map(a => a.id))
   const totalPages = Math.max(1, Math.ceil(totalAgents / pageSize))
@@ -138,9 +145,9 @@ export default function MarketplacePage() {
             )}
           </div>
 
-          {/* 链过滤（多链市场：全部 + 各白名单链，列表由 SUBSCRIPTION_CHAINS 驱动） */}
+          {/* 链过滤（对外市场链：全部 + PUBLIC_CHAINS，不含内部测试网 OxaChain） */}
           <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/5 rounded-2xl">
-            {(['all', ...SUBSCRIPTION_CHAINS] as const).map(c => (
+            {(['all', ...PUBLIC_CHAINS] as const).map(c => (
               <button
                 key={c}
                 onClick={() => { setChainFilter(c); setCurrentPage(1) }}

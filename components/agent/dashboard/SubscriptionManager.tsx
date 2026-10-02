@@ -34,11 +34,13 @@ import {
 import { SubscriptionPlanCard } from './SubscriptionPlanCard'
 import { SubscriptionPlanModal } from './SubscriptionPlanModal'
 import { ZERO_ADDRESS } from '../hooks/contract-address'
-import { NATIVE_SYMBOL } from '@/lib/contract-addresses'
+import { NATIVE_SYMBOL, PUBLIC_CHAINS, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 
-/** 链显示名（与市场页链过滤一致，不引入 i18n） */
-const CHAIN_NAMES: Record<SubscriptionChain, string> = {
-  oxachain: 'OxaChain',
+/**
+ * 链显示名（与市场页链过滤一致，不引入 i18n）。
+ * 只列**对外市场链**（PUBLIC_CHAINS）：OxaChain 是平台内部测试网，不作为用户可选网络。
+ */
+const CHAIN_NAMES: Record<string, string> = {
   bsc: 'BNB Chain',
   ethereum: 'Ethereum',
   base: 'Base',
@@ -47,7 +49,7 @@ const CHAIN_NAMES: Record<SubscriptionChain, string> = {
 export function SubscriptionManager() {
   const { t } = useTranslation()
   const { address, isConnected } = useAccount()
-  const [chain, setChain] = useState<SubscriptionChain>('oxachain')
+  const [chain, setChain] = useState<SubscriptionChain>(DEFAULT_CHAIN_KEY)
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null)
   const [showPlanForm, setShowPlanForm] = useState(false)
   const [formData, setFormData] = useState<PlanFormData>({
@@ -231,10 +233,10 @@ export function SubscriptionManager() {
         </div>
       </div>
 
-      {/* 链选择（多链市场：OxaChain / BNB Chain / Ethereum / Base） */}
+      {/* 链选择（对外市场链：BNB Chain / Ethereum / Base） */}
       <div className="flex items-center gap-2">
         <span className="text-sm text-gray-600 mr-1">{t('subscriptionManager.chain')}</span>
-        {(Object.keys(CHAIN_NAMES) as SubscriptionChain[]).map(c => (
+        {PUBLIC_CHAINS.map(c => (
           <button
             key={c}
             onClick={() => setChain(c)}
@@ -313,7 +315,7 @@ export function SubscriptionManager() {
                 <DollarSign className="w-8 h-8 text-green-600 mr-3" />
                 <div>
                   <p className="text-sm font-medium text-gray-600">{t('subscriptionManager.totalRevenue')}</p>
-                  <p className="text-2xl font-bold text-gray-900">{totalRevenue.toFixed(4)} {NATIVE_SYMBOL[chain] || 'OXA'}</p>
+                  <p className="text-2xl font-bold text-gray-900">{totalRevenue.toFixed(4)} {NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}</p>
                 </div>
               </div>
             </div>

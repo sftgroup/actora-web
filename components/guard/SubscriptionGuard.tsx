@@ -25,11 +25,11 @@ import { useAccount, usePublicClient } from 'wagmi'
 import { AlertCircle, Lock, Loader2, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
-import { SUBSCRIPTION_MANAGER_ADDRESS } from '@/lib/contract-addresses'
+import { SUBSCRIPTION_MANAGER_ADDRESS, DEFAULT_CHAIN_KEY, type SubscriptionChainKey } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 
 /** 中心化 Agent（负 ID）订阅检查：走网关 resolveAccess（链下 fiat/x402 优先）。 */
-async function checkCentralSubscription(subscriber: string, agentId: number, chain = 'oxachain'): Promise<boolean> {
+async function checkCentralSubscription(subscriber: string, agentId: number, chain = DEFAULT_CHAIN_KEY): Promise<boolean> {
   try {
     const res = await fetch(
       `${GATEWAY_URL}/api/v1/chain/check-subscription?subscriber=${encodeURIComponent(subscriber)}&agentId=${agentId}&chain=${encodeURIComponent(chain)}`
@@ -71,8 +71,8 @@ export interface SubscriptionGuardProps {
   fallback?: React.ReactNode
   /** Address to check (defaults to connected wallet) */
   subscriber?: `0x${string}`
-  /** 链：'oxachain'（默认）/ 'bsc'。BSC agent 走网关 resolveAccess 判定 */
-  chain?: 'oxachain' | 'bsc'
+  /** 链：缺省为默认对外链 BSC。对外链（BSC/ETH/Base）agent 走网关 resolveAccess 判定 */
+  chain?: SubscriptionChainKey
 }
 
 // ── Address helper ─────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ export function SubscriptionGuard({
   children,
   fallback,
   subscriber: subscriberOverride,
-  chain = 'oxachain',
+  chain = DEFAULT_CHAIN_KEY,
 }: SubscriptionGuardProps) {
   const { t } = useTranslation()
   const { address, isConnected } = useAccount()
@@ -108,9 +108,9 @@ export function SubscriptionGuard({
     setError(null)
 
     try {
-      // 中心化 Agent（负 ID）或 BSC 链上 Agent — 走网关 resolveAccess：
-      // BSC 订阅访问读 BSC 部署的 SubscriptionManager（钱包无需切链即可判定）。
-      if (agentId < 0 || chain === 'bsc') {
+      // 中心化 Agent（负 ID）或对外链（BSC / Ethereum / Base）链上 Agent — 走网关
+      // resolveAccess：对外链订阅访问读对应链部署的 SubscriptionManager（钱包无需切链即可判定）。
+      if (agentId < 0 || chain !== 'oxachain') {
         setIsValid(await checkCentralSubscription(subscriber, agentId, chain))
         return
       }
@@ -190,7 +190,7 @@ export function SubscriptionGuard({
       )}
       <div className="flex gap-4 justify-center mt-6">
         <Link
-          href={`/marketplace/agent/${agentId}${chain === 'bsc' ? '?chain=bsc' : ''}`}
+          href={`/marketplace/agent/${agentId}?chain=${chain}`}
           className="px-6 py-3 rounded-xl bg-accent-purple hover:bg-accent-purple/90 text-white transition-colors flex items-center gap-2"
         >
           <ExternalLink className="w-4 h-4" /> {t('subscriptionGuard.viewPlans')}
@@ -208,7 +208,7 @@ export function SubscriptionGuard({
 
 // ── Convenience hook ──────────────────────────────────────────────────────
 
-export function useHasActiveSubscription(agentId: number, chain = 'oxachain') {
+export function useHasActiveSubscription(agentId: number, chain: SubscriptionChainKey = DEFAULT_CHAIN_KEY) {
   const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
   const [isValid, setIsValid] = useState(false)
@@ -221,9 +221,9 @@ export function useHasActiveSubscription(agentId: number, chain = 'oxachain') {
       return
     }
     setIsLoading(true)
-    // 中心化 Agent（负 ID）或 BSC 链上 Agent — 统一走网关 resolveAccess：
-    // BSC 订阅访问读 BSC 部署的 SubscriptionManager（钱包无需切链即可判定）。
-    if (agentId < 0 || chain === 'bsc') {
+    // 中心化 Agent（负 ID）或对外链（BSC / Ethereum / Base）链上 Agent — 统一走网关 resolveAccess：
+    // 对外链订阅访问读对应链部署的 SubscriptionManager（钱包无需切链即可判定）。
+    if (agentId < 0 || chain !== 'oxachain') {
       checkCentralSubscription(address, agentId, chain)
         .then(setIsValid)
         .catch(() => setIsValid(false))

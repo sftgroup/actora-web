@@ -4,13 +4,13 @@
 import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/navigation'
 import { Check, Upload, Loader2, AlertCircle, ExternalLink } from 'lucide-react'
-import { useStudio, PUBLISH_CHAIN } from '@/components/studio/StudioContext'
+import { useStudio } from '@/components/studio/StudioContext'
 import { getExplorerTxUrl } from '@/lib/contract-addresses'
 
 export default function PublishPage() {
   const router = useRouter()
   const { t } = useTranslation()
-  const { form, publishing, error, keyWarning, txHash, ipfsHash, isConnected, isConfirming, publish } = useStudio()
+  const { form, publishing, error, keyWarning, txHash, ipfsHash, isConnected, isConfirming, publish, publishChain, publishCurrency } = useStudio()
 
   return (
     <>
@@ -24,7 +24,7 @@ export default function PublishPage() {
             { label: t('studio.reviewName'), value: form.name || '—' },
             { label: t('studio.reviewDesc'), value: form.description || '—' },
             { label: t('studio.reviewSkills'), value: form.skills.length ? `${form.skills.length} skills` : t('studio.reviewSkillsNone') },
-            { label: t('studio.reviewPricing'), value: form.price ? `${form.price} ETH (${form.pricingType})` : '—' },
+            { label: t('studio.reviewPricing'), value: form.price ? `${form.price} ${publishCurrency} (${form.pricingType})` : '—' },
             { label: t('studio.reviewTags'), value: form.tags.length ? form.tags.join(', ') : '—' },
           ].map(row => (
             <div key={row.label} className="flex justify-between text-sm">
@@ -60,7 +60,7 @@ export default function PublishPage() {
           <div className="p-4 rounded-xl bg-green-400/5 border border-green-400/10">
             <div className="text-sm text-green-400 font-medium mb-1">{t('studio.publishedTitle')}</div>
             {ipfsHash && <div className="text-xs text-text-muted">{t('studio.ipfsLabel')} {ipfsHash}</div>}
-            <a href={getExplorerTxUrl(PUBLISH_CHAIN, txHash)} target="_blank" className="text-xs text-accent-cyan flex items-center gap-1 mt-1 hover:underline">
+            <a href={getExplorerTxUrl(publishChain, txHash)} target="_blank" className="text-xs text-accent-cyan flex items-center gap-1 mt-1 hover:underline">
               {t('studio.viewExplorer')} <ExternalLink className="w-3 h-3" />
             </a>
           </div>
