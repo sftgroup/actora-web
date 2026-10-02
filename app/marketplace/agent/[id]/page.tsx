@@ -7,11 +7,14 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 import { useAgentReputation, useReputation } from '@/components/agent/hooks/useReputation'
 import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
-import { useSubscription, BillingPeriod, type SubscriptionChain } from '@/components/agent/hooks/useSubscription'
+import { useSubscription, BillingPeriod, BILLING_PERIOD_TO_ONCHAIN, type SubscriptionChain } from '@/components/agent/hooks/useSubscription'
 import { useHasActiveSubscription } from '@/components/guard/SubscriptionGuard'
 import { useCentralSubscription } from '@/hooks/useCentralSubscription'
 import { resolvePayToken, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 import { shortAddress } from '@/lib/format'
+import { SubscriptionPayments } from '@actora/sdk'
+import { GATEWAY_URL } from '@/lib/gateway'
+import { fetchFiatAvailable } from '@/lib/payment-rails'
 import { useAccount } from 'wagmi'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -51,6 +54,11 @@ export default function AgentDetailPage() {
   const [subscribingPlanId, setSubscribingPlanId] = useState<number | null>(null)
   const [subscribeError, setSubscribeError] = useState<string | null>(null)
   const [subscribeSuccess, setSubscribeSuccess] = useState(false)
+  // 支付方式：加密货币（链上 / x402）或法币（Stripe 卡，走统一支付端点）。
+  // 法币入口常显可选；Stripe 密钥未配置时仅提示「即将开通」，不发起 checkout。
+  const [payRail, setPayRail] = useState<'crypto' | 'fiat'>('crypto')
+  const [fiatAvailable, setFiatAvailable] = useState(false)
+  useEffect(() => { let alive = true; fetchFiatAvailable().then(ok => { if (alive) setFiatAvailable(ok) }); return () => { alive = false } }, [])
 
   // Review state
   const [reviewRating, setReviewRating] = useState(0)
@@ -70,6 +78,21 @@ export default function AgentDetailPage() {
     try {
       const plan = agentPlans.find((p: any) => Number(p.planId) === planId)
       if (!plan) return
+      // 法币（卡）轨：与链上 / 中心化无关，走统一支付端点（Stripe Checkout）。
+      // 链上 Agent 由网关按链上计划自动定价；中心化 Agent 由网关按 central_plans 定价。
+      if (payRail === 'fiat') {
+        if (!address) return
+        // Stripe 密钥未配置：入口开放但通道未就绪 → 占位提示（见卡片上方的 fiatComingSoon）。
+        if (!fiatAvailable) return
+        const period = (plan.period || BILLING_PERIOD_TO_ONCHAIN[plan.billingPeriod as BillingPeriod] || 'month') as 'day' | 'week' | 'month' | 'year'
+        const payments = new SubscriptionPayments({ gatewayUrl: GATEWAY_URL, chain })
+        const result = await payments.pay({
+          method: 'fiat', subscriber: address, agentId, planId, period,
+          successUrl: window.location.href, cancelUrl: window.location.href,
+        })
+        if (result.method === 'fiat' && result.sessionUrl) window.location.assign(result.sessionUrl)
+        return
+      }
       if (isCentral) {
         // 中心化 Agent：与链上相同的 x402 付费通道，按中心化计划价格 + 周期订阅。
         await subscribeX402({ agentId, planId, priceWei: plan.price, period: plan.period })
@@ -82,7 +105,7 @@ export default function AgentDetailPage() {
       setTimeout(() => { getAgentPlans(agentId, chain); getUserSubscriptions() }, 2000)
     } catch (e: any) { setSubscribeError(e.message || t('agentDetail.subscriptionFailed')) }
     finally { setTimeout(() => setSubscribingPlanId(null), 2000) }
-  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain, t])
+  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain, payRail, fiatAvailable, address, t])
 
   const handleSubmitReview = async () => {
     if (reviewRating < 1) return
@@ -341,6 +364,21 @@ export default function AgentDetailPage() {
             )}
             {subscribeError && <div className="p-4 rounded-xl bg-red-400/5 border border-red-400/10 text-sm text-red-400 flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {subscribeError}</div>}
             {subscribeSuccess && <div className="p-4 rounded-xl bg-green-400/5 border border-green-400/10 text-sm text-green-400 flex items-center gap-2"><CheckCircle className="w-4 h-4" /> {t('agentDetail.subSuccess')}</div>}
+            {agentPlans?.length > 0 && (
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="text-sm font-medium text-text-secondary">{t('agentDetail.payMethod')}</span>
+                <div className="inline-flex rounded-xl border border-white/5 bg-white/3 p-0.5">
+                  {([['crypto', 'agentDetail.payMethodCrypto'], ['fiat', 'agentDetail.payMethodFiat']] as const).map(([rail, key]) => (
+                    <button key={rail} onClick={() => setPayRail(rail)}
+                      className={`px-3 py-1.5 text-xs rounded-[10px] transition-colors ${payRail === rail ? 'bg-accent-purple/10 text-accent-purple' : 'text-text-muted hover:text-text-secondary'}`}>
+                      {t(key)}
+                    </button>
+                  ))}
+                </div>
+                {/* Stripe 密钥未配置：入口可见可选，仅提示「即将开通」 */}
+                {payRail === 'fiat' && !fiatAvailable && <span className="text-xs text-text-secondary">{t('agentDetail.fiatComingSoon')}</span>}
+              </div>
+            )}
             <div className="grid md:grid-cols-2 gap-4">
               {agentPlans?.length > 0 ? agentPlans.map((plan: any) => {
                 const planId = Number(plan.planId)

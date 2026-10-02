@@ -177,6 +177,9 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
       })
 
       if (payMethod === 'fiat') {
+        // Stripe 密钥未配置：入口开放但通道未就绪 → 不发起 checkout（否则 503），
+        // 由方法卡片下方的「即将开通」说明兜底（见上方 fiatComingSoon 提示）。
+        if (!fiatAvailable) return
         const result = await payments.pay({ method: 'fiat', subscriber: address, agentId, planId, period })
         if (result.method === 'fiat' && result.sessionUrl) window.location.assign(result.sessionUrl)
         return
@@ -233,19 +236,23 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
                 { id: 'fiat', label: t('userSubscriptionDetail.methodCard'), icon: CreditCard, hint: t('userSubscriptionDetail.methodCardHint') },
                 { id: 'x402', label: 'x402', icon: Zap, hint: t('userSubscriptionDetail.methodX402Hint') },
               ] as const).map(m => {
-                // 未开通的卡支付：置灰且不可选，提示「未开通」而不是支付描述。
-                const disabled = m.id === 'fiat' && !fiatAvailable
-                const selected = !disabled && payMethod === m.id
+                // 法币入口常显可选：Stripe 密钥未配置时也展示入口，只是文案提示
+                // 「即将开通」；点击续费不发起 checkout，直接给出占位说明（见 handleRenew）。
+                const notYetOpen = m.id === 'fiat' && !fiatAvailable
+                const selected = payMethod === m.id
                 return (
-                  <button key={m.id} onClick={() => setPayMethod(m.id)} disabled={disabled}
-                    className={`p-3 rounded-xl border text-left transition-colors ${disabled ? 'border-white/5 bg-white/3 opacity-50 cursor-not-allowed' : selected ? 'border-accent-purple bg-accent-purple/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
+                  <button key={m.id} onClick={() => setPayMethod(m.id)}
+                    className={`p-3 rounded-xl border text-left transition-colors ${selected ? 'border-accent-purple bg-accent-purple/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
                     <m.icon className={`w-4 h-4 mb-1.5 ${selected ? 'text-accent-purple' : 'text-text-muted'}`} />
                     <div className="text-sm font-medium">{m.label}</div>
-                    <div className="text-xs text-text-muted mt-0.5">{disabled ? t('userSubscriptionDetail.methodCardUnavailable') : m.hint}</div>
+                    <div className="text-xs text-text-muted mt-0.5">{notYetOpen ? t('userSubscriptionDetail.methodCardComingSoon') : m.hint}</div>
                   </button>
                 )
               })}
             </div>
+            {payMethod === 'fiat' && !fiatAvailable && (
+              <div className="mt-2 text-xs text-text-secondary">{t('userSubscriptionDetail.fiatComingSoon')}</div>
+            )}
           </div>
         )}
 
