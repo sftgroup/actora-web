@@ -1,10 +1,10 @@
 // components/studio/StudioContext.tsx — Shared state for Studio sub-routes
 'use client'
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react'
 import { useAccount } from 'wagmi'
 import { useOnChainAgentRegistry as useAgentRegistry } from '@/components/agent/hooks/useAgentRegistry'
-import { encryptPayload, generateAesKey, eciesEncrypt } from '@actora/sdk/core'
+import { encryptPayload, generateAesKey, eciesEncrypt, generateKeyPair } from '@actora/sdk/core'
 import type { AgentPayload, AgentPrivatePayload, EncryptedPayload } from '@actora/sdk/core'
 import { makeEmptyForm, type AgentForm } from './types'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
@@ -19,6 +19,35 @@ import { useTranslation } from 'react-i18next'
 export const PUBLISH_CHAIN = 'oxachain' as const
 export const PUBLISH_CURRENCY = NATIVE_SYMBOL[PUBLISH_CHAIN]
 
+/** 一次发布所用的 payload 密钥材料。hosted=false 表示网关不可用时的本地兜底。 */
+interface PayloadKeyMaterial {
+  keyId: string
+  publicKey: string
+  payloadKeyMode: string
+  hosted: boolean
+  /** 仅本地兜底时存在（hosted 时私钥由平台保管、绝不回传浏览器）。 */
+  privateKey?: string
+}
+
+/** 本地兜底密钥的私钥下载（仅在网关申领失败、发布仍继续时调用）。 */
+function downloadLocalPrivateKey(m: PayloadKeyMaterial): void {
+  const blob = new Blob([
+    JSON.stringify({
+      keyId: m.keyId,
+      payloadKeyMode: m.payloadKeyMode,
+      publicKey: m.publicKey,
+      privateKey: m.privateKey,
+      exportedAt: new Date().toISOString(),
+    }, null, 2),
+  ], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `actora-payload-key-${m.keyId}.json`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 interface StudioCtx {
   form: AgentForm
   setForm: (f: AgentForm | ((prev: AgentForm) => AgentForm)) => void
@@ -26,6 +55,8 @@ interface StudioCtx {
   setFieldErrors: (e: Record<string, string>) => void
   publishing: boolean
   error: string | null
+  /** 非致命提示（如：网关不可用 → 本地生成密钥，需自行保存私钥）。 */
+  keyWarning: string | null
   txHash: string | null
   ipfsHash: string | null
   isConnected: boolean
@@ -49,8 +80,57 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [keyWarning, setKeyWarning] = useState<string | null>(null)
   const [txHash, setTxHash] = useState<string | null>(null)
   const [ipfsHash, setIpfsHash] = useState<string | null>(null)
+
+  // 本次发布已申领的 payload 密钥：失败重试时复用同一把（避免产生未绑定的孤儿
+  // 密钥），发布成功后清空（下次发布换新的一把，保持「每个 Agent 一把」）。
+  const claimedKeyRef = useRef<PayloadKeyMaterial | null>(null)
+
+  /**
+   * 申领一把发布用 payload 密钥。优先向网关申领托管密钥；若网关不可用
+   * （网络错误 / 503），则本地兜底生成密钥对、发布继续，并在成功后就提示下载私钥。
+   * 结果按发布会话缓存，重试复用。
+   */
+  const claimPayloadKey = useCallback(async (token: string): Promise<PayloadKeyMaterial> => {
+    const cached = claimedKeyRef.current
+    if (cached) {
+      setKeyWarning(cached.hosted ? null : t('studioContext.payloadKeyLocalFallback'))
+      return cached
+    }
+    try {
+      const res = await gatewayFetchAuthed('/api/v1/agents/payload-keys', { method: 'POST', token })
+      const data = (await res.json().catch(() => null)) as
+        | { key?: { keyId: string; publicKey: string; payloadKeyMode: string }; error?: string }
+        | null
+      if (!res.ok || !data?.key?.publicKey) {
+        throw new Error(data?.error || t('studioContext.payloadKeyIssueFailed', { status: res.status }))
+      }
+      const material: PayloadKeyMaterial = {
+        keyId: data.key.keyId,
+        publicKey: data.key.publicKey,
+        payloadKeyMode: data.key.payloadKeyMode,
+        hosted: true,
+      }
+      claimedKeyRef.current = material
+      setKeyWarning(null)
+      return material
+    } catch (err) {
+      console.warn('[Studio] hosted payload key unavailable — falling back to a locally generated key:', err)
+      const { privateKey, publicKey } = generateKeyPair()
+      const material: PayloadKeyMaterial = {
+        keyId: crypto.randomUUID(),
+        publicKey,
+        payloadKeyMode: 'local',
+        hosted: false,
+        privateKey,
+      }
+      claimedKeyRef.current = material
+      setKeyWarning(t('studioContext.payloadKeyLocalFallback'))
+      return material
+    }
+  }, [t])
 
   const addSkill = () => setForm(prev => ({ ...prev, skills: [...prev.skills, { name: '', description: '', endpoint: '' }] }))
   const updateSkill = (i: number, field: string, value: string) => {
@@ -164,21 +244,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const aesKey = generateAesKey()
       const encrypted: EncryptedPayload = encryptPayload(privatePayload, aesKey)
 
-      // 平台托管 payload 密钥（每 Agent 一把）：向网关申领一把全新的 secp256k1
+      // 平台托管 payload 密钥（每 Agent 一把）：优先向网关申领一把全新的 secp256k1
       // 密钥对，用其公钥 ECIES 包裹 AES key。私钥由平台用 KEK 加密保管、绝不
       // 明文上链；作者可在 Studio 里随时导出。返回的 keyId 写进链上属性
       // `payload_key_id`，使 agentId → keyId → 公钥 的绑定在链上永久可查。
-      const keyRes = await gatewayFetchAuthed('/api/v1/agents/payload-keys', {
-        method: 'POST',
-        token: accessToken,
-      })
-      const keyData = (await keyRes.json().catch(() => null)) as
-        | { key?: { keyId: string; publicKey: string; payloadKeyMode: string }; error?: string }
-        | null
-      if (!keyRes.ok || !keyData?.key?.publicKey) {
-        throw new Error(keyData?.error || t('studioContext.payloadKeyIssueFailed', { status: keyRes.status }))
-      }
-      const { keyId, publicKey, payloadKeyMode } = keyData.key
+      // 若网关不可用则本地兜底（不阻断发布），成功后会提示下载私钥。
+      const keyMaterial = await claimPayloadKey(accessToken)
+      const { keyId, publicKey, payloadKeyMode } = keyMaterial
       const eciesEncryptedKey = eciesEncrypt(aesKey, publicKey)
 
       // 加密负载上传到 IPFS（经服务端代理，Pinata JWT 由服务端持有，浏览器不接触密钥）
@@ -239,16 +311,22 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }
 
       const hash = await registerAgentWithMetadata(tokenURI, metadataPairs)
-      if (hash) setTxHash(hash)
+      if (hash) {
+        setTxHash(hash)
+        // 本地兜底密钥：平台未托管，发布成功后立即把私钥交给作者下载。
+        if (!keyMaterial.hosted && keyMaterial.privateKey) downloadLocalPrivateKey(keyMaterial)
+        // 本次发布已消费该密钥：清空，使下一次发布换新的一把（每 Agent 一把）。
+        claimedKeyRef.current = null
+      }
     } catch (e: any) {
       setError(e.message || t('studioContext.publishFailed'))
     } finally { setPublishing(false) }
-  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, t])
+  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, claimPayloadKey, t])
 
   return (
     <StudioCtx.Provider value={{
       form, setForm, fieldErrors, setFieldErrors,
-      publishing, error, txHash, ipfsHash,
+      publishing, error, keyWarning, txHash, ipfsHash,
       isConnected, isConfirming,
       publish, addSkill, updateSkill, removeSkill,
     }}>

@@ -530,6 +530,7 @@
     "ipfsMissingCid": "IPFS response is missing the CID",
     "ipfsUploadFailed": "IPFS upload failed: HTTP {{status}}",
     "payloadKeyIssueFailed": "Failed to issue hosted payload key: HTTP {{status}}",
+    "payloadKeyLocalFallback": "The gateway is unavailable, so a locally generated payload key was used instead and the private-key download has started. Keep it safe — the platform does NOT host this key, and losing it makes this Agent undecryptable.",
     "planCreateFailed": "Failed to create subscription plan",
     "publishFailed": "Publish failed",
     "signCompleteRepublish": "Signature complete — click Publish again",

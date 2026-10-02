@@ -10,7 +10,7 @@ import { getExplorerTxUrl } from '@/lib/contract-addresses'
 export default function PublishPage() {
   const router = useRouter()
   const { t } = useTranslation()
-  const { form, publishing, error, txHash, ipfsHash, isConnected, isConfirming, publish } = useStudio()
+  const { form, publishing, error, keyWarning, txHash, ipfsHash, isConnected, isConfirming, publish } = useStudio()
 
   return (
     <>
@@ -43,6 +43,12 @@ export default function PublishPage() {
         {!isConnected && (
           <div className="p-4 rounded-xl bg-yellow-400/5 border border-yellow-400/10 text-sm text-yellow-400/80 flex items-center gap-2">
             <AlertCircle className="w-4 h-4" /> {t('studio.connectToPublish')}
+          </div>
+        )}
+
+        {keyWarning && (
+          <div className="p-4 rounded-xl bg-yellow-400/5 border border-yellow-400/10 text-sm text-yellow-400/80 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{keyWarning}</span>
           </div>
         )}
 

@@ -448,6 +448,7 @@
     "ipfsMissingCid": "IPFS 返回資料缺少 CID",
     "ipfsUploadFailed": "IPFS 上傳失敗: HTTP {{status}}",
     "payloadKeyIssueFailed": "申領託管金鑰失敗: HTTP {{status}}",
+    "payloadKeyLocalFallback": "閘道暫時不可用，已改用瀏覽器本機產生的 payload 金鑰繼續發布；私鑰已開始下載，請妥善保存 —— 平台未託管該金鑰，遺失將無法解密此 Agent。",
     "planCreateFailed": "建立訂閱計畫失敗",
     "publishFailed": "發布失敗",
     "signCompleteRepublish": "簽名完成，請再次點擊發布",

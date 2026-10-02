@@ -448,6 +448,7 @@
     "ipfsMissingCid": "IPFS 返回数据缺少 CID",
     "ipfsUploadFailed": "IPFS 上传失败: HTTP {{status}}",
     "payloadKeyIssueFailed": "申领托管密钥失败: HTTP {{status}}",
+    "payloadKeyLocalFallback": "网关暂时不可用，已改用浏览器本地生成的 payload 密钥继续发布；私钥已开始下载，请妥善保存 —— 平台未托管该密钥，丢失将无法解密此 Agent。",
     "planCreateFailed": "创建订阅计划失败",
     "publishFailed": "发布失败",
     "signCompleteRepublish": "签名完成，请再次点击发布",
