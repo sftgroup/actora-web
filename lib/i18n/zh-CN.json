@@ -1132,7 +1132,9 @@
     "calls": "次调用",
     "chat": "对话",
     "expires": "到期 {{date}}",
-    "renew": "续费"
+    "renew": "续费",
+    "paidByCard": "法币（卡）",
+    "paidByX402": "x402"
   },
   "userPlans": {
     "title": "订阅套餐",

@@ -53,6 +53,17 @@ export interface Subscription {
   payToken?: `0x${string}`
   chain?: string
   isActive?: boolean // 计算字段，基于状态和时间
+  /**
+   * 记录来源：'onchain' 链上 SubscriptionManager（缺省）；'offchain' 网关链下台账
+   * （fiat_subscriptions：Stripe 法币 / x402 周期）。链下订阅只存在于网关，
+   * 链上 getSubscriptionDetail 读不到 —— 中心化 Agent 订阅与法币订阅都在这里。
+   */
+  source?: 'onchain' | 'offchain'
+  /** 链下支付渠道（仅 source='offchain'） */
+  provider?: 'stripe' | 'x402'
+  /** 链下实付金额（美分）与币种；链上订阅用 payToken + totalPaid(wei) 计价 */
+  amountCents?: number
+  currency?: string
 }
 
 export interface UseUserSubscriptionsReturn {

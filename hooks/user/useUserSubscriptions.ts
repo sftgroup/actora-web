@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback } from 'react'
 import i18n from '@/lib/i18n'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
+import { GATEWAY_URL } from '@/lib/gateway'
 import {
   CHAIN_CONTRACTS,
   CHAIN_ID_BY_CHAIN,
@@ -27,6 +28,55 @@ export { SubscriptionStatus, BillingPeriod } from './subscription-types'
 export type { SubscriptionPlan, Subscription, UseUserSubscriptionsReturn } from './subscription-types'
 export { useSubscriptionDetail } from './useSubscriptionDetail'
 export { resolvePlanIdForSubscription } from './subscription-plan-resolver'
+
+/**
+ * 链下订阅台账（网关 `fiat_subscriptions`：Stripe 法币 + x402 周期）。
+ * 中心化 Agent 订阅与所有法币订阅只记在这里，链上 SubscriptionManager 读不到，
+ * 故需与链上订阅合并展示（见 useUserSubscriptions）。
+ * 读失败（网关不可用 / 未连接）按空处理，不影响链上订阅展示。
+ */
+async function fetchOffchainSubscriptions(subscriber: `0x${string}`): Promise<Subscription[]> {
+  try {
+    const res = await fetch(`${GATEWAY_URL}/api/v1/fiat/subscriptions?subscriber=${subscriber}`)
+    if (!res.ok) return []
+    const data = await res.json() as { subscriptions?: Array<Record<string, any>> }
+    const now = Math.floor(Date.now() / 1000)
+    const toSec = (v: unknown): number => {
+      if (!v) return 0
+      const ms = new Date(String(v)).getTime()
+      return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0
+    }
+    return (data.subscriptions ?? []).map((r): Subscription => {
+      const expiresAt = toSec(r.expires_at)
+      // 无到期时间视为不过期（周期订阅未回填时）；状态非 active 一律按失效处理。
+      const active = r.status === 'active' && (expiresAt === 0 || expiresAt > now)
+      return {
+        subscriptionId: BigInt(r.id),
+        planId: BigInt(r.plan_id ?? 0),
+        agentId: BigInt(r.agent_id),
+        subscriber,
+        status: active ? SubscriptionStatus.Active : SubscriptionStatus.Expired,
+        startDate: BigInt(toSec(r.starts_at)),
+        nextBillingDate: BigInt(expiresAt),
+        endDate: BigInt(expiresAt),
+        currentUsage: BigInt(0), // 链下无用量计量，展示为 0
+        totalPaid: BigInt(0),    // 链下金额是美分，不能与链上 wei 混算（金额另走 amountCents）
+        createdAt: BigInt(0),
+        period: String(r.period ?? ''),
+        payToken: ZERO_ADDRESS,
+        chain: DEFAULT_CHAIN_KEY,
+        isActive: active,
+        source: 'offchain',
+        provider: r.provider === 'stripe' ? 'stripe' : 'x402',
+        amountCents: r.amount_cents != null ? Number(r.amount_cents) : undefined,
+        currency: r.currency != null ? String(r.currency) : undefined,
+      }
+    })
+  } catch (err) {
+    console.warn('获取链下订阅失败 (fiat/x402):', err)
+    return []
+  }
+}
 
 export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   const { address, isConnected } = useAccount()
@@ -117,7 +167,10 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
         }
       }))
 
-      return perChain.flat()
+      const onchain = perChain.flat()
+      // 链下台账（中心化 Agent 订阅 / Stripe 法币 / x402 周期）链上读不到，需合并展示。
+      const offchain = await fetchOffchainSubscriptions(address)
+      return [...onchain, ...offchain]
     },
     enabled: !!address && isConnected,
     staleTime: 2 * 60 * 1000, // 2分钟

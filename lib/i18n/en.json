@@ -1132,7 +1132,9 @@
     "calls": "calls",
     "chat": "Chat",
     "expires": "Expires {{date}}",
-    "renew": "Renew"
+    "renew": "Renew",
+    "paidByCard": "Card (fiat)",
+    "paidByX402": "x402"
   },
   "userPlans": {
     "title": "Subscription Plans",

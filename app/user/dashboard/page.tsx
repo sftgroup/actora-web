@@ -169,7 +169,7 @@ export default function UserDashboard() {
                   const subMeta = resolvePayTokenMeta(sub.payToken, sub.chain ?? DEFAULT_CHAIN_KEY)
                   const paidDisplay = `${formatUnits(sub.totalPaid, subMeta?.decimals ?? 18)} ${subMeta?.symbol ?? NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
                   return (
-                    <div key={sub.subscriptionId.toString()} className="glass-card-hover p-5 rounded-xl border border-white/5">
+                    <div key={`${sub.source ?? 'onchain'}-${sub.subscriptionId.toString()}`} className="glass-card-hover p-5 rounded-xl border border-white/5">
                       <div className="flex items-start justify-between">
                         <div className="flex gap-4 flex-1">
                           <div className="w-12 h-12 rounded-xl bg-accent-purple/10 flex items-center justify-center flex-shrink-0">
@@ -185,8 +185,20 @@ export default function UserDashboard() {
                             <p className="text-sm text-text-muted line-clamp-1">{agent?.metadata?.description}</p>
                             <div className="flex flex-wrap gap-3 text-xs text-text-muted mt-2">
                               <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {new Date(Number(sub.startDate) * 1000).toLocaleDateString()}</span>
-                              <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> {Number(sub.currentUsage) || 0} {t('userDashboard.calls')}</span>
-                              <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {paidDisplay}</span>
+                              {/* 链下订阅（法币 / x402）无链上用量与 wei 金额，改展示渠道与实付美分 */}
+                              {sub.source === 'offchain' ? (
+                                <>
+                                  <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {sub.provider === 'stripe' ? t('userDashboard.paidByCard') : t('userDashboard.paidByX402')}</span>
+                                  {sub.amountCents != null && (
+                                    <span className="flex items-center gap-1">${(sub.amountCents / 100).toFixed(2)} {(sub.currency ?? 'usd').toUpperCase()}</span>
+                                  )}
+                                </>
+                              ) : (
+                                <>
+                                  <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> {Number(sub.currentUsage) || 0} {t('userDashboard.calls')}</span>
+                                  <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {paidDisplay}</span>
+                                </>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -197,7 +209,12 @@ export default function UserDashboard() {
                       {isActive && sub.endDate > 0 && (
                         <div className="mt-4 p-3 rounded-lg bg-yellow-400/5 border border-yellow-400/10 text-sm text-yellow-400/80 flex justify-between">
                           <span>{t('userDashboard.expires', { date: new Date(Number(sub.endDate) * 1000).toLocaleDateString() })}</span>
-                          <Link href={`/user/subscriptions/${sub.subscriptionId}?chain=${sub.chain ?? DEFAULT_CHAIN_KEY}`} className="font-medium hover:text-yellow-400">{t('userDashboard.renew')}</Link>
+                          {/* 链下订阅的「续费」回市场定价页：链下 id 与链上 subscriptionId 不是同一
+                              命名空间，进按链上 id 读数的详情页会读错对象；链上订阅仍走链上续费页。 */}
+                          <Link href={sub.source === 'offchain'
+                            ? `/marketplace/agent/${sub.agentId}?chain=${sub.chain ?? DEFAULT_CHAIN_KEY}`
+                            : `/user/subscriptions/${sub.subscriptionId}?chain=${sub.chain ?? DEFAULT_CHAIN_KEY}`}
+                            className="font-medium hover:text-yellow-400">{t('userDashboard.renew')}</Link>
                         </div>
                       )}
                     </div>
