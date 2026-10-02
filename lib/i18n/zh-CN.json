@@ -1134,7 +1134,30 @@
     "expires": "到期 {{date}}",
     "renew": "续费",
     "paidByCard": "法币（卡）",
-    "paidByX402": "x402"
+    "paidByX402": "x402",
+    "earnings": "发布者收益"
+  },
+  "userEarnings": {
+    "title": "发布者收益",
+    "subtitle": "法币订阅收益由平台代收，按 Agent 所在链以原生币结算给发布者。",
+    "refresh": "刷新",
+    "loadFailed": "加载收益失败：{{error}}",
+    "pendingNet": "待结净额",
+    "settledNet": "已结净额",
+    "pendingCount": "待结笔数",
+    "batches": "结算批次",
+    "byChain": "待结明细（按链）",
+    "chain": "链",
+    "count": "笔数",
+    "gross": "订阅金额",
+    "platformCut": "平台费",
+    "net": "应得",
+    "native": "原生币",
+    "priceUnset": "链价未配置",
+    "noPending": "暂无待结收益",
+    "settlements": "结算记录",
+    "noSettlements": "暂无结算记录",
+    "payouts": "{{count}} 笔订阅"
   },
   "userPlans": {
     "title": "订阅套餐",

@@ -1134,7 +1134,30 @@
     "expires": "Expires {{date}}",
     "renew": "Renew",
     "paidByCard": "Card (fiat)",
-    "paidByX402": "x402"
+    "paidByX402": "x402",
+    "earnings": "Publisher earnings"
+  },
+  "userEarnings": {
+    "title": "Publisher Earnings",
+    "subtitle": "Fiat subscription revenue is collected by the platform and settled to publishers in the native token of each agent's chain.",
+    "refresh": "Refresh",
+    "loadFailed": "Failed to load earnings: {{error}}",
+    "pendingNet": "Pending (net)",
+    "settledNet": "Settled (net)",
+    "pendingCount": "Pending entries",
+    "batches": "Settlement batches",
+    "byChain": "Pending by chain",
+    "chain": "Chain",
+    "count": "Count",
+    "gross": "Gross",
+    "platformCut": "Platform fee",
+    "net": "Net",
+    "native": "Native",
+    "priceUnset": "Chain price not configured",
+    "noPending": "No pending earnings",
+    "settlements": "Settlement history",
+    "noSettlements": "No settlements yet",
+    "payouts": "{{count}} subscription(s)"
   },
   "userPlans": {
     "title": "Subscription Plans",

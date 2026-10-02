@@ -1134,7 +1134,30 @@
     "expires": "到期 {{date}}",
     "renew": "續費",
     "paidByCard": "法幣（卡）",
-    "paidByX402": "x402"
+    "paidByX402": "x402",
+    "earnings": "發布者收益"
+  },
+  "userEarnings": {
+    "title": "發布者收益",
+    "subtitle": "法幣訂閱收益由平台代收，按 Agent 所在鏈以原生幣結算給發布者。",
+    "refresh": "重新整理",
+    "loadFailed": "載入收益失敗：{{error}}",
+    "pendingNet": "待結淨額",
+    "settledNet": "已結淨額",
+    "pendingCount": "待結筆數",
+    "batches": "結算批次",
+    "byChain": "待結明細（按鏈）",
+    "chain": "鏈",
+    "count": "筆數",
+    "gross": "訂閱金額",
+    "platformCut": "平台費",
+    "net": "應得",
+    "native": "原生幣",
+    "priceUnset": "鏈價未配置",
+    "noPending": "暫無待結收益",
+    "settlements": "結算記錄",
+    "noSettlements": "暫無結算記錄",
+    "payouts": "{{count}} 筆訂閱"
   },
   "userPlans": {
     "title": "訂閱套餐",
