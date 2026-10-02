@@ -31,7 +31,7 @@ import type { Signer } from '@0xinfrax/aa-sdk'
 import { MPC_SERVICE_URL, OXACHAIN_RPC_URL, OXACHAIN_BUNDLER_URL } from './config'
 import { ACTORA_BRAND } from './brand'
 
-/** 默认链（OxaChain 19505 生产链） */
+/** 默认链（OxaChain 19505 内部测试网） */
 export const DEFAULT_CHAIN_ALIAS = 'oxachain'
 
 /**
