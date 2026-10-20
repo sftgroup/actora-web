@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 // processPayment / cancelSubscription 必须把写操作路由到订阅所在链：
 // 地址取 CHAIN_CONTRACTS[chain].subscriptionManager，且 writeContract 带 chainId，
-// 否则 BSC/ETH/Base 订阅会用 OxaChain 的合约地址签名（必然失败）。
+// 否则 BSC/ETH/Base 订阅会用错链的合约地址签名（必然失败）。
 // mock：wagmi（useAccount/usePublicClient/useWriteContract）；react-query 用真实实现 + Provider。
 // ---------------------------------------------------------------------------
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -70,7 +70,7 @@ describe('processPayment / cancelSubscription 按链路由', () => {
     }))
   })
 
-  it('不传 chain → 回退默认对外链 BSC（OxaChain 已不在对外订阅路径）', async () => {
+  it('不传 chain → 回退默认对外链 BSC', async () => {
     const { result } = renderHook(() => useUserSubscriptions(), { wrapper })
     await result.current.processPayment(1)
     expect(state.writeContractAsync).toHaveBeenCalledWith(expect.objectContaining({

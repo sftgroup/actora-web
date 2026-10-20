@@ -18,7 +18,7 @@ export { AA_ESCROW_ADDRESS, AA_ENTRYPOINT_V07, AA_RELAY_SERVICE_FEE_WEI } from '
 export interface AutoRenewRow {
   agent_id: number
   plan_id: number
-  /** 登记行所在链（oxachain / bsc / ethereum / base）。subscription_id/plan_id 只在链内唯一，必须按链匹配 */
+  /** 登记行所在链（bsc / ethereum / base）。subscription_id/plan_id 只在链内唯一，必须按链匹配 */
   chain: string
   /** 续订轨道：chain（链上订阅）/ x402（App 内 escrow 托管订阅） */
   rail?: string | null

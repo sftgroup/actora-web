@@ -138,7 +138,7 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToke
             contracts: JSON.stringify([payTo]), // 仅允许向 Actora payTo 转账
             validUntil: BigInt(validUntil),
             maxPerTx: BigInt(1),                // 引擎 R-1：uint256 整数；作单笔安全上限
-            maxTotal: BigInt(maxTotal),         // 累计限额（OXA 整数）
+            maxTotal: BigInt(maxTotal),         // 累计限额（BNB 整数）
           },
         })
       } finally {

@@ -55,7 +55,7 @@ export default function SystemTab({ headers }: { headers: Record<string, string>
       <div className="glass-card p-5">
         <h3 className="font-semibold text-sm mb-3">{t('adminSystem.chains')}</h3>
         <div className="grid grid-cols-2 gap-2 text-xs">
-          {[['Sepolia', data?.chains?.sepolia], ['OxaChain L1', data?.chains?.oxachain]].map(([name, c]: any) => (
+          {[['Sepolia', data?.chains?.sepolia], ['BSC', data?.chains?.bsc]].map(([name, c]: any) => (
             <div key={name} className="flex items-center justify-between rounded-lg bg-white/3 px-3 py-2">
               <span className="text-text-muted">{name} (eip155:{c?.chainId})</span>
               <span className="text-text-primary">{c?.blockNumber?.toLocaleString() ?? '—'}</span>

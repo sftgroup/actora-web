@@ -29,8 +29,7 @@ export default function AgentDetailPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   const agentId = Number(params.id)
-  // 多链：?chain=bsc|ethereum|base → 对应链市场 agent。缺省回退默认对外链 BSC；
-  // OxaChain 是平台内部测试网，不再作为对外市场链出现在 URL 里。
+  // 多链：?chain=bsc|ethereum|base → 对应链市场 agent。缺省回退默认对外链 BSC。
   const chain = (searchParams.get('chain') || DEFAULT_CHAIN_KEY) as SubscriptionChain
   const { address, isConnected } = useAccount()
   const queryClient = useQueryClient()

@@ -21,11 +21,10 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAccount, usePublicClient } from 'wagmi'
+import { useAccount } from 'wagmi'
 import { AlertCircle, Lock, Loader2, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
-import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
-import { SUBSCRIPTION_MANAGER_ADDRESS, DEFAULT_CHAIN_KEY, type SubscriptionChainKey } from '@/lib/contract-addresses'
+import { DEFAULT_CHAIN_KEY, type SubscriptionChainKey } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 
 /** 中心化 Agent（负 ID）订阅检查：走网关 resolveAccess（链下 fiat/x402 优先）。 */
@@ -89,7 +88,6 @@ export function SubscriptionGuard({
 }: SubscriptionGuardProps) {
   const { t } = useTranslation()
   const { address, isConnected } = useAccount()
-  const publicClient = usePublicClient()
 
   const [isValid, setIsValid] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -108,30 +106,16 @@ export function SubscriptionGuard({
     setError(null)
 
     try {
-      // 中心化 Agent（负 ID）或对外链（BSC / Ethereum / Base）链上 Agent — 走网关
+      // 中心化 Agent（负 ID）与链上 Agent（BSC / Ethereum / Base）统一走网关
       // resolveAccess：对外链订阅访问读对应链部署的 SubscriptionManager（钱包无需切链即可判定）。
-      if (agentId < 0 || chain !== 'oxachain') {
-        setIsValid(await checkCentralSubscription(subscriber, agentId, chain))
-        return
-      }
-      if (!publicClient) {
-        setIsValid(false)
-        return
-      }
-      const result = await publicClient.readContract({
-        address: SUBSCRIPTION_MANAGER_ADDRESS,
-        abi: SUBSCRIPTION_MANAGER_ABI,
-        functionName: 'hasActiveSubscription',
-        args: [subscriber, BigInt(agentId)],
-      })
-      setIsValid(result as boolean)
+      setIsValid(await checkCentralSubscription(subscriber, agentId, chain))
     } catch (err) {
       setError(err instanceof Error ? err : new Error(t('subscriptionGuard.checkFailed')))
       setIsValid(false)
     } finally {
       setIsLoading(false)
     }
-  }, [subscriber, publicClient, isConnected, agentId, chain, t])
+  }, [subscriber, isConnected, agentId, chain, t])
 
   useEffect(() => {
     checkSubscription()
@@ -210,7 +194,6 @@ export function SubscriptionGuard({
 
 export function useHasActiveSubscription(agentId: number, chain: SubscriptionChainKey = DEFAULT_CHAIN_KEY) {
   const { address, isConnected } = useAccount()
-  const publicClient = usePublicClient()
   const [isValid, setIsValid] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -221,31 +204,13 @@ export function useHasActiveSubscription(agentId: number, chain: SubscriptionCha
       return
     }
     setIsLoading(true)
-    // 中心化 Agent（负 ID）或对外链（BSC / Ethereum / Base）链上 Agent — 统一走网关 resolveAccess：
+    // 中心化 Agent（负 ID）与链上 Agent（BSC / Ethereum / Base）统一走网关 resolveAccess：
     // 对外链订阅访问读对应链部署的 SubscriptionManager（钱包无需切链即可判定）。
-    if (agentId < 0 || chain !== 'oxachain') {
-      checkCentralSubscription(address, agentId, chain)
-        .then(setIsValid)
-        .catch(() => setIsValid(false))
-        .finally(() => setIsLoading(false))
-      return
-    }
-    if (!publicClient) {
-      setIsValid(false)
-      setIsLoading(false)
-      return
-    }
-    publicClient
-      .readContract({
-        address: SUBSCRIPTION_MANAGER_ADDRESS,
-        abi: SUBSCRIPTION_MANAGER_ABI,
-        functionName: 'hasActiveSubscription',
-        args: [address, BigInt(agentId)],
-      })
-      .then(r => setIsValid(r as boolean))
+    checkCentralSubscription(address, agentId, chain)
+      .then(setIsValid)
       .catch(() => setIsValid(false))
       .finally(() => setIsLoading(false))
-  }, [address, publicClient, isConnected, agentId, chain])
+  }, [address, isConnected, agentId, chain])
 
   return { isValid, isLoading }
 }

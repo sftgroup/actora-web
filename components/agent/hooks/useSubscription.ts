@@ -10,8 +10,9 @@ import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { ERC20_ABI } from '@/abis/ERC20'
 import type { Address } from 'viem'
 
-import { validateAddress as validateAddr, ZERO_ADDRESS } from './contract-address'
+import { ZERO_ADDRESS } from './contract-address'
 import {
+  SUBSCRIPTION_MANAGER_ADDRESS as CONTRACT_ADDR,
   SUBSCRIPTION_MANAGER_BSC_ADDRESS,
   SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS,
   SUBSCRIPTION_MANAGER_BASE_ADDRESS,
@@ -20,18 +21,15 @@ import {
 } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 
-const CONTRACT_ADDR = validateAddr(process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS)
-
 /** 订阅链 → SubscriptionManager 合约地址（与前端 contract-addresses / 网关对齐） */
 const SM_ADDRESS_BY_CHAIN: Record<SubscriptionChain, `0x${string}`> = {
-  oxachain: CONTRACT_ADDR,
   bsc: SUBSCRIPTION_MANAGER_BSC_ADDRESS,
   ethereum: SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS,
   base: SUBSCRIPTION_MANAGER_BASE_ADDRESS,
 }
 
 /** 订阅链（与网关 chain 白名单一致） */
-export type SubscriptionChain = 'oxachain' | 'bsc' | 'ethereum' | 'base'
+export type SubscriptionChain = 'bsc' | 'ethereum' | 'base'
 
 // ── Types (stable v1 surface + v2 additions) ─────────────────────────────
 export interface Subscription {
@@ -221,7 +219,6 @@ export function useSubscription(): UseSubscriptionReturn {
   // ── Subscribe (SDK — event-parsed subscriptionId/expiresAt) ─────────────
   // chain: 缺省默认对外链 BSC / 'bsc' / 'ethereum' / 'base'。各链使用各自部署的
   // SubscriptionManager + 对应 public client（钱包会被引导切换网络）。
-  // 用户订阅一律走对外市场链；OxaChain 已不在对外订阅路径上。
   // payToken：计划的白名单稳定币地址；传非零地址时先 ERC20 approve 再订阅
   // （合约 require msg.value == 0 for ERC20 plans，订阅本身不带 value）。
   const subscribe = useCallback(async (planId:number, value?:bigint, chain: SubscriptionChain = DEFAULT_CHAIN_KEY, payToken?: string) => {
@@ -307,7 +304,7 @@ export function useSubscription(): UseSubscriptionReturn {
 
   // getAgentPlans — served by Gateway REST (chain data synced by the indexer),
   // instead of the previous stub that always returned []. chain 参数透传给网关
-  // （BSC agent 必须带 ?chain=bsc，避免与 oxachain ID 冲突）。
+  // （同一 agent ID 在多条链上可能同时存在，必须显式带 chain）。
   const getAgentPlans = useCallback(async (aid:number, chain: string = '') => {
     const base = GATEWAY_URL
     try {

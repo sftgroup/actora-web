@@ -45,7 +45,7 @@ interface AutoRenewCardProps {
   subscriptionId: number
   /** 当前订阅价格（最小单位），作为 session valueLimit/dailyLimit */
   planPriceWei: string
-  /** 展示用价格标签，如 "0.001 OXA / period" 或 "5.0000 USDC / month" */
+  /** 展示用价格标签，如 "0.001 BNB / period" 或 "5.0000 USDC / month" */
   priceDisplay: string
   /** 当前订阅是否 active（仅 active 可开启自动续订） */
   isActive: boolean
@@ -75,7 +75,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
   const chainId = CHAIN_ID_BY_CHAIN[chainKey]
   const activeChainId = useChainId()
   const { switchChainAsync } = useSwitchChain()
-  // 按订阅所在链读链上数据（余额 / 回执）：拿 OxaChain 的 client 读 BSC 订阅必然读空
+  // 按订阅所在链读链上数据（余额 / 回执）：拿别链的 client 读该订阅必然读空
   const publicClient = usePublicClient({ chainId })
   // 计价币元数据：payToken 为空 / ZERO_ADDRESS / 'native' = 该链原生币；白名单稳定币 = 其符号与精度。
   // 轨 A（ERC-20 计价）：payToken 非零时合约按 plan.price 走 safeTransferFrom pull，
@@ -85,8 +85,8 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
   const payMeta = useMemo(() => resolvePayTokenMeta(payToken, chainKey), [payToken, chainKey])
   const isTokenPlan = !!payMeta && payMeta.address !== ZERO_ADDRESS
   const priceDecimals = payMeta?.decimals ?? 18
-  const priceSymbol = payMeta?.symbol ?? (NATIVE_SYMBOL[chainKey] ?? 'OXA')
-  const nativeSymbol = NATIVE_SYMBOL[chainKey] ?? 'OXA'
+  const priceSymbol = payMeta?.symbol ?? (NATIVE_SYMBOL[chainKey] ?? 'BNB')
+  const nativeSymbol = NATIVE_SYMBOL[chainKey] ?? 'BNB'
   // lazy: 只有用户点击时才请求 gateway JWT（避免进页面就弹签名）
   const { accessToken, isLoading: authLoading, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
 
@@ -362,7 +362,7 @@ export function AutoRenewCard({ agentId, planId, subscriptionId, planPriceWei, p
   const nativeWei = row?.funding ? BigInt(row.funding.nativeWei) : null
   const epDeposit = row?.funding ? BigInt(row.funding.epDepositWei) : null
   const escrowWei = row?.funding ? BigInt(row.funding.escrowWei) : null
-  // relay A-10 服务费阈值（实测 ~0.00246 OXA/次，与网关 AA_RELAY_SERVICE_FEE_WEI 对齐）
+  // relay A-10 服务费阈值（实测 ~0.00246 BNB/次，与网关 AA_RELAY_SERVICE_FEE_WEI 对齐）
   const escrowFeeThreshold = AA_RELAY_SERVICE_FEE_WEI
   const nativeFunded = (nativeWei ?? BigInt(0)) > BigInt(0) || (epDeposit ?? BigInt(0)) > BigInt(0)
   // 轨 A：token 计划的「余额」判据是**该 token 的余额**（合约 pull 扣一期价格），

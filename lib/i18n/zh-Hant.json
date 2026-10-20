@@ -3,7 +3,7 @@
     "connectWallet": "連接錢包",
     "disconnect": "斷開連接",
     "wrongNetwork": "網路錯誤",
-    "switching": "正在切換至 OxaChain...",
+    "switching": "正在切換網路...",
     "selectWallet": "選擇錢包",
     "connecting": "連接中...",
     "selectNetwork": "選擇網路",
@@ -109,7 +109,6 @@
     "titleHighlight": "市集",
     "desc": "探索、訂閱並運行全球開發者創建的 AI 代理。全部由鏈上所有權驅動。",
     "allChains": "全部鏈",
-    "chainOxachain": "OxaChain",
     "chainBsc": "BSC",
     "chainEthereum": "以太坊",
     "chainBase": "Base",
@@ -282,8 +281,6 @@
     "dashboardDesc": "管理您的代理",
     "chat": "我的對話",
     "chatDesc": "與您的代理對話",
-    "agentWallets": "Agent 錢包",
-    "agentWalletsDesc": "Agent 自動代付錢包",
     "agent": "Agent 面板",
     "docs": "文檔",
     "business": "商務"
@@ -485,7 +482,7 @@
     "boundLocked": "已綁定 · 會話未解鎖",
     "browseAgents": "瀏覽 Agent",
     "colAgent": "Agent",
-    "colAmount": "金額 (OXA)",
+    "colAmount": "金額 (BNB)",
     "colMethod": "方式",
     "colRef": "流水號",
     "colTime": "時間",
@@ -524,7 +521,7 @@
     "gatewayAuthFailed": "Gateway 認證失敗",
     "gatewayError": "Gateway {{status}}",
     "httpError": "HTTP {{status}}",
-    "invalidPrice": "請輸入有效的價格（OXA）",
+    "invalidPrice": "請輸入有效的價格（BNB）",
     "listed": "上架中",
     "loadFailed": "載入中心化 Agent 失敗",
     "namePlaceholder": "Agent 名稱",
@@ -535,9 +532,9 @@
     "periodWeek": "按週",
     "periodYear": "按年",
     "planAddFailed": "新增計畫失敗",
-    "planLine": "{{price}} OXA / {{period}}",
+    "planLine": "{{price}} BNB / {{period}}",
     "planStopFailed": "停用計畫失敗",
-    "pricePlaceholder": "價格 (OXA)",
+    "pricePlaceholder": "價格 (BNB)",
     "refresh": "重新整理",
     "relist": "上架",
     "save": "儲存",
@@ -738,7 +735,7 @@
     "appendResponseFailed": "追加回復失敗"
   },
   "useSessionKeyAuthorization": {
-    "invalidBudget": "請輸入有效的預算（OXA 整數）",
+    "invalidBudget": "請輸入有效的預算（BNB 整數）",
     "payToNotConfigured": "Actora 收款位址未設定",
     "stepGeneratingKey": "生成會話金鑰…",
     "stepFetchingNonce": "獲取簽名 nonce…",
@@ -750,14 +747,6 @@
     "stepFunding": "一次性充值 sessionAddress（預算 + 手續費儲備）…",
     "cancelled": "已取消授權簽名",
     "insufficientFunds": "錢包餘額不足，無法完成授權充值"
-  },
-  "usePocketxWallet": {
-    "restoreFailed": "恢復錢包失敗",
-    "connectFailed": "連接錢包失敗",
-    "notConnected": "錢包未連接",
-    "smartAccountNotReady": "智慧帳戶未就緒",
-    "sessionEnableFailed": "啟用 Session Key 失敗",
-    "noSigner": "沒有可用的簽名者"
   },
   "subscriptionUtils": {
     "nameRequired": "計畫名稱不能為空",
@@ -811,7 +800,7 @@
     "taskContent": "任務內容",
     "taskCreated": "鏈上任務已建立",
     "taskType": "任務類型",
-    "topUpAndPay": "儲值並付款（補 {{amount}} OXA）",
+    "topUpAndPay": "儲值並付款（補 {{amount}} BNB）",
     "topUpFailed": "儲值失敗",
     "topUpSuccess": "儲值成功：{{tx}}…（已入帳，正在恢復任務）",
     "userRejected": "已在錢包中取消",
@@ -825,7 +814,7 @@
     "authorizeAndFund": "授權 Session Key 並一次性儲值",
     "authorizeHint": "一次性簽名授權 {{days}} 天儲值預算（含手續費儲備），僅允許向收款錢包轉帳、限額定次、可隨時撤銷。",
     "authorizedAndFunded": "已授權並儲值：{{tx}}…（正在自動恢復任務）",
-    "autoPayTitle": "自動扣費：授權 {{amount}} OXA（一次授權，多次免預存）",
+    "autoPayTitle": "自動扣費：授權 {{amount}} BNB（一次授權，多次免預存）",
     "budgetHint": "· 預算是累計上限（授權後自動扣至上限）",
     "existingSession": "已有授權會話 {{addr}}…",
     "fundedResuming": "已儲值，正在恢復任務…",
@@ -834,10 +823,10 @@
     "resumeWithAuth": "使用授權自動扣費並恢復任務",
     "resuming": "正在恢復任務…",
     "singleFee": "單次費用",
-    "used": "· 已用 {{amount}} OXA"
+    "used": "· 已用 {{amount}} BNB"
   },
   "sessionKeyBudgetPicker": {
-    "customPlaceholder": "自訂 OXA"
+    "customPlaceholder": "自訂 BNB"
   },
   "scheduleForm": {
     "agentIdPlaceholder": "如 42",
@@ -868,34 +857,14 @@
     "processing": "處理中…",
     "signHint": "一次性簽名授權儲值預算（含手續費儲備）；簽名需連接錢包，儲值資金來自你的連接錢包。",
     "title": "免確認自動代付",
-    "used": "· 已用 {{amount}} OXA",
+    "used": "· 已用 {{amount}} BNB",
     "revokeAndWithdraw": "撤銷並提取餘額",
     "revokeDisabledHint": "餘額退回待 infraX 支援；此時撤銷會鎖定餘額，已禁用",
     "revokeProcessing": "撤銷中…",
-    "revokeSuccess": "會話已撤銷並退回 {{amount}} OXA",
+    "revokeSuccess": "會話已撤銷並退回 {{amount}} BNB",
     "revokeSuccessNoRefund": "會話已撤銷",
     "revokeFailed": "撤銷失敗，請稍後重試",
     "revokeConfirm": "撤銷後該 Session Key 立即失效，未消費餘額將退回你的原連接錢包，確定繼續？"
-  },
-  "applyWalletModal": {
-    "applyFailed": "申請失敗",
-    "code": "驗證碼",
-    "codePlaceholder": "6 位驗證碼",
-    "confirm": "確認申請",
-    "desc": "用信箱申請一個 MPC 支付錢包，綁定到你的自有 Agent 後，平台在委派任務時可自動代付。信箱驗證碼僅用於解鎖付款會話，不接觸私鑰。",
-    "email": "信箱",
-    "resendCode": "重新發送驗證碼",
-    "sendCode": "發送驗證碼",
-    "sendCodeFailed": "驗證碼傳送失敗",
-    "title": "申請 MPC 支付錢包"
-  },
-  "unlockModal": {
-    "code": "驗證碼",
-    "codePlaceholder": "6 位驗證碼",
-    "desc": "支付錢包需要信箱驗證碼解鎖付款會話，會話到期後需重新解鎖。解鎖後平台可在委派時自動代付。",
-    "title": "解鎖付款會話",
-    "unlock": "解鎖",
-    "unlockFailed": "解鎖失敗"
   },
   "tokenPacksCard": {
     "desc": "方案配額之外的額外平台 LLM Token，30 天滾動有效。每日配額用盡後優先消耗 Token 包。",
@@ -987,7 +956,7 @@
     "topUpCancelled": "儲值已在錢包中取消。",
     "topUpConfirmed": "儲值已確認——資金已在鏈上生效。",
     "topUpEscrow": "服務費託管——支付 relay 費用",
-    "topUpEscrowDesc": "depositFor，~0.0025 OXA / 次",
+    "topUpEscrowDesc": "depositFor，~0.0025 BNB / 次",
     "topUpGas": "Gas 押金——支付 UserOp gas",
     "topUpGasDesc": "EntryPoint depositTo，一次性緩衝",
     "topUpLiveHint": "儲值在鏈上即時生效。資金不足時自動續訂保持暫停。",
@@ -1113,7 +1082,6 @@
     "connectWallet": "連接您的錢包",
     "connectHint": "連接錢包查看您的儀表板。",
     "subtitle": "您的 Agent 生態一目了然",
-    "agentWallets": "Agent 錢包",
     "myAgents": "我的 Agent",
     "mySubscriptions": "我的訂閱",
     "noSubscriptions": "沒有找到訂閱",

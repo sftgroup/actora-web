@@ -13,8 +13,7 @@ import { NATIVE_SYMBOL, publicChainFromChainId, DEFAULT_CHAIN_KEY, PUBLIC_CHAINS
 import { useTranslation } from 'react-i18next'
 
 // 链上发布不再固定走某条链：**发布链 = 用户钱包当前所在的对外市场链**
-// （PUBLIC_CHAINS = BSC / Ethereum / Base）。OxaChain 是平台内部测试网（gas 币 OXA
-// 不对外发放），不再是用户可选网络。计价币随发布链取该链原生币，且链上 agentPayload
+// （PUBLIC_CHAINS = BSC / Ethereum / Base）。计价币随发布链取该链原生币，且链上 agentPayload
 // 与上传 IPFS 的 metadata 必须取同一个值，否则同一次发布会产生两份互相矛盾的计价声明。
 const SUPPORTED_CHAINS_LABEL = PUBLIC_CHAINS.join(' / ')
 
@@ -76,7 +75,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { isConnected, address } = useAccount()
   const walletChainId = useChainId()
-  // 发布链 = 用户钱包当前所在的对外链。非对外链（未连接 / OxaChain 19505 / 其它）
+  // 发布链 = 用户钱包当前所在的对外链。非对外链（未连接 / 其它链）
   // 时为 null —— 展示上退到默认链，但真正发布前会被 publish() 拦下要求切链。
   const publishChainKey = publicChainFromChainId(walletChainId)
   const publishChain: SubscriptionChainKey = publishChainKey ?? DEFAULT_CHAIN_KEY
@@ -206,9 +205,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      // 链上发布必须落在对外市场链（BSC / Ethereum / Base）上 —— OxaChain 是平台
-      // 内部测试网，gas 币 OXA 不对外发放。钱包不在这些链上时先要求切换，避免把交易
-      // 发到没有对应合约地址的链上。
+      // 链上发布必须落在对外市场链（BSC / Ethereum / Base）上。钱包不在这些链上时
+      // 先要求切换，避免把交易发到没有对应合约地址的链上。
       if (!publishChainKey) {
         throw new Error(t('studioContext.unsupportedChain', { chains: SUPPORTED_CHAINS_LABEL }))
       }

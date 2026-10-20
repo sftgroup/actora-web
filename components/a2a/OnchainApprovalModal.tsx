@@ -81,7 +81,7 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
   const [gwStatus, setGwStatus] = useState<TaskStatus | null>(null)
 
   // ── Payment card state (awaiting_payment) ──────────────────────────────
-  const [x402Chain, setX402Chain] = useState<string>('oxachain')
+  const [x402Chain, setX402Chain] = useState<string>('bsc')
   const [escrowAddress, setEscrowAddress] = useState<string | null>(null)
   const [balance, setBalance] = useState('0')
   const [payBusy, setPayBusy] = useState(false)
@@ -337,11 +337,11 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-lg bg-black/30 p-2">
                     <div className="text-text-muted">{t('onchainApprovalModal.amountDue')}</div>
-                    <div className="font-mono text-yellow-300 mt-0.5">{formatOxa(String(requiredWei))} OXA</div>
+                    <div className="font-mono text-yellow-300 mt-0.5">{formatOxa(String(requiredWei))} BNB</div>
                   </div>
                   <div className="rounded-lg bg-black/30 p-2">
                     <div className="text-text-muted">{t('onchainApprovalModal.currentBalance')}</div>
-                    <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{formatOxa(balance)} OXA</div>
+                    <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{formatOxa(balance)} BNB</div>
                   </div>
                 </div>
                 <div className="text-[11px] text-text-muted break-all">

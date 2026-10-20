@@ -29,7 +29,7 @@ export default function RevenueTab({ headers }: { headers: Record<string, string
     {
       title: t('adminRevenue.onChainFees'), sub: t('adminRevenue.platformFeeBps', { value: oc.platformFeeBps ?? '—' }),
       rows: [
-        [`OxaChain L1 ${t('adminRevenue.nativeLabel')}`, fmtWei(oc.oxachain?.nativeFeesWei)],
+        [`BSC ${t('adminRevenue.nativeLabel')}`, fmtWei(oc.bsc?.nativeFeesWei)],
         [`Sepolia ${t('adminRevenue.testnetLabel')}`, fmtWei(oc.sepolia?.nativeFeesWei)],
         ...erc20.map((e: any) => [`${e.symbol} (${e.chain})`, fmtWei(e.feesWei)]),
       ],

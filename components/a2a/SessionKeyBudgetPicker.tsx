@@ -26,7 +26,7 @@ export function SessionKeyBudgetPicker({ budget, customBudget, onBudget, onCusto
               ? 'border-accent-cyan bg-accent-cyan/10 text-accent-cyan'
               : 'border-white/10 text-text-secondary hover:border-white/25'
           }`}>
-          {p} OXA
+          {p} BNB
         </button>
       ))}
       <input

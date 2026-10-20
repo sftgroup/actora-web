@@ -3,7 +3,7 @@
 // 对外仍由 components/agent/hooks/useAgentRegistry.ts 作为公开入口 re-export（AgentChain）。
 
 /** 受支持的市场链（与网关 chain 白名单 / 前端 wagmi supportedChains 同构） */
-export type AgentChain = 'oxachain' | 'bsc' | 'ethereum' | 'base'
+export type AgentChain = 'bsc' | 'ethereum' | 'base'
 
 // TypeScript 接口定义
 export interface UseAgentRegistryReturn {

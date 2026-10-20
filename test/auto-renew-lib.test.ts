@@ -73,7 +73,7 @@ describe('enableAutoRenew', () => {
 })
 
 describe('常量与生产一致', () => {
-  it('AA_RELAY_SERVICE_FEE_WEI 与网关/relay 生产对齐（0.00246 OXA）', () => {
+  it('AA_RELAY_SERVICE_FEE_WEI 与网关/relay 生产对齐（0.00246 BNB）', () => {
     expect(AA_RELAY_SERVICE_FEE_WEI).toBe(BigInt('2460000000000000'))
   })
 })
@@ -131,7 +131,7 @@ describe('resolvePlanIdForSubscription（按链反查派生 planId）', () => {
   it('amountPaid 为 bigint（链上原样）→ 命中', async () => {
     stubPlans([{ planId: 3, period: 'year', price: '1000000000000000000', payToken: 'native' }])
     await expect(resolvePlanIdForSubscription({
-      chain: 'oxachain', agentId: 1, period: 'year', amountPaid: BigInt('1000000000000000000'), payToken: 'native',
+      chain: 'bsc', agentId: 1, period: 'year', amountPaid: BigInt('1000000000000000000'), payToken: 'native',
     })).resolves.toBe(3)
   })
 

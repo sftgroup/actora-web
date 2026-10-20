@@ -29,7 +29,7 @@ function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId:
   const { t } = useTranslation()
   const searchParams = useSearchParams()
   // 多链：?chain=bsc → 详情 / 续费都按订阅所在链路由（与详情页同口径）。
-  // subscriptionId 只在链内唯一，不带链会读到 OxaChain 上的同号订阅。
+  // subscriptionId 只在链内唯一，不带链会读到别的链上的同号订阅。
   const chain = parseSubscriptionChain(searchParams?.get('chain'))
   // hook 必须无条件调用（rules-of-hooks）。此前用 require() 取 hook + 三元短路调用，
   // 既触发 lint error，又让 hook 调用顺序在渲染间漂移。
@@ -52,7 +52,7 @@ function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId:
   // 计价币精度取自链上 `payToken`（USDC/USDT 6 位、原生币 18 位），不再硬编码 /1e18 + ETH。
   const payMeta = resolvePayTokenMeta(subscription?.payToken, chain)
   const priceDecimals = payMeta?.decimals ?? 18
-  const priceSymbol = payMeta?.symbol ?? 'OXA'
+  const priceSymbol = payMeta?.symbol ?? 'BNB'
   const price = subscription?.totalPaid ? formatUnits(subscription.totalPaid, priceDecimals) : '0'
   const endDate = subscription?.endDate ? new Date(Number(subscription.endDate) * 1000) : null
 

@@ -11,16 +11,13 @@ import { Brain, Search, Tag, ArrowRight, Star, X, ChevronDown, Check, ChevronLef
 import Link from 'next/link'
 import { PUBLIC_CHAINS, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 
-// 链过滤/显示名：过滤项只列**对外市场链**（PUBLIC_CHAINS，不含内部测试网 OxaChain）；
+// 链过滤/显示名：过滤项只列市场链（PUBLIC_CHAINS）；
 // 显示名走 i18n，键与链 key 一一对应（三语键结构一致）。
 const CHAIN_LABEL_KEYS: Record<string, string> = {
   bsc: 'marketplace.chainBsc',
   ethereum: 'marketplace.chainEthereum',
   base: 'marketplace.chainBase',
 }
-
-/** 对外列表一律排除的内部链（OxaChain：OXA 不对外发放，不作为用户可见市场）。 */
-const EXCLUDED_CHAIN = 'oxachain'
 
 export default function MarketplacePage() {
   const { t } = useTranslation()
@@ -32,8 +29,8 @@ export default function MarketplacePage() {
     pageSize,
     currentPage,
     chainFilter === 'all' ? '' : chainFilter,
-    EXCLUDED_CHAIN,
   )
+
   const { filteredAgents, availableTags, filters, setQuery, setTags, setSortBy, resetFilters, hasActiveFilters } = useAgentSearch(agents)
   const { ratings } = useAgentRatings(filteredAgents.map(a => a.id))
   const totalPages = Math.max(1, Math.ceil(totalAgents / pageSize))
@@ -145,7 +142,7 @@ export default function MarketplacePage() {
             )}
           </div>
 
-          {/* 链过滤（对外市场链：全部 + PUBLIC_CHAINS，不含内部测试网 OxaChain） */}
+          {/* 链过滤（全部 + PUBLIC_CHAINS） */}
           <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/5 rounded-2xl">
             {(['all', ...PUBLIC_CHAINS] as const).map(c => (
               <button

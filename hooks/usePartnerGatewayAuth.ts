@@ -11,7 +11,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useWalletClient } from 'wagmi'
-import { usePocketxWallet } from '@/hooks/usePocketxWallet'
 import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 
 // 认证 token 持久化（按 intent+address 区分）：刷新页面时复用，避免每次重新签名
@@ -67,25 +66,21 @@ export interface PartnerContext {
 
 export function usePartnerGatewayAuth(opts?: { intent?: 'partner' | 'user' }) {
   const intent = opts?.intent ?? 'partner'
-  const pocketx = usePocketxWallet()
   const { data: walletClient } = useWalletClient()
   const [state, setState] = useState<AuthState>({ isLoading: false, error: null })
   const [context, setContext] = useState<PartnerContext | null>(null)
   const tokenRef = useRef<string | null>(null)
 
-  // 钱包来源：MPC 邮箱钱包（PocketX）优先；回退 wagmi 注入钱包（兼容遗留调用）。
-  const address = pocketx.address ?? walletClient?.account?.address ?? null
-  const isConnected = pocketx.isConnected || !!address
+  // 钱包来源：wagmi 注入钱包（EOA）
+  const address = walletClient?.account?.address ?? null
+  const isConnected = !!address
 
   const signMessage = useCallback(async (message: string): Promise<string> => {
-    if (pocketx.isConnected && pocketx.signer) {
-      return pocketx.signer.signMessage(message)
-    }
     if (walletClient?.account) {
       return walletClient.signMessage({ account: walletClient.account, message })
     }
     throw new Error('No wallet connected')
-  }, [pocketx.isConnected, pocketx.signer, walletClient])
+  }, [walletClient])
 
   const authenticate = useCallback(async (force = false) => {
     if (!isConnected || !address) {

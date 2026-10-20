@@ -38,7 +38,7 @@ export const BILLING_PERIODS = [
 export interface TokenOption { value: string; label: string; decimals: number }
 
 export const getTokensForChain = (chain: string): TokenOption[] => {
-  const native: TokenOption = { value: ZERO_ADDRESS, label: NATIVE_SYMBOL[chain] || 'OXA', decimals: 18 }
+  const native: TokenOption = { value: ZERO_ADDRESS, label: NATIVE_SYMBOL[chain] || 'BNB', decimals: 18 }
   const stablecoins: TokenOption[] = Object.values(PAY_TOKEN_META[chain] || {}).map(meta => ({
     value: meta.address, label: meta.symbol, decimals: meta.decimals,
   }))
@@ -47,7 +47,7 @@ export const getTokensForChain = (chain: string): TokenOption[] => {
 
 /**
  * 按 (链, 计价币地址) 解析代币元数据，口径统一复用 resolvePayTokenMeta：
- * 零地址 / 空 / 'native' = 该链原生币（符号取自 NATIVE_SYMBOL，跨链不再一律 OXA），
+ * 零地址 / 空 / 'native' = 该链原生币（符号取自 NATIVE_SYMBOL，随链变化），
  * 其余地址在该链白名单稳定币里解析；未识别地址返回 null（不按原生币精度硬猜）。
  */
 export function resolveTokenMeta(tokenAddress: string | null | undefined, chain: string): PayTokenMeta | null {

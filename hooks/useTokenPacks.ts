@@ -57,8 +57,8 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
   const [packs, setPacks] = useState<TokenPackRow[]>([])
   const [payTo, setPayTo] = useState<string>('')
   const [escrowAddress, setEscrowAddress] = useState<string>('')
-  // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 oxachain。
-  const [x402Chain, setX402Chain] = useState<string>('oxachain')
+  // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 bsc。
+  const [x402Chain, setX402Chain] = useState<string>('bsc')
   const [purchasing, setPurchasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -76,7 +76,7 @@ export function useTokenPacks(opts: { accessToken: string | null; walletClient?:
       setPacks(data.packs ?? [])
       setPayTo(infoData.x402?.payTo ?? '')
       setEscrowAddress(infoData.x402?.escrowAddress ?? '')
-      setX402Chain(infoData.x402?.chain || 'oxachain')
+      setX402Chain(infoData.x402?.chain || 'bsc')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load token packs')
     }

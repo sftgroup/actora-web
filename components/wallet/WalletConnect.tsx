@@ -35,11 +35,11 @@ export function WalletConnect() {
   const { switchChain } = useSwitchChain()
 
   // 对外市场链（BSC/Ethereum/Base）均为合法网络；仅当钱包停留在未支持的链
-  // （含内部测试网 OxaChain 19505）时才回落到默认链（BSC）—— OxaChain 不在可选列表内
+  // 时才回落到默认链（BSC）
   const currentChain = supportedChains.find(c => c.id === chainId)
   const isCorrectChain = !!currentChain
 
-  // 钱包处于未支持网络（含 OxaChain 19505）时自动切换至默认链
+  // 钱包处于未支持网络时自动切换至默认链
   useEffect(() => {
     if (isConnected && !isCorrectChain && !isSwitching) {
       setIsSwitching(true)

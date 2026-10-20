@@ -59,7 +59,7 @@ export default function UserDashboard() {
   const activeCount = subscriptions?.filter(s => s.isActive).length ?? 0
   const totalUsage = subscriptions?.reduce((acc, s) => acc + Number(s.currentUsage || 0), 0) ?? 0
   // 订阅来自 useUserSubscriptions()，该 hook 逐条对外链（BSC / Ethereum / Base）读取并给每条
-  // 打上 chain 标记（OxaChain 已不在对外订阅路径上）；按订阅所在链 + payToken 解析计价币。
+  // 打上 chain 标记；按订阅所在链 + payToken 解析计价币。
   // 用 formatUnits 做 BigInt 精确换算，避免 Number(x)/1e18 在 >2^53 wei 时的精度损失。
   const payMeta = resolvePayTokenMeta(subscriptions?.[0]?.payToken, subscriptions?.[0]?.chain ?? DEFAULT_CHAIN_KEY)
   const payDecimals = payMeta?.decimals ?? 18
@@ -100,7 +100,6 @@ export default function UserDashboard() {
           </div>
           <div className="flex gap-3">
             <Link href="/user/earnings" className="btn-secondary text-sm py-2"><TrendingUp className="w-4 h-4" /> {t('userDashboard.earnings')}</Link>
-            <Link href="/user/agent-wallets" className="btn-secondary text-sm py-2"><Wallet className="w-4 h-4" /> {t('userDashboard.agentWallets')}</Link>
             <Link href="/user/plans" className="btn-secondary text-sm py-2"><CreditCard className="w-4 h-4" /> {t('userDashboard.plans')}</Link>
             <Link href="/user/schedules" className="btn-secondary text-sm py-2"><CalendarClock className="w-4 h-4" /> {t('userDashboard.schedules')}</Link>
             <Link href="/user/settings" className="btn-secondary text-sm py-2"><Settings className="w-4 h-4" /> {t('userDashboard.settings')}</Link>

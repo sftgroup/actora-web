@@ -32,9 +32,9 @@ export function useOnChainAgentRegistry(chain: AgentChain = DEFAULT_CHAIN_KEY): 
 
   // 多链：chain 决定查询/写入哪条链的 IdentityRegistry + chainId（钱包会切换网络）。
   // 写操作（register/setMetadata）与查询用**同一条链**的地址并显式传 chainId ——
-  // 此前写操作固定 OxaChain 且未传 chainId，钱包在别的链上时会把交易发到该链上
-  // 根本不存在的合约地址。现由调用方传入用户钱包所在的链（Studio 发布）。
-  // 缺省回退默认对外链 BSC：OxaChain 是内部测试网，不在用户可见/可选路径上。
+  // 避免钱包在别的链上时把交易发到该链上根本不存在的合约地址。现由调用方
+  // 传入用户钱包所在的链（Studio 发布）。
+  // 缺省回退默认对外链 BSC。
   const registryAddress = CHAIN_CONTRACTS[chain]?.identityRegistry ?? CHAIN_CONTRACTS[DEFAULT_CHAIN_KEY].identityRegistry
   const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN[DEFAULT_CHAIN_KEY]
   const registryPublicClient = usePublicClient({ chainId })

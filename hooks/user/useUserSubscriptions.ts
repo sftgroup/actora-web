@@ -86,7 +86,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   const [error, setError] = useState<Error | null>(null)
 
   // 多链读：稳定币计价计划只在 BSC / Ethereum / Base 登记白名单，读计划必须走对应链的
-  // SubscriptionManager + public client，否则会拿 OxaChain 地址在别的链上读（必然读空）。
+  // SubscriptionManager + public client，否则会读空。
   const publicClientBsc = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.bsc })
   const publicClientEth = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.ethereum })
   const publicClientBase = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.base })
@@ -100,7 +100,6 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   }, [publicClient, publicClientBsc, publicClientEth, publicClientBase])
 
   // 获取用户订阅：逐条对外链（BSC / Ethereum / Base）读各自的 SubscriptionManager。
-  // OxaChain 是平台内部测试网、不在对外市场展示，故不再读取；用户订阅一律走对外链。
   // subscriptionId 只在链内唯一，读到的每条都标上 chain，供详情 / 续费按链路由。
   const {
     data: subscriptions,

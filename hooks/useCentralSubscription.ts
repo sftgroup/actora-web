@@ -8,10 +8,9 @@ import { useAccount, useWalletClient, usePublicClient } from 'wagmi'
 import { useCallback } from 'react'
 import { SubscriptionManager, SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
-import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
+import { SUBSCRIPTION_MANAGER_ADDRESS } from '@/lib/contract-addresses'
 import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 
-const SUBSCRIPTION_MANAGER_ADDRESS = (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || ZERO_ADDRESS) as `0x${string}`
 const PERIODS = ONCHAIN_PERIODS
 type Period = (typeof PERIODS)[number]
 
@@ -29,7 +28,7 @@ export function useCentralSubscription() {
     if (!address) throw new Error('Wallet not connected')
     if (!walletClient || !publicClient) throw new Error('Wallet client not ready — reconnect your wallet')
     const sm = new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_ADDRESS, publicClient, walletClient })
-    const payments = new SubscriptionPayments({ gatewayUrl: GATEWAY_URL, subscriptionManager: sm, walletClient, chain: 'oxachain' })
+    const payments = new SubscriptionPayments({ gatewayUrl: GATEWAY_URL, subscriptionManager: sm, walletClient, chain: 'bsc' })
     const period = (PERIODS as readonly string[]).includes(input.period ?? 'month')
       ? (input.period as Period)
       : 'month'

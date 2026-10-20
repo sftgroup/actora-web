@@ -6,9 +6,9 @@
 // ---------------------------------------------------------------------------
 
 import { createPublicClient, http } from 'viem'
-import { oxaChain } from '@/lib/wagmi/config'
+import { bscChain } from '@/lib/wagmi/config'
 
-export const publicClient = createPublicClient({ chain: oxaChain, transport: http() })
+export const publicClient = createPublicClient({ chain: bscChain, transport: http() })
 
 export const TASK_TYPE_PRESETS = ['Audit', 'Analyze', 'Summarize', 'Research', 'Translate', 'Generate Report']
 

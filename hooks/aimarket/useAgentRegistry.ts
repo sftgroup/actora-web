@@ -55,7 +55,7 @@ function mapAgent(row: any): AgentInfo {
   const plans: AgentPlan[] = Array.isArray(row.subscriptionPlans) ? row.subscriptionPlans : []
   return {
     id: row.id,
-    chain: row.chain || 'oxachain',
+    chain: row.chain || 'bsc',
     owner: row.owner,
     name: row.name,
     description: row.description,
@@ -88,16 +88,15 @@ const MAX_PAGE_SIZE = 100
 
 /**
  * 市场 Agent 列表。
- * `chain` 为 '' 时表示全部链；`excludeChain` 用于把内部链（OxaChain）挡在对外列表外
- * —— 索引器仍同步该链，但生产市场不展示它。
+ * `chain` 为 '' 时表示全部链。
  */
-export function useAgentRegistry(batchSize: number = 12, page: number = 1, chain: string = '', excludeChain: string = ''): UseAgentRegistryReturn {
+export function useAgentRegistry(batchSize: number = 12, page: number = 1, chain: string = ''): UseAgentRegistryReturn {
   // Legacy callers pass a large batchSize (e.g. 200) to load as many agents as
   // possible; the marketplace passes (pageSize, page) for server-side paging.
   const loadAll = batchSize > MAX_PAGE_SIZE
 
   const { data, isLoading, isError, error, refetch: refetchQuery } = useQuery({
-    queryKey: ['agents', 'gateway', page, batchSize, chain, excludeChain],
+    queryKey: ['agents', 'gateway', page, batchSize, chain],
     queryFn: async () => {
       const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(batchSize)))
       const collected: any[] = []
@@ -107,7 +106,6 @@ export function useAgentRegistry(batchSize: number = 12, page: number = 1, chain
       for (;;) {
         const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) })
         if (chain) params.set('chain', chain)
-        if (excludeChain) params.set('excludeChain', excludeChain)
         const res = await fetch(`${GATEWAY_URL}/api/v1/agents?${params.toString()}`)
         if (!res.ok) throw new Error(`Gateway returned ${res.status}`)
         const json = await res.json()

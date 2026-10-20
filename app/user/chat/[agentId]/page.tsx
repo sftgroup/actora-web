@@ -28,7 +28,7 @@ export default function ChatPage() {
   const searchParams = useSearchParams()
   const agentId = Number(params.agentId)
   // 多链：?chain=bsc|ethereum|base → 对外市场链 agent 的详情/订阅门禁读取对应链数据。
-  // 缺省回退默认对外链 BSC；OxaChain 是内部测试网，不再作为用户可见链。
+  // 缺省回退默认对外链 BSC。
   const chain = (searchParams.get('chain') || DEFAULT_CHAIN_KEY) as SubscriptionChainKey
   const historyKey = `${HISTORY_KEY_PREFIX}${agentId}`
 

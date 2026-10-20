@@ -67,7 +67,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   // 按订阅所在链读链上数据（计划 / 详情 / 续费）；用默认链的 client 读别链必然读空
   const publicClient = usePublicClient({ chainId })
 
-  // 写操作（续费 / 取消）前先切到订阅所在链：钱包停在 OxaChain 时向 BSC 合约签名会被 provider 拒绝
+  // 写操作（续费 / 取消）前先切到订阅所在链：钱包停在其它链时向该链合约签名会被 provider 拒绝
   const ensureChain = async () => { if (activeChainId !== chainId) await switchChainAsync({ chainId }) }
 
   // hook 必须无条件调用（rules-of-hooks）；无条件传值由 hook 内部兜底
@@ -140,7 +140,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   // 计价币展示元数据：token 计划（轨 A，USDC/USDT）按 6/18 位精度，原生币计划按 18 位。
   const payMeta = resolvePayTokenMeta(subscription.payToken, chain)
   const priceDecimals = payMeta?.decimals ?? 18
-  const priceSymbol = payMeta?.symbol ?? 'OXA'
+  const priceSymbol = payMeta?.symbol ?? 'BNB'
 
   // Renew via the selected payment rail.
   const handleRenew = async () => {

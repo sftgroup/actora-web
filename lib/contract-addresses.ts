@@ -1,20 +1,21 @@
 // ---------------------------------------------------------------------------
 // Actora — 链上合约地址唯一来源（前端）
 // ---------------------------------------------------------------------------
-// 集中管理前端使用的 OxaChain（链 ID 19505）合约地址。默认值与
-// gateway/src/config.ts 的 *OxaChain 部署值对齐；每项均支持 NEXT_PUBLIC_* env
+// 集中管理前端使用的多链（BSC / Ethereum / Base）合约地址。默认值与
+// gateway/src/config.ts 的对应链部署值对齐；每项均支持 NEXT_PUBLIC_* env
 // 覆盖（本地测试 / 换链）。禁止在各组件/hook 中另行硬编码合约地址。
+// OxaChain（19505）已下线，不再有对应条目。
 // ---------------------------------------------------------------------------
 
 export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as `0x${string}`
 
-/** A2AProtocolRegistry（对齐 gateway a2aProtocolOxaChain） */
+/** A2AProtocolRegistry（缺省 BSC 部署；对齐 gateway a2aProtocolBsc） */
 export const A2A_PROTOCOL_ADDRESS =
-  (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x7F42a7dC4A0F3C107664C3750bE1B5B6fa6BEb86') as `0x${string}`
+  (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x842F0B9E85f5aBd9752B5ea20Cc888b94dBb5E16') as `0x${string}`
 
-/** SubscriptionManager（对齐 gateway subscriptionManagerOxaChain） */
+/** SubscriptionManager（缺省 BSC 部署；对齐 gateway subscriptionManagerBsc） */
 export const SUBSCRIPTION_MANAGER_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || '0x019AC9d945467478Dd371CDbD70cb2f325800E6B') as `0x${string}`
+  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || '0x6f18Aa693e5062Ef98bBA5A865F225f2e652DF6b') as `0x${string}`
 
 /** BSC 主网 SubscriptionManager（对齐 gateway subscriptionManagerBsc，2026-09-17 部署） */
 export const SUBSCRIPTION_MANAGER_BSC_ADDRESS =
@@ -28,9 +29,9 @@ export const SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS =
 export const SUBSCRIPTION_MANAGER_BASE_ADDRESS =
   (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BASE_ADDRESS || '0x0f129e8C31Dd7642cd7e852fBf682fCb75104b29') as `0x${string}`
 
-/** IdentityRegistry — OxaChain（对齐 gateway identityRegistryOxaChain） */
+/** IdentityRegistry（缺省 BSC 部署；对齐 gateway identityRegistryBsc） */
 export const IDENTITY_REGISTRY_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS || '0xbf5F9db266c8c97E3334466C88597Eb758AfE212') as `0x${string}`
+  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS || '0xeF96D883e1082E3e102d925c8190A13EEC1ffF33') as `0x${string}`
 
 /** BSC 主网 IdentityRegistry（对齐 gateway identityRegistryBsc，2026-09-17 部署） */
 export const IDENTITY_REGISTRY_BSC_ADDRESS =
@@ -48,7 +49,6 @@ export const IDENTITY_REGISTRY_BASE_ADDRESS =
 export interface ChainContracts { subscriptionManager: `0x${string}`; identityRegistry: `0x${string}` }
 
 export const CHAIN_CONTRACTS: Record<string, ChainContracts> = {
-  oxachain: { subscriptionManager: SUBSCRIPTION_MANAGER_ADDRESS, identityRegistry: IDENTITY_REGISTRY_ADDRESS },
   bsc: { subscriptionManager: SUBSCRIPTION_MANAGER_BSC_ADDRESS, identityRegistry: IDENTITY_REGISTRY_BSC_ADDRESS },
   ethereum: { subscriptionManager: SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS, identityRegistry: IDENTITY_REGISTRY_ETHEREUM_ADDRESS },
   base: { subscriptionManager: SUBSCRIPTION_MANAGER_BASE_ADDRESS, identityRegistry: IDENTITY_REGISTRY_BASE_ADDRESS },
@@ -56,7 +56,6 @@ export const CHAIN_CONTRACTS: Record<string, ChainContracts> = {
 
 /** 链 → chainId（钱包切换网络） */
 export const CHAIN_ID_BY_CHAIN = {
-  oxachain: 19505,
   bsc: 56,
   ethereum: 1,
   base: 8453,
@@ -64,33 +63,31 @@ export const CHAIN_ID_BY_CHAIN = {
 
 /** 链 → 区块浏览器 base URL（唯一来源；wagmi chain 配置的 blockExplorers 由其派生） */
 export const EXPLORER_URL_BY_CHAIN: Record<string, string> = {
-  oxachain: 'https://explorer-oxa.0xainet.top',
   bsc: 'https://bscscan.com',
   ethereum: 'https://etherscan.io',
   base: 'https://basescan.org',
 }
 
-/** 交易哈希 → 对应链区块浏览器 URL（未知链回退 oxachain）。 */
+/** 交易哈希 → 对应链区块浏览器 URL（未知链回退默认链）。 */
 export function getExplorerTxUrl(chain: string, hash: string): string {
   return `${EXPLORER_URL_BY_CHAIN[parseSubscriptionChain(chain)]}/tx/${hash}`
 }
 
 /** 订阅链白名单（与网关 chain 白名单同构） */
-export const SUBSCRIPTION_CHAINS = ['oxachain', 'bsc', 'ethereum', 'base'] as const
+export const SUBSCRIPTION_CHAINS = ['bsc', 'ethereum', 'base'] as const
 export type SubscriptionChainKey = (typeof SUBSCRIPTION_CHAINS)[number]
 
 /**
- * 对外市场可见链：OxaChain 是平台内部测试网（gas 币 OXA 不对外发放），
- * 前端不得把它作为可选网络展示给用户 —— 用户发布/订阅一律走自己钱包所在的
- * BSC / Ethereum / Base。数组顺序即 UI 展示顺序，也是默认链的推导来源。
+ * 对外市场可见链 —— 与订阅链白名单一致。
+ * 数组顺序即 UI 展示顺序，也是默认链的推导来源。
  */
 export const PUBLIC_CHAINS = ['bsc', 'ethereum', 'base'] as const
 
-/** 钱包未连接、或处于不受支持网络（如 OxaChain）时的默认链。 */
+/** 钱包未连接、或处于不受支持网络时的默认链。 */
 export const DEFAULT_CHAIN_KEY: SubscriptionChainKey = PUBLIC_CHAINS[0]
 
 /**
- * 钱包 chainId → 对外市场链 key。非对外链（含 OxaChain 19505、未连接）返回 null，
+ * 钱包 chainId → 对外市场链 key。不受支持的链（未连接）返回 null，
  * 调用方必须显式提示用户切链，而不是悄悄回退到某条链上发交易。
  */
 export function publicChainFromChainId(chainId: number | undefined): SubscriptionChainKey | null {
@@ -127,7 +124,6 @@ export const PAY_TOKEN_META: Record<string, Record<string, PayTokenMeta>> = {
 
 /** 原生币符号（价格展示） */
 export const NATIVE_SYMBOL: Record<string, string> = {
-  oxachain: 'OXA',
   bsc: 'BNB',
   ethereum: 'ETH',
   base: 'ETH',
@@ -155,7 +151,7 @@ export function resolvePayTokenMeta(
   const t = String(payToken ?? '')
   const key = parseSubscriptionChain(chain)
   if (!t || t.toLowerCase() === ZERO_ADDRESS || t.toLowerCase() === 'native') {
-    return { address: ZERO_ADDRESS, symbol: NATIVE_SYMBOL[key] ?? 'OXA', decimals: 18 }
+    return { address: ZERO_ADDRESS, symbol: NATIVE_SYMBOL[key] ?? 'BNB', decimals: 18 }
   }
   return resolvePayToken(t, key)
 }
@@ -173,13 +169,13 @@ export function normalizePayToken(payToken: string | null | undefined): string {
   return !t || t === ZERO_ADDRESS || t === 'native' ? 'native' : t
 }
 
-/** InfraXEscrow — 订阅费托管金库（对齐 gateway aaEscrowAddress） */
+/** InfraXEscrow — 订阅费托管金库（BSC 部署） */
 export const AA_ESCROW_ADDRESS =
   (process.env.NEXT_PUBLIC_AA_ESCROW_ADDRESS || '0x8bf8ffee86f1d4a160f0953eb13bedcbf99eaf9e') as `0x${string}`
 
-/** ERC-4337 EntryPoint v0.7（对齐 gateway aaEntryPointOxaChain） */
+/** ERC-4337 EntryPoint v0.7（BSC 部署） */
 export const AA_ENTRYPOINT_V07 =
   (process.env.NEXT_PUBLIC_AA_ENTRYPOINT_V07 || '0x97e4cddcffeaf4580bc6315fee512f2b2d82798a') as `0x${string}`
 
-/** relay A-10 服务费预扣 ~0.00246 OXA/次（结算按实际退差，2026-08-19 生产实证） */
+/** relay A-10 服务费预扣 ~0.00246 BNB/次（结算按实际退差，2026-08-19 生产实证） */
 export const AA_RELAY_SERVICE_FEE_WEI = BigInt('2460000000000000')

@@ -36,7 +36,7 @@ interface X402Info {
   payTo?: string
   /** OE-5: escrow 金库地址（配置时存在）。支付应调 escrow.deposit()。 */
   escrowAddress?: string
-  /** x402 实际所在链（网关 resolveChain 结果：oxachain | sepolia）。 */
+  /** x402 实际所在链（网关 resolveChain 结果：sepolia | bsc | ethereum | base）。 */
   chain?: string
 }
 
@@ -56,8 +56,8 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
   const [plans, setPlans] = useState<TenantPlanOption[]>([])
   const [payTo, setPayTo] = useState<string>('')
   const [escrowAddress, setEscrowAddress] = useState<string>('')
-  // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 oxachain。
-  const [x402Chain, setX402Chain] = useState<string>('oxachain')
+  // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 bsc。
+  const [x402Chain, setX402Chain] = useState<string>('bsc')
   const [purchasing, setPurchasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -73,7 +73,7 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
       setPlans((plansData.plans ?? []).filter((p) => p.price_wei && p.price_wei !== '0'))
       setPayTo(infoData.x402?.payTo ?? '')
       setEscrowAddress(infoData.x402?.escrowAddress ?? '')
-      setX402Chain(infoData.x402?.chain || 'oxachain')
+      setX402Chain(infoData.x402?.chain || 'bsc')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load plans')
     }

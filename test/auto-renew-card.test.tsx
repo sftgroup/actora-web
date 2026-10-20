@@ -60,7 +60,7 @@ const state = vi.hoisted(() => {
     authLoading: false,
     walletClient: null as any,
     publicClient: null as any,
-    chainId: 19505,
+    chainId: 56,
     switchChainAsync: vi.fn(async () => undefined),
     tokenBalance: BigInt(0),
     rows: [] as any[],
@@ -142,7 +142,7 @@ const PROPS = {
   planId: 1,
   subscriptionId: 10,
   planPriceWei: '1000000000000000',
-  priceDisplay: '0.0010 OXA / period',
+  priceDisplay: '0.0010 BNB / period',
   isActive: true,
   expiresAt: 1800000000n,
 }
@@ -153,7 +153,7 @@ beforeEach(() => {
   state.authLoading = false
   state.walletClient = makeWalletClient()
   state.publicClient = makePublicClient()
-  state.chainId = 19505
+  state.chainId = 56
   state.tokenBalance = BigInt(0)
   state.switchChainAsync.mockClear()
   state.rows = []
@@ -224,7 +224,7 @@ describe('95/96 — idle 与订阅状态', () => {
     state.accessToken = 'tok'
     render(<AutoRenewCard {...PROPS} />)
     expect(await screen.findByRole('button', { name: 'Enable Auto-Renew' })).toBeInTheDocument()
-    expect(screen.getByText(/0\.0010 OXA \/ period/)).toBeInTheDocument()
+    expect(screen.getByText(/0\.0010 BNB \/ period/)).toBeInTheDocument()
   })
 
   it('已认证 + 无登记行 + 非 active → 不显示 Enable，显示 Auto-renew is off', async () => {

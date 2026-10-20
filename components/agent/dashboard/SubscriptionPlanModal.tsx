@@ -41,7 +41,7 @@ export function SubscriptionPlanModal({
   onCancel
 }: SubscriptionPlanModalProps) {
   const { t } = useTranslation()
-  // 价格单位跟随所选计价币种（原生币 OXA/BNB/ETH 或 USDT/USDC），不再硬编码 ETH
+  // 价格单位跟随所选计价币种（原生币 BNB/ETH 或 USDT/USDC），不再硬编码 ETH
   const priceSymbol = tokens.find(token => token.value === formData.token)?.label ?? ''
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">

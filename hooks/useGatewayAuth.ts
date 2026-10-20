@@ -2,9 +2,9 @@
 // Actora — useGatewayAuth Hook
 // ---------------------------------------------------------------------------
 // EIP-191 wallet auth → Gateway JWT.
-// 支持两类签名来源：
-//   1) wagmi 钱包（EOA，MetaMask 等浏览器钱包）—— 原有路径
-//   2) 外部签名器（PocketX MPC 邮箱钱包）—— 第三个参数 externalSigner 传入
+// 签名来源：
+//   1) wagmi 钱包（EOA，MetaMask 等浏览器钱包）—— 默认路径
+//   2) 外部签名器 —— 第三个参数 externalSigner 传入（如 partner 侧签名器）
 // Auto-requests challenge, signs, fetches token, handles renewal.
 // ---------------------------------------------------------------------------
 
@@ -12,7 +12,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useWalletClient, useAccount } from 'wagmi'
-import { useOptionalPocketxWallet } from '@/hooks/usePocketxWallet'
 import { gatewayFetchAuthed } from '@/lib/gateway'
 
 // 认证 token 持久化（按地址区分）：刷新页面时复用，避免每次重新签名
@@ -34,7 +33,7 @@ function storeCToken(addr: string, token: string) {
   }
 }
 
-/** 外部签名器契约（PocketX MPC 钱包等非 wagmi 签名来源） */
+/** 外部签名器契约（非 wagmi 签名来源） */
 export interface ExternalSigner {
   address: string | null
   signMessage: ((message: string) => Promise<string>) | null
@@ -92,26 +91,13 @@ export function useGatewayAuth(
 ) {
   const { address: wagmiAddress, isConnected: wagmiConnected } = useAccount()
   const { data: walletClient } = useWalletClient()
-  // PocketX MPC 会话（Provider 可选，未挂载时返回 null）
-  const pocketx = useOptionalPocketxWallet()
-  const pocketxSigner = pocketx?.signer ?? null
 
-  // 签名来源优先级：显式 externalSigner > wagmi（已连接）> PocketX MPC
+  // 签名来源优先级：显式 externalSigner > wagmi（已连接）
   const hasExternal = !!(externalSigner && externalSigner.address)
-  const hasWagmi = wagmiConnected && !!wagmiAddress
-  const hasPocketx = !!pocketxSigner?.address
-  const useExternal = hasExternal || (!hasWagmi && hasPocketx)
-  const useWagmi = !hasExternal && hasWagmi
+  const useExternal = hasExternal
 
-  const signerAddress = hasExternal
-    ? externalSigner!.address
-    : useWagmi
-      ? wagmiAddress
-      : (pocketxSigner?.address ?? null)
-  const signMessage =
-    hasExternal
-      ? externalSigner!.signMessage
-      : (hasPocketx ? pocketxSigner!.signMessage : null)
+  const signerAddress = hasExternal ? externalSigner!.address : wagmiAddress
+  const signMessage = hasExternal ? externalSigner!.signMessage : null
   const signerConnected = useExternal ? !!signerAddress : wagmiConnected
 
   const [state, setState] = useState<GatewayAuthState>({

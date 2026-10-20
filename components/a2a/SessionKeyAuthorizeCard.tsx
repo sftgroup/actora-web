@@ -7,8 +7,8 @@
 // 无需手动预存。
 //
 // 流程（产品决策 D1/D2）：
-//   1. 选预算 maxTotal（OXA 整数档位/自定义）→ maxPerTx 平台预置 "1"（引擎 R-1：
-//      uint256 只接受整数，单笔按次 0.001 OXA 恒 < 1，作安全上限即可；累计限额
+//   1. 选预算 maxTotal（BNB 整数档位/自定义）→ maxPerTx 平台预置 "1"（引擎 R-1：
+//      uint256 只接受整数，单笔按次 0.001 BNB 恒 < 1，作安全上限即可；累计限额
 //      maxTotal 有效）。
 //   2. 授权会话 + 充值复用 useSessionKeyAuthorization（keypair → nonce → EIP-712
 //      签名 → Gateway 创建会话 → fund sessionAddress，gas 按单次任务价估算次数）。
@@ -101,7 +101,7 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
             {' · '}{t('sessionKeyAuthorizeCard.used')}{' '}
             <span className="font-mono text-text-primary">{status.totalSpent ?? '0'}</span>
             {' / '}
-            <span className="font-mono text-text-primary">{status.maxTotal} OXA</span>
+            <span className="font-mono text-text-primary">{status.maxTotal} BNB</span>
           </div>
           <button onClick={retryTask} disabled={busy}
             className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">

@@ -38,7 +38,7 @@ import { NATIVE_SYMBOL, PUBLIC_CHAINS, DEFAULT_CHAIN_KEY } from '@/lib/contract-
 
 /**
  * 链显示名（与市场页链过滤一致，不引入 i18n）。
- * 只列**对外市场链**（PUBLIC_CHAINS）：OxaChain 是平台内部测试网，不作为用户可选网络。
+ * 只列**对外市场链**（PUBLIC_CHAINS）。
  */
 const CHAIN_NAMES: Record<string, string> = {
   bsc: 'BNB Chain',
