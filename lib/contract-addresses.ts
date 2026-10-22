@@ -45,6 +45,47 @@ export const IDENTITY_REGISTRY_ETHEREUM_ADDRESS =
 export const IDENTITY_REGISTRY_BASE_ADDRESS =
   (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_BASE_ADDRESS || '0x37f3919D64d648ddF70747e159fd9A1c6890CA3b') as `0x${string}`
 
+/**
+ * 官方 ERC-8004 canonical IdentityRegistry —— 三链同址（官方 2026 部署）。
+ *
+ * 迁移后的 agent 全部落在这个单例上；只有它实现了 `setAgentWallet`（EIP-712 重绑），
+ * 自建旧注册表没有该方法。**不要**把它直接替换上面的 legacy `IDENTITY_REGISTRY_*`：
+ * 前端市场/订阅仍读旧表，等 P1.10–P1.12 切换 env 后再统一。这里单独暴露重绑用地址。
+ */
+export const CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS =
+  (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
+
+export const CANONICAL_IDENTITY_REGISTRY_ETHEREUM_ADDRESS =
+  (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_ETHEREUM_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
+
+export const CANONICAL_IDENTITY_REGISTRY_BASE_ADDRESS =
+  (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_BASE_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
+
+/**
+ * 官方 ERC-8004 canonical ReputationRegistry —— 三链同址（官方 2026 部署）。
+ * 写评价（giveFeedback）直连该地址；读侧统一走网关 reputation-lens，
+ * 不要用空 clients 调 getSummary（会 revert）。
+ */
+export const CANONICAL_REPUTATION_REGISTRY_ADDRESS =
+  (process.env.NEXT_PUBLIC_CANONICAL_REPUTATION_REGISTRY_ADDRESS || '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63') as `0x${string}`
+
+/** 取指定链的 canonical ReputationRegistry（三链同址，保留按链取值以统一调用口径）。 */
+export function canonicalReputationRegistryFor(_chain: string | null | undefined): `0x${string}` {
+  return CANONICAL_REPUTATION_REGISTRY_ADDRESS
+}
+
+/** 链 → canonical IdentityRegistry（agentWallet 重绑目标）。 */
+export const CANONICAL_IDENTITY_REGISTRY_BY_CHAIN: Record<string, `0x${string}`> = {
+  bsc: CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS,
+  ethereum: CANONICAL_IDENTITY_REGISTRY_ETHEREUM_ADDRESS,
+  base: CANONICAL_IDENTITY_REGISTRY_BASE_ADDRESS,
+}
+
+/** 取指定链的 canonical IdentityRegistry（未知链回退 BSC，保持与其它地址 getter 一致）。 */
+export function canonicalIdentityRegistryFor(chain: string | null | undefined): `0x${string}` {
+  return CANONICAL_IDENTITY_REGISTRY_BY_CHAIN[parseSubscriptionChain(chain)]
+}
+
 /** 链 → 核心合约地址映射（订阅管理器 + IdentityRegistry），与网关 chain-config 同构 */
 export interface ChainContracts { subscriptionManager: `0x${string}`; identityRegistry: `0x${string}` }
 

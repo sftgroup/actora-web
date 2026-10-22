@@ -4,11 +4,11 @@
 // 无感放行，与链上订阅体验一致。
 'use client'
 
-import { useAccount, useWalletClient, usePublicClient } from 'wagmi'
+import { useAccount, useChainId, useWalletClient, usePublicClient } from 'wagmi'
 import { useCallback } from 'react'
 import { SubscriptionManager, SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
-import { SUBSCRIPTION_MANAGER_ADDRESS } from '@/lib/contract-addresses'
+import { CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN, publicChainFromChainId } from '@/lib/contract-addresses'
 import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 
 const PERIODS = ONCHAIN_PERIODS
@@ -16,8 +16,12 @@ type Period = (typeof PERIODS)[number]
 
 export function useCentralSubscription() {
   const { address } = useAccount()
-  const { data: walletClient } = useWalletClient()
-  const publicClient = usePublicClient()
+  // 订阅落在用户当前钱包所在链（BSC / Ethereum / Base）：付款、托管地址与
+  // 网关校验链必须一致，不能像以前那样固定 BSC。
+  const chainKey = publicChainFromChainId(useChainId())
+  const chainId = chainKey ? CHAIN_ID_BY_CHAIN[chainKey] : undefined
+  const { data: walletClient } = useWalletClient({ chainId })
+  const publicClient = usePublicClient({ chainId })
 
   const subscribeX402 = useCallback(async (input: {
     agentId: number
@@ -26,9 +30,14 @@ export function useCentralSubscription() {
     period?: string
   }): Promise<{ txHash: string; subscriptionId: number; creditedWei?: string }> => {
     if (!address) throw new Error('Wallet not connected')
+    if (!chainKey) throw new Error('Unsupported network — switch to BSC / Ethereum / Base')
     if (!walletClient || !publicClient) throw new Error('Wallet client not ready — reconnect your wallet')
-    const sm = new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_ADDRESS, publicClient, walletClient })
-    const payments = new SubscriptionPayments({ gatewayUrl: GATEWAY_URL, subscriptionManager: sm, walletClient, chain: 'bsc' })
+    const sm = new SubscriptionManager({
+      contractAddress: CHAIN_CONTRACTS[chainKey].subscriptionManager,
+      publicClient,
+      walletClient,
+    })
+    const payments = new SubscriptionPayments({ gatewayUrl: GATEWAY_URL, subscriptionManager: sm, walletClient, chain: chainKey })
     const period = (PERIODS as readonly string[]).includes(input.period ?? 'month')
       ? (input.period as Period)
       : 'month'
@@ -42,7 +51,7 @@ export function useCentralSubscription() {
     })
     if (result.method !== 'x402') throw new Error('Unexpected payment rail result')
     return { txHash: result.txHash, subscriptionId: result.subscriptionId, creditedWei: result.creditedWei }
-  }, [address, walletClient, publicClient])
+  }, [address, chainKey, walletClient, publicClient])
 
   return { subscribeX402 }
 }

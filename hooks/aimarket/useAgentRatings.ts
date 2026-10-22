@@ -19,7 +19,7 @@ const EMPTY_BYTES32 = '0x0000000000000000000000000000000000000000000000000000000
 
 export interface AgentRating {
   count: number
-  rating: string // e.g. "4.8" or "—"
+  rating: string // 百分制分数字符串，无数据时为 "—"
 }
 
 export interface UseAgentRatingsReturn {

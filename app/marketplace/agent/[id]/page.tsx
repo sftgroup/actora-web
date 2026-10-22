@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
-import { useAgentReputation, useReputation } from '@/components/agent/hooks/useReputation'
+import { useReputation } from '@/components/agent/hooks/useReputation'
+import { ReputationPanel } from '@/components/agent/ReputationPanel'
+import { useAgentReputation } from '@/hooks/useAgentReputation'
 import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
 import { useSubscription, BillingPeriod, BILLING_PERIOD_TO_ONCHAIN, type SubscriptionChain } from '@/components/agent/hooks/useSubscription'
 import { useHasActiveSubscription } from '@/components/guard/SubscriptionGuard'
@@ -37,7 +39,7 @@ export default function AgentDetailPage() {
   const starLabels = t('agentDetail.starLabels', { returnObjects: true }) as unknown as string[]
 
   const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId, chain)
-  const { data: reputationData } = useAgentReputation(agentId)
+  const { data: reputationLens } = useAgentReputation(chain, agentId)
   const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(agentId)
   const { giveFeedback, isGivingFeedback } = useReputation()
   const { getAgentPlans, agentPlans, subscribe, isSubscribing, isConfirming, getUserSubscriptions } = useSubscription()
@@ -137,8 +139,9 @@ export default function AgentDetailPage() {
   const tags = (meta.tags || []) as string[]
   const price = meta.pricing
   const skills = (meta.skills || []) as any[]
-  const rating = (reputationData as any)?.average || 4.8
-  const count = (reputationData as any)?.count || 0
+  // 信誉分只来自网关 reputation-lens（0–1 → 0–100）；冷启动显示「—」，不再用硬编码兜底。
+  const rating = reputationLens?.composite != null ? (reputationLens.composite * 100).toFixed(1) : '—'
+  const count = reputationLens?.reviewCount ?? 0
 
   const subCta = hasActiveSub ? (
     <Link href={chatHref} className="btn-primary text-sm px-6 py-2.5 flex items-center gap-2">
@@ -212,10 +215,7 @@ export default function AgentDetailPage() {
               )}
             </div>
             <div className="space-y-4">
-              <div className="glass-card p-5 text-center">
-                <div className="text-3xl font-bold mb-1">⭐ {rating}</div>
-                <div className="text-xs text-text-muted">{count} {t('agentDetail.reviews')}</div>
-              </div>
+              <ReputationPanel chain={chain} agentId={agentId} />
               {meta.website && (
                 <a href={meta.website} target="_blank" className="glass-card glass-card-hover p-4 flex items-center gap-3 text-sm">
                   <ExternalLink className="w-4 h-4 text-accent-cyan" /> {meta.website.replace(/^https?:\/\//, '')}
