@@ -10,17 +10,18 @@
 //        from the TaskCreated event log → subscribe gateway task SSE stream
 //        (fallback: poll) for processing status.
 //
-// awaiting_payment (status=4): the worker suspended the task because the
-// delegation fee exceeds the x402 balance. The modal shows a payment card —
-// 充值并付款 (send the missing native token to payTo → /x402/verify → resume)
-// or 改为订阅 (jump to the agent marketplace to subscribe instead).
+// awaiting_payment (status=4): the worker suspended the task because the payer
+// has no spend-session authorization (or it is over limit). 2026-10-23: the
+// prepaid x402 balance ledger is gone — the modal now offers a one-time Keel v1
+// session authorization (enable → owner signs digest → confirm), then resume;
+// the gateway pays per call with the session key. 改为订阅 remains as an exit.
 // ---------------------------------------------------------------------------
 
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAccount, useWriteContract, useWaitForTransactionReceipt, useWalletClient } from 'wagmi'
+import { useAccount, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
 import { Loader2, Check, AlertCircle, ExternalLink, Zap, Wallet, ArrowRight } from 'lucide-react'
 import { A2A_CREATE_TASK_ABI } from '@/abis/A2AProtocol'
 import type { OnChainApprovalPayload } from '@/hooks/useAgentChat'
@@ -28,17 +29,6 @@ import { A2A_PROTOCOL_ADDRESS } from '@/lib/contract-addresses'
 import { SessionKeyAuthorizeCard } from '@/components/a2a/SessionKeyAuthorizeCard'
 import { formatOxa, shortAddress } from '@/lib/format'
 import Link from 'next/link'
-
-// InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库充值调用。
-const ESCROW_DEPOSIT_ABI = [
-  {
-    name: 'deposit',
-    type: 'function',
-    stateMutability: 'payable',
-    inputs: [],
-    outputs: [],
-  },
-] as const
 
 type TaskStatus = {
   status: number
@@ -54,6 +44,8 @@ type TaskStatus = {
 interface OnchainApprovalModalProps {
   approval: OnChainApprovalPayload
   gatewayUrl: string
+  /** 网关 JWT —— session 授权（spend-policy/session）需要鉴权。 */
+  accessToken?: string | null
   onClose: () => void
 }
 
@@ -68,10 +60,9 @@ const STATUS_LABEL: Record<number, string> = {
 // 因秩更低会被挡下。终态 2/3 不可逆，且不允许互相改写。
 const STATUS_RANK: Record<number, number> = { 0: 0, 1: 1, 4: 1, 2: 2, 3: 2 }
 
-export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainApprovalModalProps) {
+export function OnchainApprovalModal({ approval, gatewayUrl, accessToken, onClose }: OnchainApprovalModalProps) {
   const { t } = useTranslation()
   const { address, isConnected } = useAccount()
-  const { data: walletClient } = useWalletClient()
   const { writeContractAsync, isPending: isSigning } = useWriteContract()
 
   const [txHash, setTxHash] = useState<`0x${string}` | null>(null)
@@ -81,12 +72,8 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
   const [gwStatus, setGwStatus] = useState<TaskStatus | null>(null)
 
   // ── Payment card state (awaiting_payment) ──────────────────────────────
-  const [x402Chain, setX402Chain] = useState<string>('bsc')
-  const [escrowAddress, setEscrowAddress] = useState<string | null>(null)
-  const [balance, setBalance] = useState('0')
   const [payBusy, setPayBusy] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
-  const [payTxHash, setPayTxHash] = useState<string | null>(null)
 
   const isAwaitingPayment = gwStatus?.status === 4
 
@@ -184,29 +171,7 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
     return () => clearInterval(timer)
   }, [taskId, gatewayUrl, applyStatus])
 
-  // ── Payment card: load x402 rail info + balance ────────────────────────
-  useEffect(() => {
-    if (!isAwaitingPayment || !address) return
-    let cancelled = false
-    fetch(`${gatewayUrl}/api/v1/x402/info`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
-        if (!d || cancelled) return
-        if (d.chain) setX402Chain(d.chain)
-        if (d.escrowAddress) setEscrowAddress(d.escrowAddress)
-      })
-      .catch(() => {})
-    fetch(`${gatewayUrl}/api/v1/x402/balance?address=${address}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (d?.balanceWei && !cancelled) setBalance(d.balanceWei) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [isAwaitingPayment, address, gatewayUrl])
-
   const requiredWei = BigInt(gwStatus?.payment_amount_wei || '0')
-  const balanceBig = BigInt(balance || '0')
-  const missingWei = requiredWei > balanceBig ? requiredWei - balanceBig : BigInt(0)
-  const balanceSufficient = balanceBig >= requiredWei
 
   const resumeTask = useCallback(async () => {
     setPayBusy(true); setPayError(null)
@@ -225,47 +190,6 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
       setPayBusy(false)
     }
   }, [gatewayUrl, taskId, address, applyStatus, t])
-
-  // 充值（补足差额）→ verify 入账 → resume。
-  const topUpAndPay = useCallback(async () => {
-    if (!walletClient || !gwStatus?.payment_pay_to) return
-    setPayBusy(true); setPayError(null); setPayTxHash(null)
-    try {
-      if (missingWei > BigInt(0)) {
-        // 充值路径：escrow 金库已配置 → 调 escrow.deposit()（emit Deposited 事件，
-        // verify 走金库判定入账）；否则原生币直转 payment_pay_to（EOA）。
-        let hash: `0x${string}`
-        if (escrowAddress) {
-          hash = await walletClient.writeContract({
-            address: escrowAddress as `0x${string}`,
-            abi: ESCROW_DEPOSIT_ABI,
-            functionName: 'deposit',
-            value: missingWei,
-            account: walletClient.account!,
-          })
-        } else {
-          hash = await walletClient.sendTransaction({
-            to: gwStatus.payment_pay_to as `0x${string}`,
-            value: missingWei,
-            account: walletClient.account!,
-          })
-        }
-        setPayTxHash(hash)
-        const vRes = await fetch(`${gatewayUrl}/api/v1/x402/verify`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ txHash: hash, chain: x402Chain }),
-        })
-        const vData = await vRes.json() as { error?: string }
-        if (!vRes.ok) throw new Error(vData.error || 'verify failed')
-      }
-      await resumeTask()
-    } catch (e: any) {
-      setPayError(e.message || t('onchainApprovalModal.topUpFailed'))
-    } finally {
-      setPayBusy(false)
-    }
-  }, [walletClient, gwStatus, missingWei, gatewayUrl, x402Chain, resumeTask, escrowAddress, t])
 
   const confirmed = taskId !== null
   const finished = gwStatus?.status === 2 || gwStatus?.status === 3
@@ -340,12 +264,9 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                     <div className="font-mono text-yellow-300 mt-0.5">{formatOxa(String(requiredWei))} BNB</div>
                   </div>
                   <div className="rounded-lg bg-black/30 p-2">
-                    <div className="text-text-muted">{t('onchainApprovalModal.currentBalance')}</div>
-                    <div className={`font-mono mt-0.5 ${balanceSufficient ? 'text-green-400' : 'text-text-primary'}`}>{formatOxa(balance)} BNB</div>
+                    <div className="text-text-muted">{t('onchainApprovalModal.payToWallet')}</div>
+                    <div className="font-mono text-accent-cyan mt-0.5 break-all">{shortAddress(gwStatus.payment_pay_to)}</div>
                   </div>
-                </div>
-                <div className="text-[11px] text-text-muted break-all">
-                  {t('onchainApprovalModal.payToWallet')}：<span className="font-mono text-accent-cyan">{gwStatus.payment_pay_to}</span>
                 </div>
 
                 {payError && (
@@ -353,29 +274,9 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {payError}
                   </div>
                 )}
-                {payTxHash && (
-                  <div className="rounded-lg bg-green-400/10 text-xs text-green-400 p-2">
-                    {t('onchainApprovalModal.topUpSuccess', { tx: payTxHash.slice(0, 10) })}
-                  </div>
-                )}
 
-                <div className="flex gap-2">
-                  {balanceSufficient ? (
-                    <button onClick={resumeTask} disabled={payBusy}
-                      className="btn-primary text-sm py-2 flex-1 flex items-center justify-center gap-2 disabled:opacity-50">
-                      {payBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                      {t('onchainApprovalModal.payDirect', { amount: formatOxa(String(requiredWei)) })}
-                    </button>
-                  ) : (
-                    <button onClick={topUpAndPay} disabled={payBusy || !walletClient}
-                      className="btn-primary text-sm py-2 flex-1 flex items-center justify-center gap-2 disabled:opacity-50">
-                      {payBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-                      {t('onchainApprovalModal.topUpAndPay', { amount: formatOxa(String(missingWei)) })}
-                    </button>
-                  )}
-                </div>
-
-                {/* AItrader REQ-2：Session Key 自动扣费入口（能力启用时展示）。 */}
+                {/* Keel v1：一次性 session 授权（enable → 裸签 digest → confirm），
+                    授权后网关按花费策略代付；不再预充值余额。 */}
                 {gwStatus.payment_pay_options?.sessionKey && (
                   <SessionKeyAuthorizeCard
                     gatewayUrl={gatewayUrl}
@@ -383,9 +284,16 @@ export function OnchainApprovalModal({ approval, gatewayUrl, onClose }: OnchainA
                     payTo={String(gwStatus.payment_pay_to ?? '')}
                     priceWei={String(gwStatus.payment_amount_wei ?? '0')}
                     userAddress={address as `0x${string}` | undefined}
+                    accessToken={accessToken}
                     onAuthorized={() => applyStatus({ status: 1 })}
                   />
                 )}
+
+                <button onClick={resumeTask} disabled={payBusy}
+                  className="btn-primary text-sm py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">
+                  {payBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+                  {t('onchainApprovalModal.resumeWithSession')}
+                </button>
 
                 <Link href={`/marketplace/agent/${gwStatus.payment_target_agent_id || approval.targetAgentId}`}
                   onClick={onClose}

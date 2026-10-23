@@ -1,25 +1,24 @@
 // hooks/aimarket/useAgentRatings.ts
-// Batch on-chain reputation reads for marketplace cards.
-// Follows the read pattern in components/agent/hooks/useReputation.ts:
-//   address  REPUTATION_REGISTRY_ADDRESS
-//   abi      @/abis/ReputationRegistry (REPUTATION_REGISTRY_ABI)
-//   args     [BigInt(agentId), [], '0x'+64 zeros, '0x'+64 zeros]
+// 市场卡片的分批量评分：只读网关 reputation-lens（综合分 = 0.7×O + 0.3×S）。
+// 不再直连 ReputationRegistry —— 旧实现用的 legacy `getReputationSummaryDetailed`
+// 在 official canonical 合约上不存在，且地址依赖未配置的 NEXT_PUBLIC_* 变量。
 'use client'
 
 import { useMemo } from 'react'
-import { usePublicClient } from 'wagmi'
 import { useQuery } from '@tanstack/react-query'
-import { REPUTATION_REGISTRY_ABI } from '@/abis/ReputationRegistry'
-import { validateAddress } from '@/components/agent/hooks/contract-address'
+import { gatewayFetch } from '@/lib/gateway'
 
-const REPUTATION_REGISTRY_ADDRESS = validateAddress(process.env.NEXT_PUBLIC_REPUTATION_REGISTRY_ADDRESS)
-
-// '0x' + 64 zeros (empty tag filter for the registry query)
-const EMPTY_BYTES32 = '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`
+export interface AgentRatingRef {
+  id: number
+  chain: string
+  /** 中心化 agent 没有链上声誉，直接显示「—」。 */
+  source?: 'chain' | 'central'
+}
 
 export interface AgentRating {
   count: number
-  rating: string // 百分制分数字符串，无数据时为 "—"
+  /** 百分制分数字符串，无数据时为 "—" */
+  rating: string
 }
 
 export interface UseAgentRatingsReturn {
@@ -27,40 +26,50 @@ export interface UseAgentRatingsReturn {
   isLoading: boolean
 }
 
-export function useAgentRatings(agentIds: number[]): UseAgentRatingsReturn {
-  const publicClient = usePublicClient()
-  const ids = useMemo(() => [...new Set(agentIds.filter(id => id > 0))], [agentIds])
+const EMPTY: AgentRating = { count: 0, rating: '—' }
+
+export function useAgentRatings(agents: AgentRatingRef[]): UseAgentRatingsReturn {
+  // 依赖用稳定字符串，避免每次渲染因新数组引用而重复请求。
+  const key = useMemo(
+    () => agents.map((a) => `${a.chain}:${a.id}:${a.source ?? 'chain'}`).join(','),
+    [agents],
+  )
 
   const { data, isLoading } = useQuery({
-    queryKey: ['agentRatings', ids.join(',')],
+    queryKey: ['agentRatings', key],
     queryFn: async (): Promise<Record<number, AgentRating>> => {
       const map: Record<number, AgentRating> = {}
-      if (!publicClient) return map
-
-      await Promise.all(ids.map(async (agentId) => {
-        try {
-          const result = await publicClient.readContract({
-            address: REPUTATION_REGISTRY_ADDRESS,
-            abi: REPUTATION_REGISTRY_ABI,
-            functionName: 'getReputationSummaryDetailed',
-            args: [BigInt(agentId), [], EMPTY_BYTES32, EMPTY_BYTES32],
-          }) as [bigint, bigint, number]
-          const count = Number(result[0])
-          // averageScorePrecise is the score scaled by 100 (uint16, decoded as bigint)
-          const avgPrecise = Number(result[2])
-          map[agentId] = {
-            count,
-            rating: count > 0 ? (avgPrecise / 100).toFixed(1) : '—',
+      await Promise.all(
+        agents.map(async (agent) => {
+          if (agent.id <= 0 || (agent.source ?? 'chain') !== 'chain') {
+            map[agent.id] = EMPTY
+            return
           }
-        } catch (err) {
-          console.error('Get reputation summary detailed error:', err)
-          map[agentId] = { count: 0, rating: '—' }
-        }
-      }))
-
+          try {
+            const res = await gatewayFetch(
+              `/api/v1/reputation-lens?chain=${encodeURIComponent(agent.chain)}&agentId=${agent.id}`,
+            )
+            if (!res.ok) {
+              map[agent.id] = EMPTY
+              return
+            }
+            const body = (await res.json().catch(() => ({}))) as {
+              composite?: unknown
+              subjective?: { sampleCount?: unknown }
+            }
+            const composite = typeof body.composite === 'number' ? body.composite : null
+            map[agent.id] = {
+              count: Number(body.subjective?.sampleCount ?? 0) || 0,
+              rating: composite === null ? '—' : (composite * 100).toFixed(1),
+            }
+          } catch {
+            map[agent.id] = EMPTY
+          }
+        }),
+      )
       return map
     },
-    enabled: !!publicClient && ids.length > 0,
+    enabled: agents.some((a) => a.id > 0 && (a.source ?? 'chain') === 'chain'),
     staleTime: 2 * 60 * 1000,
   })
 

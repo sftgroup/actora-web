@@ -1,19 +1,15 @@
 // ---------------------------------------------------------------------------
 // Actora — SessionKeyAuthorizeCard Component
 // ---------------------------------------------------------------------------
-// AItrader REQ-1/REQ-2：awaiting_payment 任务卡片里的「Session Key 自动扣费」入口。
-// 端用户一次性授权 x402-pay Session Key（仅允许向 Actora payTo 转账、纯 value、
-// 限额定次、可撤销）并一次性 fund sessionAddress，之后 Gateway 余额不足时自动代付，
-// 无需手动预存。
+// AItrader REQ-1/REQ-2：awaiting_payment 任务卡片里的「按次 session 授权」入口。
+// Keel v1（2026-10-23）：不再预充值 sessionAddress —— 用户对网关返回的 userOp
+// digest 裸签一次，网关装上 session validator + policy hook，之后按花费策略代付。
 //
-// 流程（产品决策 D1/D2）：
-//   1. 选预算 maxTotal（BNB 整数档位/自定义）→ maxPerTx 平台预置 "1"（引擎 R-1：
-//      uint256 只接受整数，单笔按次 0.001 BNB 恒 < 1，作安全上限即可；累计限额
-//      maxTotal 有效）。
-//   2. 授权会话 + 充值复用 useSessionKeyAuthorization（keypair → nonce → EIP-712
-//      签名 → Gateway 创建会话 → fund sessionAddress，gas 按单次任务价估算次数）。
-//   3. POST /api/v1/a2a/tasks/:id/retry → worker 重放 → 余额不足走 session-key 分支
-//      自动代签转账 payTo → verify 入账 → 原 refId 扣费放行。
+// 流程：
+//   1. 选预算（原生币整数档位/自定义）→ 映射为花费策略的周期上限，收款人白名单 = payTo。
+//   2. useSessionKeyAuthorization：enable（返回 digest）→ 钱包裸签 → confirm 上链。
+//   3. POST /api/v1/a2a/tasks/:id/retry → worker 重放 → 网关用 session key 代付
+//      （同一 refId 幂等）→ 任务继续。
 // ---------------------------------------------------------------------------
 
 'use client'
@@ -31,13 +27,15 @@ interface Props {
   payTo: string
   priceWei: string
   userAddress?: `0x${string}`
+  /** 网关 JWT —— spend-policy/session 端点需要鉴权。 */
+  accessToken?: string | null
   onAuthorized: () => void
 }
 
-export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, userAddress, onAuthorized }: Props) {
+export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, userAddress, accessToken, onAuthorized }: Props) {
   const { t } = useTranslation()
   const { info, status, busy, signing, step, error, walletClient, authorize, setStep, setError, setBusy } =
-    useSessionKeyAuthorization({ gatewayUrl, userAddress, payTo, priceWei })
+    useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToken, payTo, priceWei })
 
   const [budget, setBudget] = useState<number>(10)
   const [customBudget, setCustomBudget] = useState<string>('')
@@ -94,14 +92,13 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
         </div>
       )}
 
-      {status?.authorized && status.sessionAddress ? (
+      {status?.authorized && (status.accountAddress || status.sessionSigner) ? (
         <div className="space-y-2">
           <div className="text-[11px] text-text-muted break-all">
-            {t('sessionKeyAuthorizeCard.existingSession', { addr: status.sessionAddress.slice(0, 10) })}
-            {' · '}{t('sessionKeyAuthorizeCard.used')}{' '}
-            <span className="font-mono text-text-primary">{status.totalSpent ?? '0'}</span>
-            {' / '}
-            <span className="font-mono text-text-primary">{status.maxTotal} BNB</span>
+            {t('sessionKeyAuthorizeCard.existingSession', { addr: (status.accountAddress || status.sessionSigner || '').slice(0, 10) })}
+            {status.validUntil ? (
+              <> {' · '}{t('sessionKeyAuthorizeCard.validUntil', { date: new Date(status.validUntil * 1000).toLocaleDateString() })}</>
+            ) : null}
           </div>
           <button onClick={retryTask} disabled={busy}
             className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">

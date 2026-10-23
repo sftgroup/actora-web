@@ -54,7 +54,6 @@ export default function RevenueTab({ headers }: { headers: Record<string, string
       title: t('adminRevenue.x402Micro'), sub: t('adminRevenue.paymentsUnit', { count: x4.payments ?? 0 }),
       rows: [
         [t('adminRevenue.received'), fmtWei(x4.total_wei)],
-        [t('adminRevenue.outstandingBalance'), fmtWei(x4.outstanding_wei)],
       ],
     },
   ]

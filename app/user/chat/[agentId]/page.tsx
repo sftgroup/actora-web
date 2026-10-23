@@ -574,6 +574,7 @@ export default function ChatPage() {
       <OnchainApprovalModal
         approval={onchainApproval}
         gatewayUrl={gatewayUrl}
+        accessToken={gatewayCtx?.accessToken ?? null}
         onClose={() => setOnchainApproval(null)}
       />
     )}

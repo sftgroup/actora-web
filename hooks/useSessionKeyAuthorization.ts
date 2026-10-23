@@ -1,20 +1,15 @@
 // ---------------------------------------------------------------------------
-// Actora — useSessionKeyAuthorization Hook（Session Key 免确认授权 · 共享）
+// Actora — useSessionKeyAuthorization Hook（按次 session 授权 · Keel v1）
 // ---------------------------------------------------------------------------
-// SessionKeyAuthorizeCard（A2A 任务卡）与 AgentWalletSessionKeyCard（Agent 支付
-// 钱包通用授权）同源的完整授权流程：
-//   生成 keypair → 引擎 nonce → EIP-712 签名 SessionAuth → 经 Gateway 创建会话 →
-//   一次性充值 sessionAddress（预算 + gas 储备）。
-// 参数化差异：payTo 来源（prop 或 /session-key/info 返回）、gas 储备估算策略
-// （按单次任务价估算次数或固定 10 次）、gatewayUrl 来源；组件负责自身差异
-// （retry 任务 / onChanged 回调 / 展示状态）。
+// 2026-10-23：预充值余额轨道下线，改为网关按次 session 授权（spend-policy/session）：
+//   enable（返回 owner 待签 digest）→ 钱包裸签 → confirm（上链）→ 任务恢复。
+// 撤销同样是两段式：prepare（返回冻结的撤销 digest）→ 裸签 → 提交。
+// 资金始终留在用户智能账户，网关按花费策略用 session key 代付后 verify。
 // ---------------------------------------------------------------------------
 
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { getGasPrice } from 'viem/actions'
 import { useWalletClient } from 'wagmi'
 import i18n from '@/lib/i18n'
 
@@ -22,36 +17,33 @@ export interface SessionKeyInfo {
   enabled: boolean
   chain: string
   chainId: number
-  baseUrl: string
-  /** x402-pay 白名单收款地址（/session-key/info 返回；供通用授权取用）。 */
+  /** x402-pay 白名单收款地址（/session-key/info 返回）。 */
   payTo?: string
-  /** infraX「撤销时余额退回主钱包」是否已交付；false 时前端禁用「撤销并提取」。 */
-  balanceReturnEnabled?: boolean
 }
 
 export interface SessionKeyStatus {
   enabled: boolean
   authorized: boolean
-  sessionAddress?: string
-  maxPerTx?: string
-  maxTotal?: string
-  totalSpent?: string
-  validUntil?: string
+  /** 智能账户地址（Keel v1：session 的链上载体）。 */
+  accountAddress?: string
+  /** session signer 地址（网关代付时使用的 session key）。 */
+  sessionSigner?: string
+  /** unix 秒 */
+  validUntil?: number
 }
 
 export const SESSION_KEY_BUDGET_PRESETS = [5, 10, 50] as const
 export const SESSION_KEY_VALID_DAYS = 30
 const WEI_PER_TOKEN = BigInt('1000000000000000000')
-const GAS_PER_TX = BigInt(21000) // EOA 原生转账 data=0x
 
 export interface UseSessionKeyAuthorizationOptions {
   gatewayUrl: string
   userAddress?: string
-  /** 登录用户 access_token（JWT），用于带鉴权的 status 查询（/billing/balance）。 */
+  /** 登录用户 access_token（JWT）；spend-policy/session 端点必须带鉴权。 */
   accessToken?: string | null
   /** contracts 白名单收款地址；缺省取 /session-key/info 返回的 payTo。 */
   payTo?: string
-  /** 提供单次任务价（wei）时按 ceil(budget/price) 估算 gas 储备次数；缺省固定 10 次。 */
+  /** 单次任务价（wei），用作 session 的单笔上限。 */
   priceWei?: string
 }
 
@@ -65,32 +57,41 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToke
   const [step, setStep] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // 能力开关 + 当前授权状态（engine info → billing/balance 的 sessionKey 状态）。
+  const authHeaders = useCallback((): Record<string, string> => ({
+    'Content-Type': 'application/json',
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+  }), [accessToken])
+
+  // 能力开关（公开）+ 当前链的授权状态（需登录）。
   const refresh = useCallback(async () => {
     try {
       const r = await fetch(`${gatewayUrl}/api/v1/a2a/session-key/info`)
       const d = (await r.json()) as SessionKeyInfo
       setInfo(d)
-      if (d.enabled && userAddress) {
-        const s = await fetch(`${gatewayUrl}/api/v1/billing/balance`, {
-          headers: {
-            'X-End-User-Id': userAddress,
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
-        })
-        const b = (await s.json()) as { sessionKey?: SessionKeyStatus }
-        if (b.sessionKey) setStatus(b.sessionKey)
+      if (!d.enabled || !userAddress) { setStatus(null); return }
+      const s = await fetch(`${gatewayUrl}/api/v1/spend-policy/session`, { headers: authHeaders() })
+      if (!s.ok) return // 未登录/无权限 → 保持隐藏
+      const body = (await s.json()) as {
+        sessions?: Array<{ chain: string; accountAddress: string; status: string; validUntil: number; sessionSigner: string }>
       }
+      const row = body.sessions?.find((x) => x.chain === d.chain)
+      setStatus({
+        enabled: true,
+        authorized: row?.status === 'enabled',
+        ...(row ? { accountAddress: row.accountAddress, sessionSigner: row.sessionSigner, validUntil: row.validUntil } : {}),
+      })
     } catch { /* 能力未启用或网络异常 → 保持隐藏 */ }
-  }, [gatewayUrl, userAddress, accessToken])
+  }, [gatewayUrl, userAddress, authHeaders])
 
   useEffect(() => { refresh() }, [refresh])
 
   /**
-   * 授权 Session Key 并一次性充值。成功返回 sessionAddress；失败返回 null（错误已写入 error）。
+   * 按次授权：创建 session（必要时顺带部署账户）→ 钱包裸签 digest → confirm 上链。
+   * 成功返回智能账户地址；失败返回 null（错误已写入 error）。
    */
   const authorize = useCallback(async (maxTotal: number): Promise<string | null> => {
     if (!walletClient || !info || !userAddress) return null
+    if (!accessToken) { setError(i18n.t('useSessionKeyAuthorization.loginRequired')); return null }
     if (!maxTotal || maxTotal < 1) { setError(i18n.t('useSessionKeyAuthorization.invalidBudget')); return null }
     const payTo = payToProp || info.payTo
     if (!payTo) { setError(i18n.t('useSessionKeyAuthorization.payToNotConfigured')); return null }
@@ -98,114 +99,74 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToke
     setError(null)
     setBusy(true)
     try {
-      // 1. 生成 session keypair（sessionAddress 须进入签名消息）。
-      setStep(i18n.t('useSessionKeyAuthorization.stepGeneratingKey'))
-      const pk = generatePrivateKey()
-      const sessionAccount = privateKeyToAccount(pk)
-      const sessionAddressLocal = sessionAccount.address
-
-      // 2. 引擎 nonce（公开端点）。
-      setStep(i18n.t('useSessionKeyAuthorization.stepFetchingNonce'))
-      const nonceRes = await fetch(`${info.baseUrl}/api/v1/nonce?user=${encodeURIComponent(userAddress)}`)
-      const nonceData = (await nonceRes.json()) as { data?: { nonce?: string } }
-      const nonce = nonceData.data?.nonce
-      if (!nonceRes.ok || !nonce) throw new Error(i18n.t('useSessionKeyAuthorization.nonceFailed'))
-
-      // 3. EIP-712 签名 SessionAuth（域与引擎 eip712.ts 完全一致）。
-      setStep(i18n.t('useSessionKeyAuthorization.stepSignInWallet'))
+      // 预算 → 花费策略：周期上限 = 预算，收款人白名单 = payTo，有效期内不限次数。
+      const budgetWei = BigInt(Math.floor(maxTotal)) * WEI_PER_TOKEN
+      const price = priceWei && /^\d+$/.test(priceWei) ? BigInt(priceWei) : BigInt(0)
+      const perTxWei = price > BigInt(0) && price < budgetWei ? price : budgetWei
       const validUntil = Math.floor(Date.now() / 1000) + SESSION_KEY_VALID_DAYS * 86400
-      const acct = walletClient.account ?? userAddress
+      const policy = {
+        version: 1,
+        maxPerTxWei: perTxWei.toString(),
+        periodSeconds: SESSION_KEY_VALID_DAYS * 86400,
+        periodLimitWei: budgetWei.toString(),
+        maxCalls: 0,
+        allowedTargets: { [info.chain]: [payTo] },
+        tokenCaps: [],
+        skipWhenSubscribed: true,
+        approvalAboveWei: '0',
+        validUntil,
+      }
+
+      // 1. 网关冻结 enable 的 userOp → 返回 owner 待签 digest（此时不产生链上操作）。
+      setStep(i18n.t('useSessionKeyAuthorization.stepCreatingSession'))
+      const enableRes = await fetch(`${gatewayUrl}/api/v1/spend-policy/session/enable`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ chain: info.chain, policy }),
+      })
+      const enable = (await enableRes.json()) as {
+        digest?: string
+        accountAddress?: string
+        sessionSigner?: string
+        message?: string
+      }
+      if (!enableRes.ok || !enable.digest) {
+        throw new Error(enable.message || i18n.t('useSessionKeyAuthorization.createFailed'))
+      }
+
+      // 2. 用户对 digest 裸签（eth_sign 语义；digest 已绑定 nonce/gas，不可重建）。
+      setStep(i18n.t('useSessionKeyAuthorization.stepSignInWallet'))
+      const acct = walletClient.account ?? (userAddress as `0x${string}`)
       setSigning(true)
       let signature: `0x${string}`
       try {
-        signature = await walletClient.signTypedData({
+        signature = await walletClient.signMessage({
           account: acct,
-          domain: { name: 'Session Key Engine', version: '1', chainId: info.chainId },
-          types: {
-            SessionAuth: [
-              { name: 'nonce', type: 'string' },
-              { name: 'sessionAddress', type: 'address' },
-              { name: 'contracts', type: 'string' },
-              { name: 'validUntil', type: 'uint256' },
-              { name: 'maxPerTx', type: 'uint256' },
-              { name: 'maxTotal', type: 'uint256' },
-            ],
-          },
-          primaryType: 'SessionAuth',
-          message: {
-            nonce,
-            sessionAddress: sessionAddressLocal as `0x${string}`,
-            contracts: JSON.stringify([payTo]), // 仅允许向 Actora payTo 转账
-            validUntil: BigInt(validUntil),
-            maxPerTx: BigInt(1),                // 引擎 R-1：uint256 整数；作单笔安全上限
-            maxTotal: BigInt(maxTotal),         // 累计限额（BNB 整数）
-          },
+          message: { raw: enable.digest as `0x${string}` },
         })
       } finally {
         setSigning(false)
       }
 
-      // 4. 经 Gateway 代理创建会话（引擎 /sessions 需 Bearer token，token 不下发浏览器）。
-      setStep(i18n.t('useSessionKeyAuthorization.stepCreatingSession'))
-      const createRes = await fetch(`${gatewayUrl}/api/v1/a2a/session-key/create`, {
+      // 3. 提交签名 → 上链 → 网关落 status='enabled'。
+      setStep(i18n.t('useSessionKeyAuthorization.stepConfirming'))
+      const confirmRes = await fetch(`${gatewayUrl}/api/v1/spend-policy/session/confirm`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          signature,
-          chain: info.chain,
-          permissions: { contracts: [payTo] }, // 纯 value 转账，无函数白名单
-          validDays: SESSION_KEY_VALID_DAYS,
-          maxPerTx: '1',
-          maxTotal: String(maxTotal),
-          userAddress,
-          nonce,
-          sessionPublicKey: sessionAddressLocal,
-          sessionPrivateKey: pk,
-          validUntil,
-        }),
+        headers: authHeaders(),
+        body: JSON.stringify({ chain: info.chain, ownerSignature: signature }),
       })
-      const createData = (await createRes.json()) as {
-        data?: { id?: string; sessionAddress?: string }
-        message?: string
-        errorCode?: string
+      const confirm = (await confirmRes.json()) as { receiptSuccess?: boolean; message?: string }
+      if (!confirmRes.ok || !confirm.receiptSuccess) {
+        throw new Error(confirm.message || i18n.t('useSessionKeyAuthorization.confirmFailed'))
       }
-      if (!createRes.ok) {
-        if (createData.errorCode === 'DUPLICATE_SESSION') {
-          throw new Error(i18n.t('useSessionKeyAuthorization.duplicateSession'))
-        }
-        throw new Error(createData.message || i18n.t('useSessionKeyAuthorization.createFailed'))
-      }
-      const createdAddress = createData.data?.sessionAddress || sessionAddressLocal
-
-      // 5. 一次性 fund sessionAddress（预算 + gas 储备，+10% margin）。
-      setStep(i18n.t('useSessionKeyAuthorization.stepFunding'))
-      const budgetWei = BigInt(maxTotal) * WEI_PER_TOKEN
-      let gasReserveWei = BigInt(0)
-      try {
-        const gasPrice = await getGasPrice(walletClient)
-        let txCount = BigInt(10)
-        if (priceWei) {
-          const priceBig = BigInt(priceWei) > BigInt(0) ? BigInt(priceWei) : BigInt(1)
-          txCount = budgetWei / priceBig + (budgetWei % priceBig > BigInt(0) ? BigInt(1) : BigInt(0))
-        }
-        gasReserveWei = txCount * GAS_PER_TX * gasPrice
-      } catch { /* 保底见下 */ }
-      const fundWei = budgetWei + gasReserveWei + gasReserveWei / BigInt(10) // +10% margin
-      await walletClient.sendTransaction({
-        to: createdAddress as `0x${string}`,
-        value: fundWei,
-        account: walletClient.account!,
-      })
 
       setStep(null)
-      refresh()
-      return createdAddress
+      await refresh()
+      return enable.accountAddress ?? enable.sessionSigner ?? null
     } catch (e: any) {
       const msg = String(e?.message || e)
       if (msg.includes('User rejected') || msg.includes('denied') || msg.includes('rejected')) {
         setError(i18n.t('useSessionKeyAuthorization.cancelled'))
-      } else if (msg.includes('insufficient funds')) {
-        setError(i18n.t('useSessionKeyAuthorization.insufficientFunds'))
       } else {
         setError(msg)
       }
@@ -214,41 +175,69 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToke
     } finally {
       setBusy(false)
     }
-  }, [walletClient, info, userAddress, payToProp, priceWei, gatewayUrl, refresh])
+  }, [walletClient, info, userAddress, accessToken, payToProp, priceWei, gatewayUrl, authHeaders, refresh])
+
+  /** 两段式撤销：prepare（冻结撤销 op）→ 钱包裸签 digest → 提交上链。 */
+  const revoke = useCallback(async (): Promise<boolean> => {
+    if (!walletClient || !info || !userAddress) return false
+    if (!accessToken) { setError(i18n.t('useSessionKeyAuthorization.loginRequired')); return false }
+    setError(null)
+    setBusy(true)
+    try {
+      setStep(i18n.t('useSessionKeyAuthorization.stepPreparingRevoke'))
+      const prepRes = await fetch(`${gatewayUrl}/api/v1/spend-policy/session/revoke`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ chain: info.chain }),
+      })
+      const prep = (await prepRes.json()) as { digest?: string; message?: string }
+      if (!prepRes.ok || !prep.digest) {
+        throw new Error(prep.message || i18n.t('useSessionKeyAuthorization.revokeFailed'))
+      }
+
+      setStep(i18n.t('useSessionKeyAuthorization.stepSignInWallet'))
+      const acct = walletClient.account ?? (userAddress as `0x${string}`)
+      setSigning(true)
+      let signature: `0x${string}`
+      try {
+        signature = await walletClient.signMessage({
+          account: acct,
+          message: { raw: prep.digest as `0x${string}` },
+        })
+      } finally {
+        setSigning(false)
+      }
+
+      setStep(i18n.t('useSessionKeyAuthorization.stepConfirming'))
+      const res = await fetch(`${gatewayUrl}/api/v1/spend-policy/session/revoke`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ chain: info.chain, ownerSignature: signature, userOpHash: prep.digest }),
+      })
+      const data = (await res.json()) as { revoked?: boolean; message?: string }
+      if (!res.ok || !data.revoked) {
+        throw new Error(data.message || i18n.t('useSessionKeyAuthorization.revokeFailed'))
+      }
+      await refresh()
+      return true
+    } catch (e: any) {
+      const msg = String(e?.message || e)
+      if (msg.includes('User rejected') || msg.includes('denied') || msg.includes('rejected')) {
+        setError(i18n.t('useSessionKeyAuthorization.cancelled'))
+      } else {
+        setError(msg)
+      }
+      return false
+    } finally {
+      setStep(null)
+      setBusy(false)
+    }
+  }, [walletClient, info, userAddress, accessToken, gatewayUrl, authHeaders, refresh])
 
   return {
     info, status, busy, signing, step, error, walletClient,
-    authorize, refresh,
+    authorize, revoke, refresh,
     // 供组件在授权之外的附加步骤（如任务卡 retry）复用同一套状态。
     setStep, setError, setBusy,
-  }
-}
-
-export interface SessionKeyRevokeResult {
-  revoked: boolean
-  refundAmount?: string
-  refundTxHash?: string
-  unsupported?: boolean
-}
-
-/**
- * 撤销用户当前 active 的 x402-pay Session Key 并提取余额。
- * 需已配置网关 revoke 端点；引擎未交付余额退回（info.balanceReturnEnabled=false）时
- * 网关返回 409 → unsupported=true，调用方可据此禁用按钮。成功返回是否为撤销 + 退回结果。
- */
-export async function revokeSessionKey(gatewayUrl: string, userAddress: string): Promise<SessionKeyRevokeResult | null> {
-  try {
-    const res = await fetch(`${gatewayUrl}/api/v1/a2a/session-key/revoke`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userAddress }),
-    })
-    const data = (await res.json().catch(() => ({}))) as SessionKeyRevokeResult & { error?: string; errorCode?: string }
-    if (!res.ok) {
-      return data?.errorCode === 'BALANCE_RETURN_UNSUPPORTED' ? { revoked: false, unsupported: true } : null
-    }
-    return { revoked: Boolean(data.revoked), ...(data.refundAmount ? { refundAmount: data.refundAmount } : {}), ...(data.refundTxHash ? { refundTxHash: data.refundTxHash } : {}) }
-  } catch {
-    return null
   }
 }

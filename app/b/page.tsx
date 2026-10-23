@@ -340,7 +340,7 @@ function DashboardCard({ address, tenantId, plan, usageToday, accessToken, walle
 
       {/* R19.2: key rotation + x402 wallet + call statistics */}
       <KeyManageCard accessToken={accessToken} />
-      <X402WalletCard address={address} walletClient={walletClient} />
+      <X402WalletCard address={address} accessToken={accessToken} walletClient={walletClient} />
       <UsageStatsCard accessToken={accessToken} />
 
       {/* R19.3 / D11: platform subscription-tier purchase (x402 rail) */}

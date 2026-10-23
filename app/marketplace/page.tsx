@@ -32,7 +32,9 @@ export default function MarketplacePage() {
   )
 
   const { filteredAgents, availableTags, filters, setQuery, setTags, setSortBy, resetFilters, hasActiveFilters } = useAgentSearch(agents)
-  const { ratings } = useAgentRatings(filteredAgents.map(a => a.id))
+  const { ratings } = useAgentRatings(
+    filteredAgents.map(a => ({ id: a.id, chain: a.chain, source: a.source })),
+  )
   const totalPages = Math.max(1, Math.ceil(totalAgents / pageSize))
 
   const [searchText, setSearchText] = useState('')

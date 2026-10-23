@@ -1,118 +1,58 @@
 // ---------------------------------------------------------------------------
-// Actora — X402WalletCard (R19.2)
+// Actora — X402WalletCard (R19.2 / v2 2026-10-23)
 // ---------------------------------------------------------------------------
-// Pay-per-request balance panel for the B-end console. Shows the on-ledger
-// x402 balance (x402_balances), the pay-to wallet and per-request price, and
-// lets the tenant top up by sending native token to the platform wallet and
-// verifying the tx (POST /x402/verify credits the balance).
+// Pay-per-request panel for the B-end console. 预充值账本（x402_balances）与
+// `/x402/balance` 已随 x402 v2 下线：资金留在用户智能账户，按次调用由 Keel v1
+// session 授权约束。本卡只展示单价、收款钱包与当前链的授权状态，并提供撤销入口；
+// 授权在按次任务卡（SessionKeyAuthorizeCard）中完成。
 // ---------------------------------------------------------------------------
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import type { Address, WalletClient } from 'viem'
-import { AlertTriangle, ArrowDownToLine, Check, Loader2, Wallet, Zap } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { WalletClient } from 'viem'
+import { AlertTriangle, Check, Loader2, KeyRound, Wallet, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GATEWAY_URL } from '@/lib/gateway'
-import { formatOxa } from '@/lib/format'
+import { formatOxa, shortAddress } from '@/lib/format'
+import { useSessionKeyAuthorization } from '@/hooks/useSessionKeyAuthorization'
 
 interface X402Info {
   enabled: boolean
   priceWei: string
   payTo: string
-  /** OE-5: escrow 金库地址（配置时存在）。充值应调 escrow.deposit()。 */
-  escrowAddress?: string
   network: string
   chain: string
 }
 
-// InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库充值调用。
-const ESCROW_DEPOSIT_ABI = [
-  {
-    name: 'deposit',
-    type: 'function',
-    stateMutability: 'payable',
-    inputs: [],
-    outputs: [],
-  },
-] as const
-
-export function X402WalletCard({ address, walletClient }: {
+export function X402WalletCard({ address, accessToken, walletClient }: {
   address: string
+  accessToken?: string | null
   walletClient?: WalletClient
 }) {
   const { t } = useTranslation()
   const [info, setInfo] = useState<X402Info | null>(null)
-  const [balance, setBalance] = useState('0')
-  const [amount, setAmount] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [txHash, setTxHash] = useState<string | null>(null)
+  const [revoked, setRevoked] = useState(false)
 
-  const load = useCallback(async () => {
-    try {
-      const infoRes = await fetch(`${GATEWAY_URL}/api/v1/x402/info`)
-      const infoData = await infoRes.json() as X402Info
-      setInfo(infoData)
-      if (address) {
-        const bRes = await fetch(`${GATEWAY_URL}/api/v1/x402/balance?address=${address}`)
-        const bData = await bRes.json() as { balanceWei?: string }
-        setBalance(bData.balanceWei ?? '0')
-      }
-    } catch {
-      setInfo(null)
-    }
-  }, [address])
+  const { info: capability, status, busy, error, revoke } = useSessionKeyAuthorization({
+    gatewayUrl: GATEWAY_URL,
+    userAddress: address,
+    accessToken,
+  })
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    fetch(`${GATEWAY_URL}/api/v1/x402/info`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setInfo(d))
+      .catch(() => setInfo(null))
+  }, [])
 
-  const topUp = async () => {
-    if (!walletClient || !info?.payTo) return
-    const token = Number(amount || 0)
-    if (!Number.isFinite(token) || token <= 0) {
-      setError(t('billing.enterPositiveAmount'))
-      return
-    }
-    setBusy(true)
-    setError(null)
-    setTxHash(null)
-    try {
-      const value = BigInt(Math.round(token * 1e18))
-      // 充值路径：escrow 金库已配置 → 调 escrow.deposit()（emit Deposited 事件，
-      // verify 走金库判定入账）；否则原生币直转 payTo（EOA）。
-      const hash = info.escrowAddress
-        ? await walletClient.writeContract({
-            address: info.escrowAddress as Address,
-            abi: ESCROW_DEPOSIT_ABI,
-            functionName: 'deposit',
-            value,
-            chain: undefined,
-            account: walletClient.account!,
-          })
-        : await walletClient.sendTransaction({
-            to: info.payTo as Address,
-            value,
-            chain: undefined,
-            account: walletClient.account!,
-          })
-      const vRes = await fetch(`${GATEWAY_URL}/api/v1/x402/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ txHash: hash, chain: info.chain }),
-      })
-      const vData = await vRes.json() as { balanceWei?: string; error?: string }
-      if (!vRes.ok) throw new Error(vData.error || t('billing.verifyFailed'))
-      setBalance(vData.balanceWei ?? balance)
-      setAmount('')
-      setTxHash(hash)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('billing.topUpFailed'))
-    } finally {
-      setBusy(false)
-    }
+  const handleRevoke = async () => {
+    setRevoked(false)
+    if (await revoke()) setRevoked(true)
   }
 
   const priceToken = info ? formatOxa(info.priceWei) : '0'
-  const priceCents = info && Number(info.priceWei) > 0 ? (Number(info.priceWei) / 1e18) * 100 : null
+  const payTo = info?.payTo || capability?.payTo || ''
 
   return (
     <div className="glass-card p-6 rounded-2xl space-y-4">
@@ -126,32 +66,24 @@ export function X402WalletCard({ address, walletClient }: {
       </div>
 
       {!info?.enabled ? (
-        <p className="text-sm text-text-muted">
-          {t('billing.x402RailDisabled')}
-        </p>
+        <p className="text-sm text-text-muted">{t('billing.x402RailDisabled')}</p>
       ) : (
         <div className="space-y-4">
-          {/* Balance + price */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-white/5 p-4">
-              <div className="text-[11px] text-text-muted uppercase tracking-wider">{t('billing.balance')}</div>
-              <div className="font-mono text-lg text-accent-cyan mt-1">{formatOxa(balance)}</div>
-              <div className="text-[11px] text-text-muted mt-0.5">{t('billing.nativeToken')}</div>
-            </div>
             <div className="rounded-xl bg-white/5 p-4">
               <div className="text-[11px] text-text-muted uppercase tracking-wider">{t('billing.perRequest')}</div>
               <div className="font-mono text-lg text-text-primary mt-1">{priceToken}</div>
-              <div className="text-[11px] text-text-muted mt-0.5">{priceCents ? t('billing.approxUsd', { value: (priceCents / 100).toFixed(4) }) : t('billing.nativeToken')}</div>
+              <div className="text-[11px] text-text-muted mt-0.5">{t('billing.nativeToken')}</div>
+            </div>
+            <div className="rounded-xl bg-white/5 p-4">
+              <div className="text-[11px] text-text-muted uppercase tracking-wider">{t('billing.payToWallet')}</div>
+              <div className="font-mono text-sm text-accent-cyan mt-1 break-all">{shortAddress(payTo)}</div>
             </div>
           </div>
 
-          {/* Pay-to wallet */}
-          <div className="text-xs text-text-muted">
-            <div className="mb-1">{t('billing.payToWallet')} <span className="font-mono text-accent-cyan break-all">{info.payTo}</span></div>
-            <div className="flex items-center gap-1">
-              <Zap className="w-3 h-3 text-accent-cyan" />
-              {t('billing.topUpCoversA2a')}
-            </div>
+          <div className="flex items-center gap-1 text-xs text-text-muted">
+            <Zap className="w-3 h-3 text-accent-cyan" />
+            {t('billing.sessionPayHint')}
           </div>
 
           {error && (
@@ -160,34 +92,38 @@ export function X402WalletCard({ address, walletClient }: {
             </div>
           )}
 
-          {/* Top-up */}
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="number"
-              min={0}
-              step="any"
-              placeholder={t('billing.amountPlaceholder')}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              disabled={busy}
-              className="flex-1 px-3 py-2.5 bg-black/40 border border-white/10 rounded-xl text-sm font-mono focus:outline-none focus:border-accent-cyan/40 disabled:opacity-50"
-            />
-            <button
-              onClick={topUp}
-              disabled={busy || !walletClient}
-              className="btn-primary text-sm py-2.5 px-4 flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowDownToLine className="w-4 h-4" />}
-              {busy ? t('billing.sending') : t('billing.topUp')}
-            </button>
-          </div>
-
-          {txHash && (
-            <div className="rounded-xl bg-green-500/10 border border-green-500/20 p-3 text-xs text-green-400 flex items-start gap-2">
-              <Check className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{t('billing.balanceCredited', { hash: txHash })}</span>
+          <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-3">
+            <div className="text-[11px] text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5" /> {t('billing.sessionStatus')}
             </div>
-          )}
+            {status?.authorized ? (
+              <>
+                <div className="text-xs text-green-400 font-mono break-all">
+                  {t('billing.sessionAuthorized', { addr: shortAddress(status.accountAddress || status.sessionSigner || '') })}
+                </div>
+                {status.validUntil ? (
+                  <div className="text-[11px] text-text-muted">
+                    {t('billing.sessionValidUntil', { date: new Date(status.validUntil * 1000).toLocaleDateString() })}
+                  </div>
+                ) : null}
+                <button
+                  onClick={handleRevoke}
+                  disabled={busy || !walletClient}
+                  className="btn-secondary text-xs py-2 px-3 flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                  {t('billing.revokeSession')}
+                </button>
+              </>
+            ) : (
+              <div className="text-xs text-text-muted">{t('billing.sessionNotAuthorized')}</div>
+            )}
+            {revoked && (
+              <div className="rounded-lg bg-green-500/10 border border-green-500/20 p-2 text-xs text-green-400 flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5" /> {t('billing.sessionRevoked')}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

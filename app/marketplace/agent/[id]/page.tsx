@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
-import { useReputation } from '@/components/agent/hooks/useReputation'
 import { ReputationPanel } from '@/components/agent/ReputationPanel'
 import { useAgentReputation } from '@/hooks/useAgentReputation'
 import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
@@ -18,10 +17,9 @@ import { SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
 import { fetchFiatAvailable } from '@/lib/payment-rails'
 import { useAccount } from 'wagmi'
-import { useQueryClient } from '@tanstack/react-query'
 import {
   Brain, Star, Zap, MessageSquare, ExternalLink, ArrowLeft, Sparkles,
-  CheckCircle, Loader2, AlertCircle, Terminal, Code2, ThumbsUp, Send
+  CheckCircle, Loader2, AlertCircle, Terminal, Code2
 } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -34,14 +32,10 @@ export default function AgentDetailPage() {
   // 多链：?chain=bsc|ethereum|base → 对应链市场 agent。缺省回退默认对外链 BSC。
   const chain = (searchParams.get('chain') || DEFAULT_CHAIN_KEY) as SubscriptionChain
   const { address, isConnected } = useAccount()
-  const queryClient = useQueryClient()
-
-  const starLabels = t('agentDetail.starLabels', { returnObjects: true }) as unknown as string[]
 
   const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId, chain)
   const { data: reputationLens } = useAgentReputation(chain, agentId)
-  const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(agentId)
-  const { giveFeedback, isGivingFeedback } = useReputation()
+  const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(chain, agentId)
   const { getAgentPlans, agentPlans, subscribe, isSubscribing, isConfirming, getUserSubscriptions } = useSubscription()
   const { subscribeX402 } = useCentralSubscription()
   const { isValid: hasActiveSub, isLoading: isCheckingSub } = useHasActiveSubscription(agentId, chain)
@@ -60,13 +54,6 @@ export default function AgentDetailPage() {
   const [payRail, setPayRail] = useState<'crypto' | 'fiat'>('crypto')
   const [fiatAvailable, setFiatAvailable] = useState(false)
   useEffect(() => { let alive = true; fetchFiatAvailable().then(ok => { if (alive) setFiatAvailable(ok) }); return () => { alive = false } }, [])
-
-  // Review state
-  const [reviewRating, setReviewRating] = useState(0)
-  const [reviewHover, setReviewHover] = useState(0)
-  const [reviewText, setReviewText] = useState('')
-  const [reviewSubmitting, setReviewSubmitting] = useState(false)
-  const [reviewDone, setReviewDone] = useState(false)
 
   // getAgentPlans / getUserSubscriptions 来自 useSubscription（内部已 useCallback），
   // 身份稳定（仅随 publicClient/address 变化），列入依赖不会自激循环。
@@ -107,17 +94,6 @@ export default function AgentDetailPage() {
     } catch (e: any) { setSubscribeError(e.message || t('agentDetail.subscriptionFailed')) }
     finally { setTimeout(() => setSubscribingPlanId(null), 2000) }
   }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain, payRail, fiatAvailable, address, t])
-
-  const handleSubmitReview = async () => {
-    if (reviewRating < 1) return
-    setReviewSubmitting(true)
-    try {
-      const hash = await giveFeedback(agentId, reviewRating, 'quality', 'utility', '', '', '')
-      if (hash) queryClient.invalidateQueries({ queryKey: ['agentReviews', agentId] })
-      setReviewDone(true)
-    } catch (e: any) { /* */ }
-    finally { setReviewSubmitting(false) }
-  }
 
   // 计划周期展示：链上计划用 billingPeriod 枚举，中心化计划用 period 字符串。
   const planPeriodLabel = (plan: any): string => {
@@ -272,39 +248,10 @@ export default function AgentDetailPage() {
         {/* Reviews tab (new — P1 #11) */}
         {activeTab === 'reviews' && (
           <div className="space-y-6">
-            {/* Submit review */}
-            {hasActiveSub && !reviewDone && (
-              <div className="glass-card p-6">
-                <h3 className="font-semibold mb-4 flex items-center gap-2"><ThumbsUp className="w-4 h-4 text-yellow-400" /> {t('agentDetail.rateAgent')}</h3>
-                <div className="flex gap-1 mb-3">
-                  {[1,2,3,4,5].map(n => (
-                    <button key={n} onClick={() => setReviewRating(n)} onMouseEnter={() => setReviewHover(n)} onMouseLeave={() => setReviewHover(0)}
-                      className="transition-transform hover:scale-110">
-                      <Star className={`w-7 h-7 ${(reviewHover || reviewRating) >= n ? 'text-yellow-400 fill-yellow-400' : 'text-text-muted'}`} />
-                    </button>
-                  ))}
-                  <span className="text-sm text-text-muted ml-2 self-center">{starLabels[(reviewHover || reviewRating) - 1] || ''}</span>
-                </div>
-                <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder={t('agentDetail.reviewPlaceholder')}
-                  rows={2} className="w-full px-4 py-2.5 bg-white/5 border border-white/5 rounded-xl text-sm focus:outline-none focus:border-accent-purple/40 resize-none mb-3" />
-                <button onClick={handleSubmitReview} disabled={reviewRating < 1 || reviewSubmitting}
-                  className="btn-primary text-sm py-2 px-4 disabled:opacity-40">
-                  {reviewSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" /> {t('agentDetail.submitting')}</> : <><Send className="w-4 h-4" /> {t('agentDetail.submitReview')}</>}
-                </button>
-              </div>
-            )}
-            {reviewDone && (
-              <div className="p-4 rounded-xl bg-green-400/5 border border-green-400/10 text-sm text-green-400 flex items-center gap-2">
-                <CheckCircle className="w-4 h-4" /> {t('agentDetail.reviewSubmitted')}
-              </div>
-            )}
             {/* Rating summary */}
             <div className="glass-card p-6 text-center">
               <div className="text-4xl font-bold mb-1">⭐ {rating || '—'}</div>
               <div className="text-sm text-text-muted">{count ? t('agentDetail.totalReviews', { count }) : t('agentDetail.noReviews')}</div>
-              {!hasActiveSub && count === 0 && (
-                <p className="text-xs text-text-muted mt-3">{t('agentDetail.subToReview')}</p>
-              )}
             </div>
 
             {/* Review list (逐条评价) */}

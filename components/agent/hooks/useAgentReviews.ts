@@ -1,53 +1,49 @@
 // components/agent/hooks/useAgentReviews.ts
-// 遍历 Agent 的所有 client，逐条读取 ReputationRegistry 上的反馈（getClients → getLastIndex → readFeedback）。
+// 逐条用户评价：只读网关 canonical 事件索引（/api/v1/reputation-lens/:chain/:agentId/reviews）。
+// 不再直连 ReputationRegistry（历史实现为 legacy ABI，且 canonical 的 getSummary 要求显式 clients）。
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { useReputation, type Feedback } from './useReputation'
+import { gatewayFetch } from '@/lib/gateway'
+import type { SubscriptionChainKey } from '@/lib/contract-addresses'
 
-export interface AgentReview extends Feedback {
-  /** 提交反馈的 client 地址 */
+export interface AgentReview {
+  /** 提交反馈的钱包地址 */
   client: string
-  /** 该 client 下的反馈索引（合约索引从 1 开始） */
+  /** 该 client 下的反馈索引（canonical 0-based） */
   index: number
+  /** 0–100 分（value / 10^valueDecimals） */
+  score: number
+  tag1: string
+  tag2: string
+  isRevoked: boolean
+  createdAt: string
 }
 
 export interface UseAgentReviewsOptions {
-  /** 最多返回的反馈条数，默认 50 */
+  /** 最多返回的反馈条数，默认 50（网关上限 200）。 */
   limit?: number
 }
 
-/**
- * 获取 Agent 的逐条评价列表。已撤销(isRevoked)的反馈不会被跳过，交由 UI 层标注。
- */
-export function useAgentReviews(agentId: number, options: UseAgentReviewsOptions = {}) {
+export function useAgentReviews(
+  chain: SubscriptionChainKey,
+  agentId: number | string,
+  options: UseAgentReviewsOptions = {},
+) {
   const { limit = 50 } = options
-  const { getAgentClients, getLastFeedbackIndex, getFeedback } = useReputation()
 
   return useQuery({
-    queryKey: ['agentReviews', agentId, limit],
+    queryKey: ['agentReviews', chain, String(agentId), limit],
     queryFn: async (): Promise<AgentReview[]> => {
-      if (!agentId || agentId <= 0) return []
-
-      const clients = await getAgentClients(agentId)
-      const reviews: AgentReview[] = []
-
-      for (const client of clients) {
-        if (reviews.length >= limit) break
-        const lastIndex = await getLastFeedbackIndex(agentId, client)
-        // 合约索引从 1 开始
-        for (let index = 1; index <= lastIndex; index++) {
-          if (reviews.length >= limit) break
-          const feedback = await getFeedback(agentId, client, index)
-          if (!feedback) continue
-          reviews.push({ ...feedback, client, index })
-        }
-      }
-
-      return reviews
+      const res = await gatewayFetch(
+        `/api/v1/reputation-lens/${encodeURIComponent(chain)}/${encodeURIComponent(String(agentId))}/reviews?limit=${limit}`,
+      )
+      if (!res.ok) throw new Error(`HTTP_${res.status}`)
+      const body = (await res.json().catch(() => ({}))) as { reviews?: unknown }
+      return Array.isArray(body.reviews) ? (body.reviews as AgentReview[]) : []
     },
-    enabled: !!agentId && agentId > 0,
-    staleTime: 2 * 60 * 1000, // 2分钟
-    gcTime: 10 * 60 * 1000, // 10分钟
+    enabled: Number(agentId) > 0,
+    staleTime: 2 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   })
 }
