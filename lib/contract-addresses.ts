@@ -29,29 +29,28 @@ export const SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS =
 export const SUBSCRIPTION_MANAGER_BASE_ADDRESS =
   (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BASE_ADDRESS || '0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36') as `0x${string}`
 
-/** IdentityRegistry（缺省 BSC 部署；对齐 gateway identityRegistryBsc） */
+/** IdentityRegistry（缺省 BSC 部署；2026-10-24 起三链统一 canonical 单例） */
 export const IDENTITY_REGISTRY_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS || '0xeF96D883e1082E3e102d925c8190A13EEC1ffF33') as `0x${string}`
+  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
 
-/** BSC 主网 IdentityRegistry（对齐 gateway identityRegistryBsc，2026-09-17 部署） */
+/** BSC 主网 IdentityRegistry（对齐 gateway identityRegistryBsc；2026-10-24 切 canonical） */
 export const IDENTITY_REGISTRY_BSC_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_BSC_ADDRESS || '0xeF96D883e1082E3e102d925c8190A13EEC1ffF33') as `0x${string}`
+  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_BSC_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
 
-/** Ethereum 主网 IdentityRegistry（对齐 gateway identityRegistryEthereum，2026-09-17 部署） */
+/** Ethereum 主网 IdentityRegistry（对齐 gateway identityRegistryEthereum；2026-10-24 切 canonical） */
 export const IDENTITY_REGISTRY_ETHEREUM_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ETHEREUM_ADDRESS || '0xb38BC382aA438F8B4f0BFA902041330Bc14DD02e') as `0x${string}`
+  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ETHEREUM_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
 
-/** Base 主网 IdentityRegistry（对齐 gateway identityRegistryBase，2026-09-17 部署） */
+/** Base 主网 IdentityRegistry（对齐 gateway identityRegistryBase；2026-10-24 切 canonical） */
 export const IDENTITY_REGISTRY_BASE_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_BASE_ADDRESS || '0x37f3919D64d648ddF70747e159fd9A1c6890CA3b') as `0x${string}`
+  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_BASE_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
 
 /**
  * 官方 ERC-8004 canonical IdentityRegistry —— 三链同址（官方 2026 部署）。
  *
- * 只有它实现了 `setAgentWallet`（EIP-712 重绑），自建旧注册表没有该方法。
- * **不要**把它直接替换上面的 legacy `IDENTITY_REGISTRY_*`：2026-10-24 付费层换代时
- * 新 SM/A2A 通过 `setIdentityRegistry` 绑回各链 legacy 表，存量 agent 未迁移 canonical。
- * 这里单独暴露重绑/未来迁移用地址。
+ * 自 2026-10-24 身份层迁移起，上面的 `IDENTITY_REGISTRY_*` 已全部指向该单例，
+ * 这里的显式别名保留给 `setAgentWallet`（EIP-712 重绑）等需要「确保是 canonical」的调用点，
+ * 避免调用方误用 legacy 地址。
  */
 export const CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS =
   (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
