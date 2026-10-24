@@ -1,5 +1,5 @@
 // hooks/user/useSubscriptionDetail.ts
-// P5 拆分：单条订阅详情（链上 getSubscriptionDetail 直读）。
+// P5 拆分：单条订阅详情（链上 getSubscription 直读）。
 // 对外仍由 hooks/user/useUserSubscriptions.ts re-export，import 路径不变。
 'use client'
 
@@ -9,6 +9,11 @@ import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
 import { CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN, DEFAULT_CHAIN_KEY, parseSubscriptionChain } from '@/lib/contract-addresses'
 import { Subscription, SubscriptionStatus } from './subscription-types'
+
+/** 链上 BillingPeriod 枚举 → 周期名（与 ERC8004SubscriptionManager 一致） */
+const BILLING_PERIOD_NAMES = ['day', 'week', 'month', 'quarter', 'year'] as const
+/** 合约 gracePeriod 默认值（3 天），到期后仍视为有效 */
+const GRACE_PERIOD_SECONDS = BigInt(3 * 24 * 60 * 60)
 
 // 获取单个订阅详情的Hook（chain 缺省默认对外链 BSC；多链订阅必须传其所在链）
 export function useSubscriptionDetail(subscriptionId: number, chain: string = DEFAULT_CHAIN_KEY) {
@@ -24,39 +29,52 @@ export function useSubscriptionDetail(subscriptionId: number, chain: string = DE
       }
 
       try {
-        // v3 合约：getSubscriptionDetail(uint256) 返回订阅详情 struct
+        // ERC8004SubscriptionManager：getSubscription(uint256) 返回 16 字段订阅结构体
         const d = await publicClient.readContract({
           address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
           abi: SUBSCRIPTION_MANAGER_ABI,
-          functionName: 'getSubscriptionDetail',
+          functionName: 'getSubscription',
           args: [BigInt(subscriptionId)]
-        }) as any
+        })
 
         if (!d || Number(d.subscriptionId) === 0) {
           return null
         }
 
+        // 订阅结构体不含计费周期，回读计划取 billingPeriod（读失败不影响其余字段）。
+        let period = ''
+        if (Number(d.planId) > 0) {
+          try {
+            const plan = await publicClient.readContract({
+              address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
+              abi: SUBSCRIPTION_MANAGER_ABI,
+              functionName: 'getPlan',
+              args: [d.planId]
+            })
+            period = BILLING_PERIOD_NAMES[Number(plan.billingPeriod)] ?? ''
+          } catch { /* plan 读取失败：保持空周期 */ }
+        }
+
         const status = Number(d.status)
-        const expiresAt = BigInt(d.expiresAt?.toString() || '0')
+        const nextBillingDate = BigInt(d.nextBillingDate.toString())
         const now = BigInt(Math.floor(Date.now() / 1000))
+        const isUsageBased = Number(d.planType) === 1
         return {
           subscriptionId: BigInt(d.subscriptionId.toString()),
-          // v3 结构体无 planId（subscribe(planId) 未落库）—— 由 period/amountPaid 反查，见
-          // resolvePlanIdForSubscription；此处先置 0，调用方反查成功后填充。
-          planId: BigInt(0),
+          planId: BigInt(d.planId.toString()),
           agentId: BigInt(d.agentId.toString()),
-          subscriber: (typeof d.subscriber === 'string' && d.subscriber.startsWith('0x')) ? d.subscriber as `0x${string}` : ZERO_ADDRESS,
+          subscriber: (typeof d.subscriber === 'string' && d.subscriber.startsWith('0x')) ? d.subscriber : ZERO_ADDRESS,
           status: status as SubscriptionStatus,
-          startDate: BigInt(d.startedAt?.toString() || '0'),
-          nextBillingDate: expiresAt,
-          endDate: expiresAt,
-          currentUsage: BigInt(d.amountPaid?.toString() || '0'),
-          totalPaid: BigInt(d.amountPaid?.toString() || '0'),
-          createdAt: BigInt(0),
-          period: String(d.period ?? ''),
-          payToken: (typeof d.payToken === 'string' && d.payToken.startsWith('0x')) ? d.payToken as `0x${string}` : ZERO_ADDRESS,
+          startDate: BigInt(d.startDate.toString()),
+          nextBillingDate,
+          endDate: BigInt(d.endDate.toString()),
+          currentUsage: BigInt(d.currentPeriodUsage.toString()),
+          totalPaid: BigInt(d.totalPaid.toString()),
+          createdAt: BigInt(d.createdAt.toString()),
+          period,
+          payToken: (typeof d.paymentToken === 'string' && d.paymentToken.startsWith('0x')) ? d.paymentToken : ZERO_ADDRESS,
           chain: chainKey,
-          isActive: status === SubscriptionStatus.Active && expiresAt + BigInt(3 * 24 * 60 * 60) > now,
+          isActive: status === SubscriptionStatus.Active && (isUsageBased || nextBillingDate + GRACE_PERIOD_SECONDS > now),
         }
       } catch (err) {
         console.error('获取订阅详情失败:', err)

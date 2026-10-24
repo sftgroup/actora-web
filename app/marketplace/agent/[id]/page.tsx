@@ -74,7 +74,8 @@ export default function AgentDetailPage() {
         if (!address) return
         // Stripe 密钥未配置：入口开放但通道未就绪 → 占位提示（见卡片上方的 fiatComingSoon）。
         if (!fiatAvailable) return
-        const period = (plan.period || BILLING_PERIOD_TO_ONCHAIN[plan.billingPeriod as BillingPeriod] || 'month') as 'day' | 'week' | 'month' | 'year'
+        // 链上计划由索引器给出 period（day/week/month/quarter/year）；缺失时按 billingPeriod 枚举回退。
+        const period = (plan.period || (plan.billingPeriod != null ? BillingPeriod[plan.billingPeriod] : '').toLowerCase().replace(/ly$/, '') || 'month') as 'day' | 'week' | 'month' | 'year'
         const payments = new SubscriptionPayments({ gatewayUrl: GATEWAY_URL, chain })
         const result = await payments.pay({
           method: 'fiat', subscriber: address, agentId, planId, period,

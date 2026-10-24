@@ -9,25 +9,25 @@
 
 export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as `0x${string}`
 
-/** A2AProtocolRegistry（缺省 BSC 部署；对齐 gateway a2aProtocolBsc） */
+/** A2AProtocolRegistry（缺省 BSC 部署；对齐 gateway a2aProtocolBsc，2026-10-24 换代） */
 export const A2A_PROTOCOL_ADDRESS =
-  (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x842F0B9E85f5aBd9752B5ea20Cc888b94dBb5E16') as `0x${string}`
+  (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x97cad48D250C00A394449A5E613773e82b20089D') as `0x${string}`
 
-/** SubscriptionManager（缺省 BSC 部署；对齐 gateway subscriptionManagerBsc） */
+/** SubscriptionManager（缺省 BSC 部署；对齐 gateway subscriptionManagerBsc，2026-10-24 换代） */
 export const SUBSCRIPTION_MANAGER_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || '0x6f18Aa693e5062Ef98bBA5A865F225f2e652DF6b') as `0x${string}`
+  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || '0x5a36150C5865B4dA16218724a1c5668561E4d981') as `0x${string}`
 
-/** BSC 主网 SubscriptionManager（对齐 gateway subscriptionManagerBsc，2026-09-17 部署） */
+/** BSC 主网 SubscriptionManager（对齐 gateway subscriptionManagerBsc，2026-10-24 换代） */
 export const SUBSCRIPTION_MANAGER_BSC_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BSC_ADDRESS || '0x6f18Aa693e5062Ef98bBA5A865F225f2e652DF6b') as `0x${string}`
+  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BSC_ADDRESS || '0x5a36150C5865B4dA16218724a1c5668561E4d981') as `0x${string}`
 
-/** Ethereum 主网 SubscriptionManager（对齐 gateway subscriptionManagerEthereum，2026-09-17 部署） */
+/** Ethereum 主网 SubscriptionManager（对齐 gateway subscriptionManagerEthereum，2026-10-24 换代） */
 export const SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS || '0x7b4002a416E9c0cA68d7dEDc6c734CFab4D396FE') as `0x${string}`
+  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS || '0xF3D14ac4D51BC4B7354838af3137248476D540BD') as `0x${string}`
 
-/** Base 主网 SubscriptionManager（对齐 gateway subscriptionManagerBase，2026-09-17 部署） */
+/** Base 主网 SubscriptionManager（对齐 gateway subscriptionManagerBase，2026-10-24 换代） */
 export const SUBSCRIPTION_MANAGER_BASE_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BASE_ADDRESS || '0x0f129e8C31Dd7642cd7e852fBf682fCb75104b29') as `0x${string}`
+  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BASE_ADDRESS || '0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36') as `0x${string}`
 
 /** IdentityRegistry（缺省 BSC 部署；对齐 gateway identityRegistryBsc） */
 export const IDENTITY_REGISTRY_ADDRESS =
@@ -48,9 +48,10 @@ export const IDENTITY_REGISTRY_BASE_ADDRESS =
 /**
  * 官方 ERC-8004 canonical IdentityRegistry —— 三链同址（官方 2026 部署）。
  *
- * 迁移后的 agent 全部落在这个单例上；只有它实现了 `setAgentWallet`（EIP-712 重绑），
- * 自建旧注册表没有该方法。**不要**把它直接替换上面的 legacy `IDENTITY_REGISTRY_*`：
- * 前端市场/订阅仍读旧表，等 P1.10–P1.12 切换 env 后再统一。这里单独暴露重绑用地址。
+ * 只有它实现了 `setAgentWallet`（EIP-712 重绑），自建旧注册表没有该方法。
+ * **不要**把它直接替换上面的 legacy `IDENTITY_REGISTRY_*`：2026-10-24 付费层换代时
+ * 新 SM/A2A 通过 `setIdentityRegistry` 绑回各链 legacy 表，存量 agent 未迁移 canonical。
+ * 这里单独暴露重绑/未来迁移用地址。
  */
 export const CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS =
   (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`

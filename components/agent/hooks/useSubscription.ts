@@ -1,12 +1,12 @@
-// components/agent/hooks/useSubscription.ts — v2 (SubscriptionManager v2 compatible)
-// Keeps v1 surface API stable for existing callers while aligning to v2 contracts.
+// components/agent/hooks/useSubscription.ts — ERC8004SubscriptionManager compatible
+// Keeps the stable surface API used by existing callers while aligning to the current contract.
 'use client'
 
 import { useWriteContract, useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
 import { SubscriptionManager } from '@actora/sdk'
-import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
+import { SUBSCRIPTION_MANAGER_ABI, PRICE_ORACLE_ABI } from '@/abis/SubscriptionManager'
 import { ERC20_ABI } from '@/abis/ERC20'
 import type { Address } from 'viem'
 
@@ -52,23 +52,29 @@ export interface SubscriptionStats {
   totalRevenue: bigint; monthlyRecurringRevenue: bigint
 }
 export interface SubscriptionDetailV2 {
-  subscriptionId: number; subscriber: string; agentId: number
-  status: number; startedAt: number; expiresAt: number; period: string
-  payToken: string; amountPaid: bigint
-  trialActive: boolean; trialEndsAt: number; fundsReleased: boolean
+  subscriptionId: number; planId: number; subscriber: string; agentId: number
+  status: number; planType: number
+  startedAt: number; nextBillingDate: number; endDate: number
+  period: string; payToken: string; amountPaid: bigint
+  currentPeriodUsage: number; totalUsage: number; remainingUsage: number
+  lastPaymentDate: number
 }
-export enum SubscriptionStatus { Active=0,Cancelled=1,Expired=2,PaymentFailed=3 }
+export enum SubscriptionStatus { Active=0,Cancelled=1,Expired=2,PaymentFailed=3,Suspended=4 }
 export enum BillingPeriod { Daily=0,Weekly=1,Monthly=2,Quarterly=3,Yearly=4 }
 
-// On-chain `_periodToSeconds` only recognizes day/week/month/year. Quarterly is
-// intentionally NOT mapped — silently mapping it would create a 30-day plan.
-export const BILLING_PERIOD_TO_ONCHAIN: Record<BillingPeriod, string> = {
-  [BillingPeriod.Daily]: 'day',
-  [BillingPeriod.Weekly]: 'week',
-  [BillingPeriod.Monthly]: 'month',
-  [BillingPeriod.Yearly]: 'year',
-  [BillingPeriod.Quarterly]: '', // rejected in createSubscriptionPlan
+// 链上 BillingPeriod 是数值枚举（0=Daily … 4=Yearly），直接透传。
+export const BILLING_PERIOD_TO_ONCHAIN: Record<BillingPeriod, number> = {
+  [BillingPeriod.Daily]: 0,
+  [BillingPeriod.Weekly]: 1,
+  [BillingPeriod.Monthly]: 2,
+  [BillingPeriod.Quarterly]: 3,
+  [BillingPeriod.Yearly]: 4,
 }
+
+/** 链上 BillingPeriod 枚举 → 周期名（与合约一致） */
+const BILLING_PERIOD_NAMES = ['day', 'week', 'month', 'quarter', 'year'] as const
+/** 合约 gracePeriod 默认值（3 天） */
+const GRACE_PERIOD_SECONDS = 3 * 24 * 60 * 60
 
 export interface UseSubscriptionReturn {
   createSubscriptionPlan: (agentId:number,name:string,desc:string,token:string,price:bigint,period:BillingPeriod,maxUsage:number,chain?:SubscriptionChain) => Promise<`0x${string}`|undefined>
@@ -80,8 +86,6 @@ export interface UseSubscriptionReturn {
   getSubscription: (subscriptionId:number) => Promise<Subscription|null>
   getUserSubscriptions: () => Promise<Subscription[]>
   isSubscriptionActive: (subscriptionId:number) => Promise<boolean>
-  /// v2 additions
-  releaseFunds: (subscriptionId:number) => Promise<`0x${string}`|undefined>
   getSubscriptionDetail: (subscriptionId:number) => Promise<SubscriptionDetailV2|null>
   getPlatformFeeBps: () => Promise<number>
   isTokenWhitelisted: (token:`0x${string}`) => Promise<boolean>
@@ -142,7 +146,6 @@ export function useSubscription(): UseSubscriptionReturn {
   const [isSubbing, setIsSubbing] = useState(false)
   const { writeContractAsync: cancelAsync, isPending: isCanceling, error: cancelErr } = useWriteContract()
   const { writeContractAsync: createAsync, isPending: isCreating } = useWriteContract()
-  const { writeContractAsync: releaseAsync } = useWriteContract()
   const { writeContractAsync: approveAsync } = useWriteContract() // ERC20 approve（稳定币订阅）
   // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
   const { transactionHash: txHash, setTransactionHash: setTxHash, isConfirming, isConfirmed } = useContractTx()
@@ -206,15 +209,19 @@ export function useSubscription(): UseSubscriptionReturn {
 
   useEffect(() => { if (cancelErr) setError(cancelErr) }, [cancelErr])
 
-  // ── V2: platform fee ────────────────────────────────────────────────────
+  // ── 平台费率 / 计价币白名单 ───────────────────────────────────────────
   const getPlatformFeeBps = useCallback(async () => {
     if (!publicClient) return 0
-    try { return Number(await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'platformFeeBps' })) } catch { return 0 }
+    try { return Number(await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'defaultPlatformFee' })) } catch { return 0 }
   }, [publicClient])
 
   const isTokenWhitelisted = useCallback(async (t:`0x${string}`) => {
     if (!publicClient) return false
-    try { return await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'tokenWhitelist', args:[t] }) as boolean } catch { return false }
+    try {
+      // 新合约没有 tokenWhitelist 映射：白名单在 TokenPriceOracle
+      const oracle = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'priceOracle' }) as Address
+      return await publicClient.readContract({ address:oracle, abi:PRICE_ORACLE_ABI, functionName:'isTokenSupported', args:[t] }) as boolean
+    } catch { return false }
   }, [publicClient])
 
   // ── Subscribe (SDK — event-parsed subscriptionId/expiresAt) ─────────────
@@ -258,14 +265,6 @@ export function useSubscription(): UseSubscriptionReturn {
     finally { setIsSubbing(false) }
   }, [isConnected,address,managerForChain,publicForChain,approveAsync,setTxHash])
 
-  const releaseFunds = useCallback(async (sid:number) => {
-    if (!address) throw new Error('Wallet not connected')
-    try {
-      const h = await releaseAsync({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'releaseFunds', args:[BigInt(sid)] })
-      setTxHash(h); return h
-    } catch(e) { setError(e as Error); return undefined }
-  }, [address,releaseAsync,setTxHash])
-
   const cancelSubscription = useCallback(async (sid:number) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
     setError(null)
@@ -275,23 +274,37 @@ export function useSubscription(): UseSubscriptionReturn {
     } catch(e) { setError(e as Error); return undefined }
   }, [isConnected,address,cancelAsync,setTxHash])
 
-  // ── Create plan (v2 signature) ──────────────────────────────────────────
+  // ── Create plan (ERC8004SubscriptionManager 10-arg signature) ──────────
   // payToken 由调用方传入：ZERO_ADDRESS（原生币）或白名单稳定币地址
   // （如 BSC/ETH/Base 的 USDT/USDC）。非白名单 ERC20 会被合约 revert。
   // chain：目标链（默认对外链 BSC）。建计划写入对应链的 SubscriptionManager，
   // 钱包未连接该链时 wagmi 会先触发 switchChain。
   const createSubscriptionPlan = useCallback(async (
-    agentId:number, _name:string, _desc:string, _token:string, price:bigint, period:BillingPeriod, _max:number,
+    agentId:number, name:string, desc:string, _token:string, price:bigint, period:BillingPeriod, maxUsage:number,
     chain: SubscriptionChain = DEFAULT_CHAIN_KEY
   ) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
-    const periodStr = BILLING_PERIOD_TO_ONCHAIN[period]
-    if (!periodStr) throw new Error('Quarterly plans are not supported on-chain (only day/week/month/year)')
+    const billingPeriod = BILLING_PERIOD_TO_ONCHAIN[period]
+    if (billingPeriod === undefined) throw new Error('Unsupported billing period')
     const payToken = (_token as Address) || ZERO_ADDRESS
     const smAddress = SM_ADDRESS_BY_CHAIN[chain]
     const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN[DEFAULT_CHAIN_KEY]
     try {
-      const h = await createAsync({ address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan', args:[BigInt(agentId),price,periodStr,payToken,BigInt(0)] })
+      const h = await createAsync({
+        address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan',
+        args: [
+          BigInt(agentId),
+          name?.trim() || `Plan ${agentId}`, // 合约要求 name 非空
+          desc ?? '',
+          0,                                 // PlanType.Subscription
+          payToken,
+          price,                             // subscriptionPrice
+          BigInt(0),                         // usagePrice
+          billingPeriod,
+          BigInt(maxUsage || 0),
+          BigInt(0),                         // totalUsageLimit
+        ],
+      })
       setTxHash(h); return h
     } catch(e) { setError(e as Error); return undefined }
   }, [isConnected,address,createAsync,setTxHash])
@@ -303,7 +316,13 @@ export function useSubscription(): UseSubscriptionReturn {
     if (!manager) return null
     try {
       const p = await manager.getPlan(pid)
-      return { planId:p.planId, agentId:p.agentId, creator:p.creator, name:'', description:'', price:p.price, period:p.period, active:p.active, payToken:p.payToken, trialDays:p.trialDays }
+      return {
+        planId:p.planId, agentId:p.agentId, creator:p.creator,
+        name:p.name, description:p.description,
+        price:p.subscriptionPrice, period:p.period, active:p.active, payToken:p.payToken,
+        token:p.payToken, billingPeriod:p.billingPeriod as BillingPeriod,
+        maxUsage:Number(p.maxUsage), trialDays:0,
+      }
     } catch { return null }
   }, [manager])
 
@@ -353,40 +372,73 @@ export function useSubscription(): UseSubscriptionReturn {
     } catch { setStats(null); return null }
   }, [])
 
+  // 订阅结构体不含计费周期，需回读计划（读失败不影响其余字段）。
+  const readPeriod = useCallback(async (planId:number): Promise<string> => {
+    if (!publicClient || planId <= 0) return ''
+    try {
+      const plan = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getPlan', args:[BigInt(planId)] })
+      return BILLING_PERIOD_NAMES[Number(plan.billingPeriod)] ?? ''
+    } catch { return '' }
+  }, [publicClient])
+
   const getSubscription = useCallback(async (sid:number) => {
     if (!publicClient||!address) return null
     try {
-      const r = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getSubscriptionDetail', args:[BigInt(sid)] }) as any
-      return { subscriptionId:Number(r.subscriptionId),agentId:Number(r.agentId),subscriber:r.subscriber,status:Number(r.status),startDate:Number(r.startedAt),endDate:Number(r.expiresAt),period:r.period,totalPaid:BigInt(0),createdAt:0 }
+      const r = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getSubscription', args:[BigInt(sid)] })
+      const period = await readPeriod(Number(r.planId))
+      return {
+        subscriptionId:Number(r.subscriptionId), planId:Number(r.planId), agentId:Number(r.agentId),
+        subscriber:r.subscriber, status:Number(r.status),
+        startDate:Number(r.startDate), nextBillingDate:Number(r.nextBillingDate), endDate:Number(r.endDate),
+        // v1 调用方仍用 startedAt/expiresAt
+        startedAt:Number(r.startDate), expiresAt:Number(r.nextBillingDate),
+        period, totalPaid:r.totalPaid, createdAt:Number(r.createdAt),
+      }
     } catch { return null }
-  }, [publicClient,address])
+  }, [publicClient,address,readPeriod])
 
   const getSubscriptionDetail = useCallback(async (sid:number) => {
     if (!publicClient) return null
     try {
-      const r = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getSubscriptionDetail', args:[BigInt(sid)] }) as any
-      return { subscriptionId:Number(r.subscriptionId),subscriber:r.subscriber,agentId:Number(r.agentId),status:Number(r.status),startedAt:Number(r.startedAt),expiresAt:Number(r.expiresAt),period:r.period,payToken:r.payToken,amountPaid:r.amountPaid,trialActive:r.trialActive,trialEndsAt:Number(r.trialEndsAt),fundsReleased:r.fundsReleased }
+      const r = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getSubscription', args:[BigInt(sid)] })
+      return {
+        subscriptionId:Number(r.subscriptionId), planId:Number(r.planId), subscriber:r.subscriber, agentId:Number(r.agentId),
+        status:Number(r.status), planType:Number(r.planType),
+        startedAt:Number(r.startDate), nextBillingDate:Number(r.nextBillingDate), endDate:Number(r.endDate),
+        period:await readPeriod(Number(r.planId)), payToken:r.paymentToken, amountPaid:r.totalPaid,
+        currentPeriodUsage:Number(r.currentPeriodUsage), totalUsage:Number(r.totalUsage), remainingUsage:Number(r.remainingUsage),
+        lastPaymentDate:Number(r.lastPaymentDate),
+      }
     } catch { return null }
-  }, [publicClient])
+  }, [publicClient,readPeriod])
 
   const getUserSubscriptions = useCallback(async () => {
     if (!publicClient||!address) return []
     try {
-      const ids = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getUserSubscriptions', args:[address] }) as bigint[]
+      // getUserSubscriptions 直接返回订阅结构体数组（无需求逐条再查详情）
+      const rows = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getUserSubscriptions', args:[address] })
       const dets: Subscription[] = []
-      for (const id of ids) {
-        try {
-          const d = await publicClient.readContract({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'getSubscriptionDetail', args:[id] }) as any
-          dets.push({ subscriptionId:Number(d.subscriptionId),agentId:Number(d.agentId),subscriber:d.subscriber,status:Number(d.status),startDate:Number(d.startedAt),endDate:Number(d.expiresAt),period:d.period,totalPaid:BigInt(0),createdAt:0 })
-        } catch { /* skip */ }
+      for (const d of rows) {
+        dets.push({
+          subscriptionId:Number(d.subscriptionId), planId:Number(d.planId), agentId:Number(d.agentId),
+          subscriber:d.subscriber, status:Number(d.status),
+          startDate:Number(d.startDate), nextBillingDate:Number(d.nextBillingDate), endDate:Number(d.endDate),
+          startedAt:Number(d.startDate), expiresAt:Number(d.nextBillingDate),
+          period:await readPeriod(Number(d.planId)),
+          totalPaid:d.totalPaid, createdAt:Number(d.createdAt),
+        })
       }
       setSubs(dets); return dets
     } catch { return [] }
-  }, [publicClient,address])
+  }, [publicClient,address,readPeriod])
 
   const isSubscriptionActive = useCallback(async (sid:number) => {
     const d = await getSubscriptionDetail(sid)
-    return d ? d.status === 1 : false
+    if (!d) return false
+    // 新枚举：0 = Active（旧版 1 = Active 已失效）
+    if (d.status !== SubscriptionStatus.Active) return false
+    if (d.planType === 1) return true // 用量型无到期概念
+    return d.nextBillingDate + GRACE_PERIOD_SECONDS > Math.floor(Date.now() / 1000)
   }, [getSubscriptionDetail])
 
   // 重新拉取本 hook 对外暴露的全部订阅数据：用户订阅列表，以及最近一次查询过的
@@ -406,7 +458,7 @@ export function useSubscription(): UseSubscriptionReturn {
     getPlan, getAgentPlans, getAgentSubscriptionStats,
     subscribe, cancelSubscription,
     getSubscription, getUserSubscriptions, isSubscriptionActive,
-    releaseFunds, getSubscriptionDetail, getPlatformFeeBps, isTokenWhitelisted,
+    getSubscriptionDetail, getPlatformFeeBps, isTokenWhitelisted,
     userSubscriptions: subs, agentPlans: plans,
     subscriptionStats: stats,
     isCreatingPlan: isCreating,

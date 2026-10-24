@@ -52,33 +52,31 @@ export function SmartAccountSubscriptionsCard() {
         if (publicClient && smAddress && /^0x[a-fA-F0-9]{40}$/.test(smAddress)) {
           for (const acc of accounts) {
             try {
-              const ids = (await publicClient.readContract({
+              // ERC8004SubscriptionManager：getUserSubscriptions 直接返回订阅结构体数组
+              const smartSubs = (await publicClient.readContract({
                 address: smAddress as `0x${string}`,
                 abi: SUBSCRIPTION_MANAGER_ABI,
                 functionName: 'getUserSubscriptions',
                 args: [acc as `0x${string}`],
-              })) as unknown as bigint[]
+              })) as unknown as Array<{
+                subscriptionId: bigint; agentId: bigint; status: number
+                planType: number; nextBillingDate: bigint
+              }>
               const now = BigInt(Math.floor(Date.now() / 1000))
-              const list: SmartSub[] = []
-              for (const id of ids) {
-                try {
-                  const d = (await publicClient.readContract({
-                    address: smAddress as `0x${string}`,
-                    abi: SUBSCRIPTION_MANAGER_ABI,
-                    functionName: 'getSubscriptionDetail',
-                    args: [id],
-                  })) as any
+              const list: SmartSub[] = smartSubs
+                .filter((d) => Number(d.subscriptionId) !== 0)
+                .map((d) => {
                   const status = Number(d.status)
-                  const expiresAt = BigInt(d.expiresAt?.toString() || '0')
-                  list.push({
+                  const expiresAt = BigInt(d.nextBillingDate?.toString() || '0')
+                  const isUsageBased = Number(d.planType) === 1
+                  return {
                     subscriptionId: BigInt(d.subscriptionId.toString()),
                     agentId: BigInt(d.agentId.toString()),
                     status,
                     expiresAt,
-                    isActive: status === 0 && expiresAt + BigInt(3 * 24 * 60 * 60) > now,
-                  })
-                } catch { /* skip individual detail failure */ }
-              }
+                    isActive: status === 0 && (isUsageBased || expiresAt + BigInt(3 * 24 * 60 * 60) > now),
+                  }
+                })
               results[acc] = list
             } catch {
               results[acc] = []

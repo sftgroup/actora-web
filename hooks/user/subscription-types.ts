@@ -2,12 +2,13 @@
 // P5 拆分：useUserSubscriptions.ts 的类型真源（纯类型/枚举，无副作用）。
 // 对外导出仍由 hooks/user/useUserSubscriptions.ts 作为公开入口 re-export。
 
-// 订阅状态枚举 - 与合约匹配
+// 订阅状态枚举 - 与 ERC8004SubscriptionManager 合约匹配
 export enum SubscriptionStatus {
   Active = 0,
   Cancelled = 1,
   Expired = 2,
-  PaymentFailed = 3
+  PaymentFailed = 3,
+  Suspended = 4
 }
 
 // 计费周期枚举 - 与合约匹配

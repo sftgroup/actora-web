@@ -22,6 +22,12 @@ import {
 } from '@/lib/contract-addresses'
 
 import { BillingPeriod, SubscriptionPlan, SubscriptionStatus, type Subscription, type UseUserSubscriptionsReturn } from './subscription-types'
+import { ERC20_ABI } from '@/abis/ERC20'
+
+/** 链上 BillingPeriod 枚举 → 周期名（与 ERC8004SubscriptionManager 一致） */
+const BILLING_PERIOD_NAMES = ['day', 'week', 'month', 'quarter', 'year'] as const
+/** 合约 gracePeriod 默认值（3 天），到期后仍视为有效 */
+const GRACE_PERIOD_SECONDS = BigInt(3 * 24 * 60 * 60)
 
 // 对外导出保持原样（原文件即这些符号的公开入口）
 export { SubscriptionStatus, BillingPeriod } from './subscription-types'
@@ -120,42 +126,56 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
         if (!pc) return []
         const manager = CHAIN_CONTRACTS[chainKey].subscriptionManager
         try {
-          // v3 合约：getUserSubscriptions 返回 uint256[]（订阅 ID 列表），详情走 getSubscriptionDetail
-          const ids = await pc.readContract({
+          // ERC8004SubscriptionManager：getUserSubscriptions 直接返回订阅结构体数组
+          const rows = await pc.readContract({
             address: manager,
             abi: SUBSCRIPTION_MANAGER_ABI,
             functionName: 'getUserSubscriptions',
             args: [address]
-          }) as unknown as bigint[]
+          }) as unknown as Array<{
+            subscriptionId: bigint; planId: bigint; agentId: bigint; subscriber: `0x${string}`
+            status: number; planType: number; startDate: bigint; nextBillingDate: bigint; endDate: bigint
+            currentPeriodUsage: bigint; totalUsage: bigint; totalPaid: bigint; paymentToken: `0x${string}`
+          }>
 
           const subs: Subscription[] = []
-          for (const id of ids) {
-            const d = await pc.readContract({
-              address: manager,
-              abi: SUBSCRIPTION_MANAGER_ABI,
-              functionName: 'getSubscriptionDetail',
-              args: [id]
-            }) as any
-            if (!d || Number(d.subscriptionId) === 0 || Number(d.agentId) === 0) continue
+          for (const d of rows) {
+            if (!d || Number(d.subscriptionId) === 0) continue
             const status = Number(d.status)
-            const expiresAt = BigInt(d.expiresAt?.toString() || '0')
-            const startedAt = BigInt(d.startedAt?.toString() || '0')
+            const nextBillingDate = BigInt(d.nextBillingDate?.toString() || '0')
+            const endDate = BigInt(d.endDate?.toString() || '0')
+            // 订阅结构体不含计费周期，需回读计划；读失败不阻塞列表（周期仅用于展示/续订反查）。
+            const planId = BigInt(d.planId?.toString() || '0')
+            let period = ''
+            if (planId > BigInt(0)) {
+              try {
+                const plan = await pc.readContract({
+                  address: manager,
+                  abi: SUBSCRIPTION_MANAGER_ABI,
+                  functionName: 'getPlan',
+                  args: [planId]
+                }) as { billingPeriod: number }
+                period = BILLING_PERIOD_NAMES[Number(plan.billingPeriod)] ?? ''
+              } catch { /* plan 读取失败：保持空周期 */ }
+            }
+            // 用量型（planType=1）没有到期概念；其余按下一计费日 + 宽限期判定。
+            const isUsageBased = Number(d.planType) === 1
             subs.push({
               subscriptionId: BigInt(d.subscriptionId.toString()),
-              planId: BigInt(0), // v3 无 planId（按 agent+period 订阅）
+              planId,
               agentId: BigInt(d.agentId.toString()),
-              subscriber: (typeof d.subscriber === 'string' && d.subscriber.startsWith('0x')) ? d.subscriber as `0x${string}` : ZERO_ADDRESS,
+              subscriber: (typeof d.subscriber === 'string' && d.subscriber.startsWith('0x')) ? d.subscriber : ZERO_ADDRESS,
               status: status as SubscriptionStatus,
-              startDate: startedAt,
-              nextBillingDate: expiresAt,
-              endDate: expiresAt,
-              currentUsage: BigInt(d.amountPaid?.toString() || '0'),
-              totalPaid: BigInt(d.amountPaid?.toString() || '0'),
+              startDate: BigInt(d.startDate?.toString() || '0'),
+              nextBillingDate,
+              endDate,
+              currentUsage: BigInt(d.currentPeriodUsage?.toString() || '0'),
+              totalPaid: BigInt(d.totalPaid?.toString() || '0'),
               createdAt: BigInt(0),
-              period: String(d.period ?? ''),
-              payToken: (typeof d.payToken === 'string' && d.payToken.startsWith('0x')) ? d.payToken as `0x${string}` : ZERO_ADDRESS,
+              period,
+              payToken: (typeof d.paymentToken === 'string' && d.paymentToken.startsWith('0x')) ? d.paymentToken : ZERO_ADDRESS,
               chain: chainKey,
-              isActive: status === SubscriptionStatus.Active && expiresAt + BigInt(3 * 24 * 60 * 60) > now,
+              isActive: status === SubscriptionStatus.Active && (isUsageBased || nextBillingDate + GRACE_PERIOD_SECONDS > now),
             })
           }
           return subs
@@ -204,19 +224,20 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
         return null
       }
 
-      // v3 getPlan 返回: planId/agentId/creator/price/period(string)/active/payToken/trialDays
+      // ERC8004SubscriptionManager getPlan：planId/agentId/name/description/planType/token/
+      // subscriptionPrice/usagePrice/billingPeriod/maxUsage/totalUsageLimit/isActive/createdAt/platformFeePercentage
       const periodMap: Record<string, BillingPeriod> = { day: BillingPeriod.Daily, week: BillingPeriod.Weekly, month: BillingPeriod.Monthly, quarter: BillingPeriod.Quarterly, year: BillingPeriod.Yearly }
       const plan: SubscriptionPlan = {
         planId: BigInt(planData.planId?.toString() || '0'),
         agentId: BigInt(planData.agentId?.toString() || '0'),
-        name: planData.period || '',
-        description: '',
-        token: (planData.payToken as `0x${string}`) || ZERO_ADDRESS,
-        price: BigInt(planData.price?.toString() || '0'),
-        billingPeriod: periodMap[String(planData.period || 'month')] ?? BillingPeriod.Monthly,
-        maxUsage: BigInt(0),
-        isActive: Boolean(planData.active),
-        createdAt: BigInt(0)
+        name: String(planData.name ?? ''),
+        description: String(planData.description ?? ''),
+        token: (planData.token as `0x${string}`) || ZERO_ADDRESS,
+        price: BigInt(planData.subscriptionPrice?.toString() || '0'),
+        billingPeriod: periodMap[BILLING_PERIOD_NAMES[Number(planData.billingPeriod)] ?? 'month'] ?? BillingPeriod.Monthly,
+        maxUsage: BigInt(planData.maxUsage?.toString() || '0'),
+        isActive: Boolean(planData.isActive),
+        createdAt: BigInt(planData.createdAt?.toString() || '0')
       }
 
       return plan
@@ -235,16 +256,17 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     }
 
     try {
-      // v3 无 isSubscriptionActive，改用 getSubscriptionDetail 读 status
       const d = await pc.readContract({
         address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
         abi: SUBSCRIPTION_MANAGER_ABI,
-        functionName: 'getSubscriptionDetail',
+        functionName: 'getSubscription',
         args: [BigInt(subscriptionId)]
-      }) as any
+      }) as { subscriptionId: bigint; status: number; planType: number; nextBillingDate: bigint }
       if (!d || Number(d.subscriptionId) === 0) return false
       const now = BigInt(Math.floor(Date.now() / 1000))
-      return Number(d.status) === SubscriptionStatus.Active && BigInt(d.expiresAt.toString()) + BigInt(3 * 24 * 60 * 60) > now
+      const isUsageBased = Number(d.planType) === 1
+      return Number(d.status) === SubscriptionStatus.Active &&
+        (isUsageBased || BigInt(d.nextBillingDate.toString()) + GRACE_PERIOD_SECONDS > now)
     } catch (err) {
       console.error('检查订阅活跃状态失败:', err)
       return false
@@ -281,6 +303,24 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
         // 如果代币地址是零地址，表示使用原生代币（ETH）
         if (planDetails.token === ZERO_ADDRESS) {
           contractConfig.value = planDetails.price
+        } else if (planDetails.price > BigInt(0)) {
+          // ERC-20 计划：合约用 transferFrom 扣款，续费前需先 approve 到 SubscriptionManager
+          const pc = publicForChain(chainKey)
+          const smAddress = CHAIN_CONTRACTS[chainKey].subscriptionManager
+          if (pc) {
+            const allowance = await pc.readContract({
+              address: planDetails.token, abi: ERC20_ABI, functionName: 'allowance',
+              args: [address as `0x${string}`, smAddress],
+            }) as bigint
+            if (allowance < planDetails.price) {
+              const approveHash = await writeContractAsync({
+                address: planDetails.token, abi: ERC20_ABI, functionName: 'approve',
+                args: [smAddress, planDetails.price],
+                chainId: CHAIN_ID_BY_CHAIN[chainKey],
+              })
+              await pc.waitForTransactionReceipt({ hash: approveHash })
+            }
+          }
         }
       }
 
@@ -298,7 +338,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
       setError(error)
       return undefined
     }
-  }, [address, writeContractAsync, refetch])
+  }, [address, writeContractAsync, refetch, publicForChain])
 
   // 取消订阅。chain 缺省默认对外链 BSC；多链订阅必须传其所在链（同 processPayment 的理由）。
   const cancelSubscription = useCallback(async (subscriptionId: number, chain: string = DEFAULT_CHAIN_KEY): Promise<`0x${string}` | undefined> => {
