@@ -33,8 +33,8 @@ export const bscChain = {
 // 订阅走各链 SubscriptionManager，支付可用原生 ETH 或白名单 USDT/USDC。
 // 链对象与 bscChain 同风格定义为普通字面量（不引用 wagmi/chains），
 // 避免与自定义链混用时 Config 推导出不一致的 viem 类型。
-const ETHEREUM_RPC_URL = process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL || 'https://ethereum-rpc.publicnode.com'
-const BASE_RPC_URL = process.env.NEXT_PUBLIC_BASE_RPC_URL || 'https://base-rpc.publicnode.com'
+const ETHEREUM_RPC_URL = process.env.NEXT_PUBLIC_ETHEREUM_RPC_URL || 'https://actora.codes/rpc/ethereum'
+const BASE_RPC_URL = process.env.NEXT_PUBLIC_BASE_RPC_URL || 'https://actora.codes/rpc/base'
 
 export const ethereumChain = {
   id: 1,
