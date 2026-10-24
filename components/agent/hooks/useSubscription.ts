@@ -340,6 +340,8 @@ export function useSubscription(): UseSubscriptionReturn {
         planId: Number(p.planId),
         agentId: aid,
         creator: p.creator,
+        name: p.name ?? undefined,
+        description: p.description ?? undefined,
         price: typeof p.price === 'string' ? BigInt(p.price) : BigInt(p.price || 0),
         period: p.period,
         active: p.isActive,
