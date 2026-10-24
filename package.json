@@ -17,7 +17,7 @@
     "prod:logs": "pm2 logs actora-frontend"
   },
   "dependencies": {
-    "@actora/sdk": "^0.20.6",
+    "@actora/sdk": "^0.21.0",
     "@noble/ciphers": "^2.2.0",
     "@noble/curves": "^2.2.0",
     "@noble/hashes": "^2.2.0",
