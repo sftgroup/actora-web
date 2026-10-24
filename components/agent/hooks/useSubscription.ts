@@ -18,6 +18,7 @@ import {
   SUBSCRIPTION_MANAGER_BASE_ADDRESS,
   CHAIN_ID_BY_CHAIN,
   DEFAULT_CHAIN_KEY,
+  normalizePayToken,
 } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 
@@ -70,7 +71,7 @@ export const BILLING_PERIOD_TO_ONCHAIN: Record<BillingPeriod, string> = {
 }
 
 export interface UseSubscriptionReturn {
-  createSubscriptionPlan: (agentId:number,name:string,desc:string,token:string,price:number,period:BillingPeriod,maxUsage:number,chain?:SubscriptionChain) => Promise<`0x${string}`|undefined>
+  createSubscriptionPlan: (agentId:number,name:string,desc:string,token:string,price:bigint,period:BillingPeriod,maxUsage:number,chain?:SubscriptionChain) => Promise<`0x${string}`|undefined>
   getPlan: (planId:number) => Promise<SubscriptionPlan|null>
   getAgentPlans: (agentId:number, chain?:string) => Promise<SubscriptionPlan[]>
   getAgentSubscriptionStats: (agentId:number, chain?:string) => Promise<SubscriptionStats|null>
@@ -227,18 +228,22 @@ export function useSubscription(): UseSubscriptionReturn {
     const pc = publicForChain(chain)
     if (!mgr || !pc) throw new Error('Wallet client not ready')
     const smAddress = SM_ADDRESS_BY_CHAIN[chain]
-    const isErc20 = !!payToken && payToken !== ZERO_ADDRESS
+    // payToken 有三种表示：链上原生币 = ZERO_ADDRESS、网关对计划的对外表示 = 'native'、
+    // 以及稳定币地址。必须先归一，否则 'native' 会被当成 ERC-20 地址去读 allowance（非法地址）。
+    const normalizedToken = normalizePayToken(payToken)
+    const isErc20 = normalizedToken !== 'native'
     setError(null); setIsSubbing(true)
     try {
       if (isErc20) {
+        const tokenAddress = normalizedToken as Address
         const need = value ?? BigInt(0)
         const allowance = await pc.readContract({
-          address: payToken as Address, abi: ERC20_ABI, functionName: 'allowance',
+          address: tokenAddress, abi: ERC20_ABI, functionName: 'allowance',
           args: [address, smAddress],
         }) as bigint
         if (allowance < need) {
           const approveHash = await approveAsync({
-            address: payToken as Address, abi: ERC20_ABI, functionName: 'approve',
+            address: tokenAddress, abi: ERC20_ABI, functionName: 'approve',
             args: [smAddress, need],
           })
           setTxHash(approveHash)
@@ -276,7 +281,7 @@ export function useSubscription(): UseSubscriptionReturn {
   // chain：目标链（默认对外链 BSC）。建计划写入对应链的 SubscriptionManager，
   // 钱包未连接该链时 wagmi 会先触发 switchChain。
   const createSubscriptionPlan = useCallback(async (
-    agentId:number, _name:string, _desc:string, _token:string, price:number, period:BillingPeriod, _max:number,
+    agentId:number, _name:string, _desc:string, _token:string, price:bigint, period:BillingPeriod, _max:number,
     chain: SubscriptionChain = DEFAULT_CHAIN_KEY
   ) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
@@ -286,7 +291,7 @@ export function useSubscription(): UseSubscriptionReturn {
     const smAddress = SM_ADDRESS_BY_CHAIN[chain]
     const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN[DEFAULT_CHAIN_KEY]
     try {
-      const h = await createAsync({ address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan', args:[BigInt(agentId),BigInt(price),periodStr,payToken,BigInt(0)] })
+      const h = await createAsync({ address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan', args:[BigInt(agentId),price,periodStr,payToken,BigInt(0)] })
       setTxHash(h); return h
     } catch(e) { setError(e as Error); return undefined }
   }, [isConnected,address,createAsync,setTxHash])

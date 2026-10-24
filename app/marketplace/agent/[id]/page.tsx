@@ -6,12 +6,14 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 import { ReputationPanel } from '@/components/agent/ReputationPanel'
+import { AgentTransferCard } from '@/components/agent/AgentTransferCard'
 import { useAgentReputation } from '@/hooks/useAgentReputation'
 import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
 import { useSubscription, BillingPeriod, BILLING_PERIOD_TO_ONCHAIN, type SubscriptionChain } from '@/components/agent/hooks/useSubscription'
 import { useHasActiveSubscription } from '@/components/guard/SubscriptionGuard'
 import { useCentralSubscription } from '@/hooks/useCentralSubscription'
-import { resolvePayToken, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
+import { resolvePayTokenMeta, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
+import { formatUnits } from 'viem'
 import { shortAddress } from '@/lib/format'
 import { SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
@@ -192,6 +194,8 @@ export default function AgentDetailPage() {
             </div>
             <div className="space-y-4">
               <ReputationPanel chain={chain} agentId={agentId} />
+              {/* 转移入口：组件内部仅在「已连接且是 owner」时渲染；central agent 无链上 NFT */}
+              {!isCentral && <AgentTransferCard chain={chain} agentId={agentId} />}
               {meta.website && (
                 <a href={meta.website} target="_blank" className="glass-card glass-card-hover p-4 flex items-center gap-3 text-sm">
                   <ExternalLink className="w-4 h-4 text-accent-cyan" /> {meta.website.replace(/^https?:\/\//, '')}
@@ -331,11 +335,13 @@ export default function AgentDetailPage() {
                 const isLoading = (isSubscribing || isConfirming) && planId === subscribingPlanId
                 const label = hasActiveSub ? t('agentDetail.alreadySubscribed') : isLoading ? t('agentDetail.confirming') : !isConnected ? t('agentDetail.connectWallet') : t('agentDetail.subscribe')
                 const periodLabel = planPeriodLabel(plan)
-                // 价格展示：白名单稳定币（USDT/USDC）按其 decimals，原生币按链符号
-                const payMeta = resolvePayToken(plan.payToken, chain)
+                // 价格展示：白名单稳定币（USDT/USDC）按其 decimals，原生币按链符号。
+                // formatUnits 做 BigInt 精确换算（Number(price)/10^decimals 在 6 位 USDC
+                // 大额时同样会丢精度）。
+                const payMeta = resolvePayTokenMeta(plan.payToken, chain)
                 const priceDisplay = payMeta
-                  ? `${Number(plan.price) / Math.pow(10, payMeta.decimals)} ${payMeta.symbol}`
-                  : `${Number(plan.price) / 1e18} ${NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
+                  ? `${formatUnits(plan.price, payMeta.decimals)} ${payMeta.symbol}`
+                  : `${formatUnits(plan.price, 18)} ${NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
                 return (
                   <div key={planId} className="glass-card glass-card-hover p-6">
                     <div className="flex items-center justify-between mb-2">

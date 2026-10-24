@@ -7,6 +7,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccount } from 'wagmi'
+import { parseUnits } from 'viem'
 import {
   CreditCard,
   Plus,
@@ -153,9 +154,10 @@ export function SubscriptionManager() {
     try {
       // 按所选计价币种的精度换算（原生币 18 / USDT·USDC 6 或 18），
       // 与链上 createPlan 的 price 单位（最小精度单位）一致。
+      // 用 parseUnits 做十进制字符串换算，避免 Number × 10^decimals 的浮点误差。
       const tokenMeta = resolveTokenMeta(formData.token, chain)
-      const decimals = tokenMeta?.decimals ?? 18
-      const priceInWei = BigInt(Math.floor(formData.price * Math.pow(10, decimals)))
+      if (!tokenMeta) throw new Error(`Unsupported pay token: ${formData.token}`)
+      const priceInWei = parseUnits(String(formData.price), tokenMeta.decimals)
 
       // v2 contract only supports createPlan — no update/deactivate path.
       await createSubscriptionPlan(
@@ -163,7 +165,7 @@ export function SubscriptionManager() {
         formData.name,
         formData.description,
         formData.token,
-        Number(priceInWei),
+        priceInWei,
         formData.billingPeriod,
         formData.maxUsage,
         chain

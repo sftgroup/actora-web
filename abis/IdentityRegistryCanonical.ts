@@ -58,6 +58,30 @@ export const IDENTITY_REGISTRY_CANONICAL_ABI = [
     ],
     outputs: [{ name: '', type: 'bool' }],
   },
+  // ERC-721 标准转移（agent NFT 转让）。`safeTransferFrom` 会校验接收方实现
+  // IERC721Receiver，避免转到不支持 NFT 的合约而永久锁死。
+  {
+    type: 'function',
+    name: 'transferFrom',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'tokenId', type: 'uint256' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'safeTransferFrom',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'tokenId', type: 'uint256' },
+    ],
+    outputs: [],
+  },
   {
     type: 'event',
     name: 'MetadataSet',

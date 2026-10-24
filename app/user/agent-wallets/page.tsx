@@ -6,6 +6,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useAccount } from 'wagmi'
 import { isAddress } from 'viem'
 import { useTranslation } from 'react-i18next'
@@ -32,9 +33,16 @@ export default function AgentWalletsPage() {
   const { t } = useTranslation()
   const { address, isConnected } = useAccount()
 
-  const [chain, setChain] = useState<SubscriptionChainKey>('bsc')
-  const [agentIdInput, setAgentIdInput] = useState('')
-  const [committedId, setCommittedId] = useState('')
+  const searchParams = useSearchParams()
+  // 支持从 Agent 转移卡片跳转时预填（?chain=bsc&agentId=12）：
+  // 转移会清空 agentWallet，新 owner 需立即重绑才能上架/收款。
+  const presetChain = parseSubscriptionChain(searchParams.get('chain') || 'bsc')
+  const presetAgentId = (searchParams.get('agentId') || '').trim()
+  const hasPreset = /^\d+$/.test(presetAgentId)
+
+  const [chain, setChain] = useState<SubscriptionChainKey>(presetChain)
+  const [agentIdInput, setAgentIdInput] = useState(hasPreset ? presetAgentId : '')
+  const [committedId, setCommittedId] = useState(hasPreset ? presetAgentId : '')
   const [customWallet, setCustomWallet] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
 
