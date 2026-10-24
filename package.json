@@ -16,7 +16,11 @@
     "prod:restart": "pm2 restart actora-frontend",
     "prod:logs": "pm2 logs actora-frontend"
   },
+  "overrides": {
+    "@0xinfrax/payments": "^0.3.0"
+  },
   "dependencies": {
+    "@0xinfrax/payments": "^0.3.0",
     "@actora/sdk": "^0.20.2",
     "@noble/ciphers": "^2.2.0",
     "@noble/curves": "^2.2.0",
