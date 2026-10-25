@@ -97,15 +97,18 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
 
   useEffect(() => { if (subscriptionId && isConnected) refetch?.() }, [subscriptionId, isConnected, refetch])
 
-  // 反查 planId（按链 + period + 实付价 + 计价币，见 resolvePlanIdForSubscription）
+  // planId：ERC8004SubscriptionManager 的 `getSubscription` 结构体自带 planId，直接用；
+  // 仅当链上返回 0（老结构体 / 异常）时，才退回按 (period, 实付价, 计价币) 反查。
   useEffect(() => {
     if (!subscription) { setPlanId(null); return }
+    const direct = Number(subscription.planId ?? 0)
+    if (direct > 0) { setPlanId(direct); return }
     let cancelled = false
     resolvePlanIdForSubscription({
       chain,
       agentId: Number(subscription.agentId),
       period: String(subscription.period ?? ''),
-      amountPaid: subscription.currentUsage ?? BigInt(0),
+      amountPaid: subscription.totalPaid ?? BigInt(0),
       payToken: subscription.payToken,
     }).then((id: number | null) => { if (!cancelled) setPlanId(id) })
     return () => { cancelled = true }
