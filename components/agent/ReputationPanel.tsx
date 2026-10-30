@@ -86,7 +86,7 @@ export function ReputationPanel({ chain, agentId }: ReputationPanelProps) {
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold flex items-center gap-2">
           <Gauge className="w-4 h-4 text-accent-cyan" />
-          {t('reputation.title')}
+          {t('reputation.onchainTitle')}
         </h2>
         {data && (
           <span className="text-xs text-text-muted">
@@ -94,6 +94,8 @@ export function ReputationPanel({ chain, agentId }: ReputationPanelProps) {
           </span>
         )}
       </div>
+
+      <p className="text-xs text-text-muted">{t('reputation.legacyNote')}</p>
 
       {isLoading && <p className="text-xs text-text-muted">{t('reputation.loading')}</p>}
       {error && (

@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { Shield, Users, BarChart3, Activity, Wallet, CreditCard, Link2, Key } from 'lucide-react'
+import { Shield, Users, BarChart3, Activity, Wallet, CreditCard, Link2, Key, Ticket } from 'lucide-react'
 import PlatformKeysTab from './tabs/platform-keys'
 import PlansTab from './tabs/plans'
 import TenantsTab from './tabs/tenants'
@@ -84,6 +84,7 @@ export default function AdminPage() {
             { id: 'payments' as Tab, label: t('admin.tabPayments'), icon: CreditCard },
             { id: 'applications' as Tab, label: t('admin.tabApplications'), icon: Users },
             { id: 'integrations' as Tab, label: t('admin.tabIntegrations'), icon: Link2 },
+            { id: 'entitlements' as Tab, label: t('admin.tabEntitlements'), icon: Ticket },
           ].map(tb => (
             <button key={tb.id} onClick={() => setTab(tb.id)}
               className={`px-4 py-2 rounded-lg text-sm transition-colors flex items-center gap-2 ${tab === tb.id ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}>

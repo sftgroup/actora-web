@@ -1,10 +1,11 @@
 // ---------------------------------------------------------------------------
 // app/user/agent-claim/page.tsx — P2.6 认领 + 上架
 // ---------------------------------------------------------------------------
-// 三步：
+// 四步：
 //   1) 连接钱包并选择链 / 输入 agentId
 //   2) 查询链上 owner / agentWallet，签名认领
 //   3) 认领后提交上架（endpoint / 协议 / 标签 / 定价 / 可见性）
+//   4) 收款地址（072）：按次付费 / 订阅 x402 的收款方，置空即撤回收款意图
 //
 // 未完成 agentWallet 重绑（getAgentWallet != owner）时后端 409
 // WALLET_NOT_BOUND，页面直接给出「去重绑」入口。
@@ -30,6 +31,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useAgentClaim } from '@/hooks/useAgentClaim'
 import { useAgentListing, type ListingPricingType, type ListingProtocol, type ListingVisibility } from '@/hooks/useAgentListing'
+import { AgentPayoutCard } from '@/components/agent/AgentPayoutCard'
 import { isWalletBound, useAgentWalletRebind } from '@/hooks/useAgentWalletRebind'
 import { PUBLIC_CHAINS, type SubscriptionChainKey } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
@@ -449,6 +451,14 @@ export default function AgentClaimPage() {
                     <CheckCircle2 className="w-3.5 h-3.5" /> {notice}
                   </p>
                 )}
+              </div>
+            )}
+
+            {/* Step 4 — 收款地址（072） */}
+            {committedId && isClaimed && (
+              <div className="glass-card p-6 space-y-4">
+                <StepHeading index={4} title={t('agentPayout.title')} desc={t('agentPayout.subtitle')} />
+                <AgentPayoutCard chain={chain} agentId={Number(committedId)} accessToken={accessToken} />
               </div>
             )}
           </>

@@ -11,7 +11,6 @@ import { useWalletClient } from 'wagmi'
 import { ArrowRight, CreditCard, Loader2, ShieldAlert, Sparkles, Wallet } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { PlanPickerCard } from '@/components/billing/PlanPickerCard'
-import { TokenPacksCard } from '@/components/billing/TokenPacksCard'
 import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
 import { WalletConnect } from '@/components/wallet/WalletConnect'
 
@@ -140,13 +139,6 @@ export default function UserBillingPage() {
                 <Link href="/user/subscriptions" className="text-accent-cyan hover:underline">{t('userBilling.subscriptionsPage')}</Link>.
               </p>
             </div>
-
-            {/* Token packs (超额 token 包 — 套餐配额耗尽后的弹性用量) */}
-            <TokenPacksCard
-              accessToken={context.accessToken}
-              subscriber={context.tenant.wallet_address as `0x${string}`}
-              walletClient={walletClient}
-            />
           </div>
         )}
       </div>

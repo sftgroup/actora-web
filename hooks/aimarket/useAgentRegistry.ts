@@ -15,6 +15,48 @@ export interface AgentPlan {
   creator: string
 }
 
+export interface AgentSpecInfo {
+  specVersion: string
+  name: string
+  description: string
+  category: string
+  tags: string[]
+  capabilities: string[]
+  skills: unknown[]
+  card: Record<string, unknown>
+  /** derived = 链上派生；declared = 开发者显式声明（派生刷新不会覆盖）。 */
+  origin: 'derived' | 'declared'
+  updatedAt: string | null
+}
+
+export interface AgentEndpointInfo {
+  id: number
+  kind: string
+  url: string
+  protocolVersion: string
+  isPrimary: boolean
+  status: 'pending' | 'live' | 'failed' | 'delisted'
+  probeResult: unknown
+  probedAt: string | null
+  retryAfter: string | null
+}
+
+/** 声誉三态：描述「掌握了多少可信观测」，不是好坏。 */
+export interface AgentReputationBucket {
+  state: 'verified' | 'limited' | 'unobserved'
+  observationCount: number
+  receiptCount: number
+  okCount: number
+  errorCount: number
+  settlementCount: number
+  feedbackCount: number
+  /** 无回执时为 null（不是 0）。 */
+  successRate: number | null
+  avgLatencyMs: number | null
+  lastActivityAt: string | null
+  computedAt: string | null
+}
+
 export interface AgentInfo {
   id: number
   chain: string
@@ -31,6 +73,12 @@ export interface AgentInfo {
   metadata_json?: Record<string, unknown>
   source?: 'chain' | 'central'
   subscriptionPlans?: AgentPlan[]
+  /** 064：AgentSpec 快照（单一描述源）。 */
+  spec?: AgentSpecInfo | null
+  /** 064：可调用端点（含探活状态）。 */
+  endpoints?: AgentEndpointInfo[]
+  /** 066：声誉三态。 */
+  reputation?: AgentReputationBucket | null
   // compatibility
   metadata?: { name: string; description: string; tags: string[]; category?: string; capabilities: string[]; pricing?: { type: string; amount: string; currency?: string } }
   isLoaded: boolean
@@ -51,7 +99,61 @@ export interface UseAgentRegistryReturn {
   fetchMore: (count: number) => Promise<void>
 }
 
-function mapAgent(row: any): AgentInfo {
+// ── 064 / 066：详情响应里的 spec / endpoints / reputation 映射 ────────────────
+// 旧网关没有这三个字段（或返回 null）时保持 null / []，页面据此显示空态。
+
+export function mapSpec(raw: any): AgentSpecInfo | null {
+  if (!raw || typeof raw !== 'object') return null
+  return {
+    specVersion: String(raw.specVersion ?? '1.0'),
+    name: String(raw.name ?? ''),
+    description: String(raw.description ?? ''),
+    category: String(raw.category ?? 'other'),
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+    capabilities: Array.isArray(raw.capabilities) ? raw.capabilities.map(String) : [],
+    skills: Array.isArray(raw.skills) ? raw.skills : [],
+    card: raw.card && typeof raw.card === 'object' ? raw.card : {},
+    origin: raw.origin === 'declared' ? 'declared' : 'derived',
+    updatedAt: raw.updatedAt ?? null,
+  }
+}
+
+export function mapEndpoint(raw: any): AgentEndpointInfo {
+  const status = String(raw.status ?? 'pending')
+  return {
+    id: Number(raw.id ?? 0),
+    kind: String(raw.kind ?? 'a2a'),
+    url: String(raw.url ?? ''),
+    protocolVersion: String(raw.protocolVersion ?? ''),
+    isPrimary: Boolean(raw.isPrimary),
+    status: (['pending', 'live', 'failed', 'delisted'] as const).includes(status as any)
+      ? (status as AgentEndpointInfo['status'])
+      : 'pending',
+    probeResult: raw.probeResult ?? null,
+    probedAt: raw.probedAt ?? null,
+    retryAfter: raw.retryAfter ?? null,
+  }
+}
+
+export function mapReputationBucket(raw: any): AgentReputationBucket | null {
+  if (!raw || typeof raw !== 'object') return null
+  const state = raw.state === 'verified' || raw.state === 'limited' ? raw.state : 'unobserved'
+  return {
+    state,
+    observationCount: Number(raw.observationCount ?? 0),
+    receiptCount: Number(raw.receiptCount ?? 0),
+    okCount: Number(raw.okCount ?? 0),
+    errorCount: Number(raw.errorCount ?? 0),
+    settlementCount: Number(raw.settlementCount ?? 0),
+    feedbackCount: Number(raw.feedbackCount ?? 0),
+    successRate: raw.successRate === null || raw.successRate === undefined ? null : Number(raw.successRate),
+    avgLatencyMs: raw.avgLatencyMs === null || raw.avgLatencyMs === undefined ? null : Number(raw.avgLatencyMs),
+    lastActivityAt: raw.lastActivityAt ?? null,
+    computedAt: raw.computedAt ?? null,
+  }
+}
+
+export function mapAgent(row: any): AgentInfo {
   const plans: AgentPlan[] = Array.isArray(row.subscriptionPlans) ? row.subscriptionPlans : []
   return {
     id: row.id,
@@ -69,6 +171,9 @@ function mapAgent(row: any): AgentInfo {
     metadata_json: row.metadata_json,
     source: row.source === 'central' ? 'central' : 'chain',
     subscriptionPlans: plans,
+    spec: mapSpec(row.spec),
+    endpoints: Array.isArray(row.endpoints) ? row.endpoints.map(mapEndpoint) : [],
+    reputation: mapReputationBucket(row.reputation),
     metadata: {
       name: row.name,
       description: row.description,

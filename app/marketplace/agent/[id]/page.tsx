@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 import { ReputationPanel } from '@/components/agent/ReputationPanel'
+import { AgentPassport, AgentReceiptsCard } from '@/components/agent/AgentPassport'
 import { AgentTransferCard } from '@/components/agent/AgentTransferCard'
 import { useAgentReputation } from '@/hooks/useAgentReputation'
 import { useAgentReviews } from '@/components/agent/hooks/useAgentReviews'
@@ -25,6 +26,13 @@ import {
 } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
+
+/** 079：信誉主口径 = 护照「观测三态」；三种态都是「掌握多少观测」，不是好坏。 */
+const REP_STATE_STYLE: Record<'verified' | 'limited' | 'unobserved', string> = {
+  verified: 'bg-green-400/10 text-green-400',
+  limited: 'bg-yellow-400/10 text-yellow-400',
+  unobserved: 'bg-white/5 text-text-muted',
+}
 
 export default function AgentDetailPage() {
   const { t } = useTranslation()
@@ -47,7 +55,7 @@ export default function AgentDetailPage() {
   const publicChainLabel = chain === 'bsc' ? 'BSC' : chain === 'ethereum' ? 'Ethereum' : chain === 'base' ? 'Base' : null
   const chatHref = `/user/chat/${agentId}?chain=${chain}`
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'skills' | 'reviews' | 'pricing'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'passport' | 'skills' | 'reviews' | 'pricing'>('overview')
   const [subscribingPlanId, setSubscribingPlanId] = useState<number | null>(null)
   const [subscribeError, setSubscribeError] = useState<string | null>(null)
   const [subscribeSuccess, setSubscribeSuccess] = useState(false)
@@ -118,7 +126,10 @@ export default function AgentDetailPage() {
   const tags = (meta.tags || []) as string[]
   const price = meta.pricing
   const skills = (meta.skills || []) as any[]
-  // 信誉分只来自网关 reputation-lens（0–1 → 0–100）；冷启动显示「—」，不再用硬编码兜底。
+  // 079 口径收敛：对外主口径是护照「观测三态」；旧 reputation-lens 综合分降级为
+  // 「链上评分」区块（头像下方仅在 hover 提示口径，颜色弱化为次要信息）。
+  const repState = agentDetail.reputation?.state ?? 'unobserved'
+  const repSuccessRate = agentDetail.reputation?.successRate ?? null
   const rating = reputationLens?.composite != null ? (reputationLens.composite * 100).toFixed(1) : '—'
   const count = reputationLens?.reviewCount ?? 0
 
@@ -148,7 +159,11 @@ export default function AgentDetailPage() {
               <h1 className="heading-md mb-2">{meta.name || `Agent #${agentId}`}</h1>
               <p className="body text-text-secondary mb-4">{meta.description || t('agentDetail.noDescription')}</p>
               <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span className="flex items-center gap-1 text-yellow-400"><Star className="w-3.5 h-3.5 fill-current" /> {rating} ({count} {t('agentDetail.reviews')})</span>
+                <span className={`px-2 py-0.5 rounded-full ${REP_STATE_STYLE[repState]}`}>{t(`passport.state_${repState}`)}</span>
+                {repSuccessRate !== null && (
+                  <span className="text-text-muted">{t('passport.successRate')} {(repSuccessRate * 100).toFixed(0)}%</span>
+                )}
+                <span className="flex items-center gap-1 text-text-muted" title={t('reputation.legacyNote')}><Star className="w-3.5 h-3.5" /> {rating} ({count} {t('agentDetail.reviews')})</span>
                 {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}{price.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')}</span>}
                 {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
                 {publicChainLabel && <span className="px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400">{publicChainLabel}</span>}
@@ -167,6 +182,7 @@ export default function AgentDetailPage() {
         <div className="flex gap-1 p-1 bg-white/3 rounded-xl w-fit flex-wrap">
           {[
             { id: 'overview' as const, label: t('agentDetail.overview') },
+            { id: 'passport' as const, label: t('passport.tab') },
             { id: 'skills' as const, label: `${t('agentDetail.skillsTab')}${skills?.length ? ` (${skills.length})` : ''}` },
             { id: 'reviews' as const, label: t('agentDetail.reviews') },
             { id: 'pricing' as const, label: hasActiveSub ? t('agentDetail.pricingChecked') : t('agentDetail.pricing') },
@@ -208,6 +224,21 @@ export default function AgentDetailPage() {
                 </a>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Passport tab (071 — 描述 / 端点 / 观测三态 / 最近回执) */}
+        {activeTab === 'passport' && (
+          <div className="space-y-4">
+            <AgentPassport
+              chain={agentDetail.chain}
+              agentId={agentId}
+              owner={agentDetail.owner}
+              spec={agentDetail.spec}
+              endpoints={agentDetail.endpoints}
+              reputation={agentDetail.reputation}
+            />
+            <AgentReceiptsCard chain={agentDetail.chain} agentId={agentId} />
           </div>
         )}
 
