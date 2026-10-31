@@ -1,13 +1,16 @@
 /* Actora — PWA Service Worker
  * 离线缓存策略:
- *  - install: 预缓存核心资源
+ *  - install: 预缓存核心资源（`/` 不带 cookie 抓取，保证是与钱包状态无关的通用 HTML）
  *  - 静态资源(同源、非导航 GET): cache-first,失败时回源并写入缓存
- *  - 导航请求: network-first,离线时回退到缓存,最后回退到预缓存的首页
+ *  - 导航请求: network-first,不写缓存（HTML 现在含钱包状态，缓存会串状态）,
+ *    离线时回退到预缓存的通用首页
  */
-const CACHE_NAME = 'actora-cache-v1'
+const CACHE_NAME = 'actora-cache-v2'
 
 const PRECACHE_URLS = [
-  '/',
+  // 不带 cookie：页面 HTML 现在由 SSR 按 cookie 渲染钱包状态，缓存带状态的页面
+  // 会导致离线回退时拿到另一份状态，进而触发水合不一致。
+  new Request('/', { credentials: 'omit' }),
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
@@ -54,19 +57,10 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
 
-  // 导航请求: network-first,离线回退到缓存(最后回退首页)
+  // 导航请求: network-first,离线回退到预缓存的通用首页（不缓存导航响应本身）
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          cachePut(request, response)
-          return response
-        })
-        .catch(() =>
-          caches
-            .match(request)
-            .then((cached) => cached || caches.match('/'))
-        )
+      fetch(request).catch(() => caches.match('/'))
     )
     return
   }

@@ -12,6 +12,10 @@
  */
 const MAX_AGE = 60 * 60 * 24 * 365
 
+/** HTTPS 下加 `Secure`，避免 cookie 走明文回退；本地 http 调试不受影响。 */
+const secureAttr = () =>
+  typeof window !== 'undefined' && window.location.protocol === 'https:' ? ';secure' : ''
+
 /**
  * 首次读取之前的写入全部丢弃。
  * 原因：`ssr: true` 时 persist 会跳过自动 hydrate（`skipHydration`），但 wagmi 在
@@ -39,7 +43,7 @@ export const ssrCookieStorage = {
       // 配额/隐私模式下写入失败：不阻断页面，退化为本次会话内存态。
     }
     // 写入失败（超限被浏览器丢弃）会退化为「挂载后从 localStorage 恢复」，不影响正确性。
-    document.cookie = `${key}=${value};path=/;samesite=Lax;max-age=${MAX_AGE}`
+    document.cookie = `${key}=${value};path=/;samesite=Lax;max-age=${MAX_AGE}${secureAttr()}`
   },
   removeItem(key: string) {
     if (typeof window === 'undefined') return
@@ -48,6 +52,6 @@ export const ssrCookieStorage = {
     } catch {
       // 同上：清理失败不影响后续恢复流程。
     }
-    document.cookie = `${key}=;path=/;samesite=Lax;max-age=0`
+    document.cookie = `${key}=;path=/;samesite=Lax;max-age=0${secureAttr()}`
   },
 }
