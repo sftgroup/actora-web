@@ -67,8 +67,10 @@ interface StudioCtx {
   publishChain: SubscriptionChainKey
   /** 发布计价币，随 publishChain 取该链原生币。 */
   publishCurrency: string
-  /** 本次链上发布解析出的 agentId（中心化发布为 null）。 */
+  /** 本次发布解析出的 agentId（中心化为负 ID）。 */
   publishedAgentId: number | null
+  /** 本次发布所在链：bsc/ethereum/base 或 central。 */
+  publishedChain: SubscriptionChainKey | 'central' | null
   listingBusy: boolean
   listingError: string | null
   /** 上架结果：探活通过 live，失败 failed（带 24h 冷却重试时间）。 */
@@ -109,6 +111,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [ipfsHash, setIpfsHash] = useState<string | null>(null)
   // 上架与发布解耦：发布只产出 agentId，上架是发布成功后单独的一次动作。
   const [publishedAgentId, setPublishedAgentId] = useState<number | null>(null)
+  const [publishedChain, setPublishedChain] = useState<SubscriptionChainKey | 'central' | null>(null)
   const [listingBusy, setListingBusy] = useState(false)
   const [listingError, setListingError] = useState<string | null>(null)
   const [listingResult, setListingResult] = useState<{ status: 'live' | 'failed'; retryAfter: string | null } | null>(null)
@@ -226,6 +229,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setPublishing(true); setError(null)
     // 新一次发布：清空上一次的 agentId / 上架结果，避免「上架」指向旧 Agent。
     setPublishedAgentId(null)
+    setPublishedChain(null)
     setListingError(null)
     setListingResult(null)
     try {
@@ -239,6 +243,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { agentId } = await publishCentral()
         setTxHash(`central-${agentId}`)
         setIpfsHash(null)
+        // 中心化 Agent 同样可以上架：chain='central' + 负 ID，归属以平台库为准。
+        setPublishedChain('central')
+        setPublishedAgentId(agentId)
         return
       }
 
@@ -247,6 +254,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (!publishChainKey) {
         throw new Error(t('studioContext.unsupportedChain', { chains: SUPPORTED_CHAINS_LABEL }))
       }
+      setPublishedChain(publishChain)
 
       // 链上发布会向网关申领一把托管 payload 密钥（每 Agent 一把），因此需要网关
       // 身份；未登录则先触发一次钱包签名，再让用户重新发布。
@@ -385,7 +393,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     } catch (e: any) {
       setError(e.message || t('studioContext.publishFailed'))
     } finally { setPublishing(false) }
-  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, claimPayloadKey, t, publishChainKey, publishCurrency, readOwnedAgentIds, publicClient, accessToken])
+  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, claimPayloadKey, t, publishChain, publishChainKey, publishCurrency, readOwnedAgentIds, publicClient, accessToken])
 
   /** 首次上架前必须认领（platform_agents.source='claimed'）；这里用一次 personal_sign 完成。 */
   const claimPublishedAgent = useCallback(async (agentId: number): Promise<boolean> => {
@@ -428,8 +436,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const listToMarket = useCallback(async () => {
     setListingError(null)
     setListingResult(null)
-    if (form.publishMethod !== 'chain') {
-      setListingError(t('studioContext.listingChainOnly'))
+    const listingChain = publishedChain
+    if (!listingChain) {
+      setListingError(t('studioContext.listingNoAgent'))
       return
     }
     if (!publishedAgentId) {
@@ -456,7 +465,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       paymentLinkUrl: form.listing.paymentLinkUrl.trim() || null,
     }
     const putListing = () => gatewayFetchAuthed(
-      `/api/v1/agent-listings/${publishChain}/${publishedAgentId}`,
+      `/api/v1/agent-listings/${listingChain}/${publishedAgentId}`,
       { method: 'PUT', token: accessToken, body: payload },
     )
 
@@ -465,7 +474,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       let res = await putListing()
       let data = await res.json().catch(() => null) as any
 
-      if (res.status === 403 && data?.error === 'NOT_CLAIMED') {
+      // 链上 Agent 首次上架前必须先认领；中心化 Agent 归属在平台库，无需认领。
+      if (listingChain !== 'central' && res.status === 403 && data?.error === 'NOT_CLAIMED') {
         const claimed = await claimPublishedAgent(publishedAgentId)
         if (!claimed) return
         res = await putListing()
@@ -490,7 +500,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     } finally {
       setListingBusy(false)
     }
-  }, [form, publishedAgentId, accessToken, publishChain, claimPublishedAgent, t])
+  }, [form, publishedAgentId, publishedChain, accessToken, claimPublishedAgent, t])
 
   return (
     <StudioCtx.Provider value={{
@@ -498,7 +508,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       publishing, error, keyWarning, txHash, ipfsHash,
       isConnected, isConfirming,
       publishChain, publishCurrency,
-      publishedAgentId, listingBusy, listingError, listingResult,
+      publishedAgentId, publishedChain, listingBusy, listingError, listingResult,
       publish, listToMarket, addSkill, updateSkill, removeSkill,
     }}>
       {children}

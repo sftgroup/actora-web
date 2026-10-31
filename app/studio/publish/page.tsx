@@ -18,10 +18,9 @@ export default function PublishPage() {
   const {
     form, publishing, error, keyWarning, txHash, ipfsHash, isConnected, isConfirming,
     publish, publishChain, publishCurrency,
-    publishedAgentId, listingBusy, listingError, listingResult, listToMarket,
+    publishedAgentId, publishedChain, listingBusy, listingError, listingResult, listToMarket,
   } = useStudio()
 
-  const isChainPublish = form.publishMethod === 'chain'
   const centralAgentId = txHash?.startsWith(CENTRAL_TX_PREFIX) ? txHash.slice(CENTRAL_TX_PREFIX.length) : null
   const isOnChainTx = Boolean(txHash && TX_HASH_RE.test(txHash))
 
@@ -83,13 +82,16 @@ export default function PublishPage() {
             )}
 
             {/* 上架是发布之外的一步：发布只产出 Agent，市场分发需要显式点击。 */}
-            {isChainPublish ? (
+            {publishedChain ? (
               <div className="mt-3 pt-3 border-t border-green-400/10 space-y-2">
                 <div className="text-xs text-text-muted">
                   {publishedAgentId
-                    ? t('studio.listingAgentId', { id: publishedAgentId, chain: publishChain })
+                    ? t('studio.listingAgentId', { id: publishedAgentId, chain: publishedChain })
                     : t('studio.listingResolving')}
                 </div>
+                {publishedChain === 'central' && (
+                  <p className="text-[11px] text-yellow-400/80">{t('studio.marketCentralNote')}</p>
+                )}
                 <button
                   onClick={() => void listToMarket()}
                   disabled={listingBusy || !publishedAgentId}
@@ -111,15 +113,13 @@ export default function PublishPage() {
 
                 <p className="text-[11px] text-text-muted">{t('studio.listingFootnote')}</p>
                 <Link
-                  href={`/user/agent-claim?chain=${publishChain}${publishedAgentId ? `&agentId=${publishedAgentId}` : ''}`}
+                  href={`/user/agent-claim?chain=${publishedChain}${publishedAgentId ? `&agentId=${publishedAgentId}` : ''}`}
                   className="inline-block text-[11px] text-accent-cyan hover:underline"
                 >
                   {t('studio.listingManageLink')}
                 </Link>
               </div>
-            ) : (
-              <p className="text-[11px] text-text-muted mt-2">{t('studio.marketCentralHint')}</p>
-            )}
+            ) : null}
           </div>
         )}
 

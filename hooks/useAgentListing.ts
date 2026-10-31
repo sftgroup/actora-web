@@ -21,6 +21,17 @@ import { parseClaimAgentId } from './useAgentClaim'
 export type ListingProtocol = 'a2a' | 'mcp'
 export type ListingVisibility = 'public' | 'unlisted'
 export type ListingPricingType = 'subscription' | 'per_call' | 'free'
+/** 可上架的链：三条链上市场 + central（平台库里的中心化 Agent，负 ID）。 */
+export type ListingChain = SubscriptionChainKey | 'central'
+
+/** 链上 ID 为正整数；中心化 Agent 的 ID 是 `agents` 负号序列。 */
+function parseListingAgentId(chain: ListingChain, input: string | number | bigint | null | undefined): number | null {
+  if (chain !== 'central') return parseClaimAgentId(input)
+  const raw = String(input ?? '').trim()
+  if (!/^-\d+$/.test(raw)) return null
+  const n = Number(raw)
+  return Number.isSafeInteger(n) && n < 0 ? n : null
+}
 
 export interface AgentListing {
   chain: string
@@ -87,11 +98,11 @@ export interface UseAgentListingReturn {
 }
 
 export function useAgentListing(
-  chain: SubscriptionChainKey,
+  chain: ListingChain,
   agentIdInput: string | number | bigint | null | undefined,
   accessToken: string | null,
 ): UseAgentListingReturn {
-  const agentId = parseClaimAgentId(agentIdInput)
+  const agentId = parseListingAgentId(chain, agentIdInput)
 
   const [listing, setListing] = useState<AgentListing | null>(null)
   const [isLoading, setIsLoading] = useState(false)

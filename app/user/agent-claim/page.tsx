@@ -34,7 +34,7 @@ import { useAgentListing, type ListingPricingType, type ListingProtocol, type Li
 import { AgentPayoutCard } from '@/components/agent/AgentPayoutCard'
 import { isWalletBound, useAgentWalletRebind } from '@/hooks/useAgentWalletRebind'
 import { PUBLIC_CHAINS, type SubscriptionChainKey } from '@/lib/contract-addresses'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { GATEWAY_URL, gatewayFetch } from '@/lib/gateway'
 
 const CLAIM_ERROR_KEYS: Record<string, string> = {
   WALLET_NOT_CONNECTED: 'agentClaim.errWalletNotConnected',
@@ -54,6 +54,8 @@ const CLAIM_ERROR_KEYS: Record<string, string> = {
 const LISTING_ERROR_KEYS: Record<string, string> = {
   UNAUTHORIZED: 'agentListing.errUnauthorized',
   NOT_CLAIMED: 'agentListing.errNotClaimed',
+  AGENT_NOT_FOUND: 'agentListing.errAgentNotFound',
+  AGENT_INACTIVE: 'agentListing.errAgentInactive',
   NO_WALLET: 'agentListing.errNoWallet',
   NOT_OWNER: 'agentListing.errNotOwner',
   WALLET_NOT_BOUND: 'agentListing.errWalletNotBound',
@@ -102,6 +104,10 @@ export default function AgentClaimPage() {
   const { accessToken } = useGatewayAuth(GATEWAY_URL)
 
   const [chain, setChain] = useState<SubscriptionChainKey>('bsc')
+  // 中心化模式：chain='central' + 负 ID，归属以平台库为准，无需链上认领。
+  const [centralMode, setCentralMode] = useState(false)
+  const [centralAgent, setCentralAgent] = useState<{ owner: string; is_active: boolean } | null>(null)
+  const [centralError, setCentralError] = useState<string | null>(null)
   const [agentIdInput, setAgentIdInput] = useState('')
   const [committedId, setCommittedId] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
@@ -113,14 +119,41 @@ export default function AgentClaimPage() {
     const params = new URLSearchParams(window.location.search)
     const qChain = params.get('chain')
     const qAgentId = params.get('agentId') ?? ''
-    if (qChain && (PUBLIC_CHAINS as readonly string[]).includes(qChain)) {
+    if (qChain === 'central') {
+      setCentralMode(true)
+    } else if (qChain && (PUBLIC_CHAINS as readonly string[]).includes(qChain)) {
       setChain(qChain as SubscriptionChainKey)
     }
-    if (/^\d+$/.test(qAgentId)) {
+    if (/^-?\d+$/.test(qAgentId)) {
       setAgentIdInput(qAgentId)
       setCommittedId(qAgentId)
     }
   }, [])
+
+  // 中心化 Agent 没有链上 token：归属与启停状态直接读平台库（公开详情端点）。
+  useEffect(() => {
+    setCentralAgent(null)
+    setCentralError(null)
+    if (!centralMode || !committedId) return
+    if (!/^-\d+$/.test(committedId)) {
+      setCentralError('INVALID_AGENT_ID')
+      return
+    }
+    let alive = true
+    gatewayFetch(`/api/v1/agents/${committedId}?chain=central`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(r.status === 404 ? 'AGENT_NOT_FOUND' : `HTTP_${r.status}`)
+        return r.json()
+      })
+      .then((d) => {
+        if (!alive) return
+        setCentralAgent({ owner: String(d?.owner ?? ''), is_active: Boolean(d?.is_active) })
+      })
+      .catch((e) => { if (alive) setCentralError(e instanceof Error ? e.message : 'INTERNAL') })
+    return () => { alive = false }
+  }, [centralMode, committedId])
+
+  const onchainId = centralMode ? '' : committedId
 
   const {
     owner,
@@ -128,7 +161,7 @@ export default function AgentClaimPage() {
     isLoading: isLoadingWallet,
     error: walletError,
     refetch: refetchWallet,
-  } = useAgentWalletRebind(committedId, chain)
+  } = useAgentWalletRebind(onchainId, chain)
 
   const {
     status,
@@ -138,7 +171,7 @@ export default function AgentClaimPage() {
     error: claimError,
     claim,
     refetchStatus,
-  } = useAgentClaim(chain, committedId)
+  } = useAgentClaim(chain, onchainId)
 
   const {
     listing,
@@ -150,7 +183,7 @@ export default function AgentClaimPage() {
     delist,
     probe,
     refetch: refetchListing,
-  } = useAgentListing(chain, committedId, accessToken)
+  } = useAgentListing(centralMode ? 'central' : chain, committedId, accessToken)
 
   const [endpoint, setEndpoint] = useState('')
   const [protocol, setProtocol] = useState<ListingProtocol>('a2a')
@@ -177,6 +210,14 @@ export default function AgentClaimPage() {
   )
   const walletBound = isWalletBound(owner, agentWallet)
   const listingErrorCode = actionError
+
+  // 中心化 Agent：归属看平台库 owner，且必须处于启用状态；不存在「认领」这一步。
+  const isCentralOwner = Boolean(
+    centralAgent?.owner && address && centralAgent.owner.toLowerCase() === address.toLowerCase(),
+  )
+  const canList = Boolean(committedId) && (
+    centralMode ? Boolean(centralAgent?.is_active && isCentralOwner) : isClaimed
+  )
 
   const run = async (fn: () => Promise<unknown>, successKey: string) => {
     setActionError(null)
@@ -232,9 +273,9 @@ export default function AgentClaimPage() {
                 {PUBLIC_CHAINS.map((c) => (
                   <button
                     key={c}
-                    onClick={() => setChain(c)}
+                    onClick={() => { setCentralMode(false); setChain(c) }}
                     className={`px-4 py-2 rounded-lg text-sm border transition-colors ${
-                      chain === c
+                      !centralMode && chain === c
                         ? 'border-accent-purple text-text-primary bg-accent-purple/10'
                         : 'border-white/10 text-text-muted hover:text-text-secondary'
                     }`}
@@ -242,6 +283,16 @@ export default function AgentClaimPage() {
                     {c === 'bsc' ? 'BSC' : c === 'ethereum' ? 'Ethereum' : 'Base'}
                   </button>
                 ))}
+                <button
+                  onClick={() => setCentralMode(true)}
+                  className={`px-4 py-2 rounded-lg text-sm border transition-colors ${
+                    centralMode
+                      ? 'border-accent-purple text-text-primary bg-accent-purple/10'
+                      : 'border-white/10 text-text-muted hover:text-text-secondary'
+                  }`}
+                >
+                  {t('agentClaim.chainCentral')}
+                </button>
               </div>
               <div className="flex gap-2">
                 <input
@@ -271,8 +322,38 @@ export default function AgentClaimPage() {
               </p>
             </div>
 
-            {/* Step 2 — 链上状态 + 认领 */}
-            {committedId && (
+            {/* Step 2a — 中心化：归属读平台库，无链上 token、无需认领 */}
+            {committedId && centralMode && (
+              <div className="glass-card p-6 space-y-3">
+                <StepHeading index={2} title={t('agentListing.centralTitle')} desc={t('agentListing.centralDesc')} />
+                {centralError ? (
+                  <p className="text-xs text-red-400">
+                    {t(errKey(LISTING_ERROR_KEYS, centralError, 'agentListing.errGeneric'), { error: centralError })}
+                  </p>
+                ) : centralAgent ? (
+                  <>
+                    <div className="text-xs text-text-muted break-all">
+                      {t('agentClaim.owner')}: <span className="text-text-primary">{centralAgent.owner}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      {centralAgent.is_active
+                        ? <CheckCircle2 className="w-4 h-4 text-green-400" />
+                        : <AlertCircle className="w-4 h-4 text-yellow-400" />}
+                      <span>{centralAgent.is_active ? t('agentClaim.centralActive') : t('agentClaim.centralInactive')}</span>
+                    </div>
+                    {!isCentralOwner && (
+                      <p className="text-xs text-red-400">{t('agentListing.errNotOwner')}</p>
+                    )}
+                    <p className="text-xs text-text-muted">{t('agentListing.centralNote')}</p>
+                  </>
+                ) : (
+                  <Loader2 className="w-4 h-4 animate-spin text-text-muted" />
+                )}
+              </div>
+            )}
+
+            {/* Step 2b — 链上状态 + 认领 */}
+            {committedId && !centralMode && (
               <div className="glass-card p-6 space-y-4">
                 <StepHeading index={2} title={t('agentClaim.stepClaim')} desc={t('agentClaim.stepClaimDesc')} />
 
@@ -341,7 +422,7 @@ export default function AgentClaimPage() {
             )}
 
             {/* Step 3 — 上架 */}
-            {committedId && isClaimed && (
+            {committedId && canList && (
               <div className="glass-card p-6 space-y-4">
                 <StepHeading index={3} title={t('agentListing.title')} desc={t('agentListing.subtitle')} />
 
@@ -483,8 +564,8 @@ export default function AgentClaimPage() {
               </div>
             )}
 
-            {/* Step 4 — 收款地址（072） */}
-            {committedId && isClaimed && (
+            {/* Step 4 — 收款地址（072）：中心化 Agent 走平台记账，不设链上收款地址 */}
+            {committedId && canList && !centralMode && (
               <div className="glass-card p-6 space-y-4">
                 <StepHeading index={4} title={t('agentPayout.title')} desc={t('agentPayout.subtitle')} />
                 <AgentPayoutCard chain={chain} agentId={Number(committedId)} accessToken={accessToken} />

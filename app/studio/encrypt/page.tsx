@@ -134,8 +134,10 @@ export default function EncryptPage() {
             </div>
             <p className="text-xs text-text-muted">{t('studio.marketDesc')}</p>
 
-            {form.publishMethod === 'chain' ? (
-              <>
+            {form.publishMethod === 'central' && (
+              <p className="text-xs text-yellow-400/80">{t('studio.marketCentralNote')}</p>
+            )}
+            <>
                 <div>
                   <label className="text-xs text-text-muted mb-1 block">{t('studio.marketEndpoint')}</label>
                   <input
@@ -188,9 +190,6 @@ export default function EncryptPage() {
                   />
                 </div>
               </>
-            ) : (
-              <p className="text-xs text-yellow-400/80">{t('studio.marketCentralHint')}</p>
-            )}
           </div>
 
           <div className="p-4 rounded-xl bg-accent-purple/5 border border-accent-purple/10">
