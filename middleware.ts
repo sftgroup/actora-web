@@ -23,8 +23,13 @@ import type { NextRequest } from 'next/server'
 
 export function middleware(request: NextRequest) {
   // `/b` 已并入 `/user/billing`（2026-10-31 删除 business 面板）；老书签/外链用 302 兜底。
+  // ⚠️ 两个坑：① Location 必须绝对（Next 的 adapter 会 `new NextURL(location)`，相对路径直接
+  // 抛 Invalid URL）；② 不能用 request.url 的 host —— 反代后它是 `localhost:3100`，会把用户
+  // 甩到内网端口。这里用 nginx 透传的 Host / X-Forwarded-Proto 还原浏览器侧地址。
   if (request.nextUrl.pathname === '/b' || request.nextUrl.pathname === '/b/') {
-    return NextResponse.redirect(new URL('/user/billing', request.url), 302)
+    const host = request.headers.get('host') ?? request.nextUrl.host
+    const proto = request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.slice(0, -1)
+    return NextResponse.redirect(`${proto}://${host}/user/billing`, 302)
   }
 
   if (request.headers.get('next-action')) {
