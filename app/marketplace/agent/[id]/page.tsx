@@ -17,12 +17,12 @@ import { resolvePayTokenMeta, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY } from '@/lib/con
 import { formatUnits } from 'viem'
 import { shortAddress } from '@/lib/format'
 import { SubscriptionPayments } from '@actora/sdk'
-import { GATEWAY_URL } from '@/lib/gateway'
+import { GATEWAY_URL, gatewayFetch } from '@/lib/gateway'
 import { fetchFiatAvailable } from '@/lib/payment-rails'
 import { useAccount } from 'wagmi'
 import {
   Brain, Star, Zap, MessageSquare, ExternalLink, ArrowLeft, Sparkles,
-  CheckCircle, Loader2, AlertCircle, Terminal, Code2
+  CheckCircle, Loader2, AlertCircle, Terminal, Code2, CreditCard
 } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -64,6 +64,20 @@ export default function AgentDetailPage() {
   const [payRail, setPayRail] = useState<'crypto' | 'fiat'>('crypto')
   const [fiatAvailable, setFiatAvailable] = useState(false)
   useEffect(() => { let alive = true; fetchFiatAvailable().then(ok => { if (alive) setFiatAvailable(ok) }); return () => { alive = false } }, [])
+
+  // 开发者自备收款链接（079）：公开读取上架记录；平台只跳转、不代收。
+  const [paymentLink, setPaymentLink] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    gatewayFetch(`/api/v1/agent-listings/${chain}/${agentId}`)
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const link = typeof d?.payment_link_url === 'string' ? d.payment_link_url : null
+        if (alive) setPaymentLink(link)
+      })
+      .catch(() => { if (alive) setPaymentLink(null) })
+    return () => { alive = false }
+  }, [chain, agentId])
 
   // getAgentPlans / getUserSubscriptions 来自 useSubscription（内部已 useCallback），
   // 身份稳定（仅随 publicClient/address 变化），列入依赖不会自激循环。
@@ -221,6 +235,16 @@ export default function AgentDetailPage() {
               {meta.github && (
                 <a href={meta.github} target="_blank" className="glass-card glass-card-hover p-4 flex items-center gap-3 text-sm">
                   <ExternalLink className="w-4 h-4 text-accent-purple" /> GitHub
+                </a>
+              )}
+              {paymentLink && (
+                <a
+                  href={paymentLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="glass-card glass-card-hover p-4 flex items-center gap-3 text-sm"
+                >
+                  <CreditCard className="w-4 h-4 text-green-400" /> {t('agentDetail.viewPaymentLink')}
                 </a>
               )}
             </div>

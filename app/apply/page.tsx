@@ -87,7 +87,7 @@ export default function ApplyPage() {
           <p className="body text-text-secondary max-w-lg mx-auto">
             {t('apply.heroDesc')}
           </p>
-          <Link href="/b" className="text-sm text-accent-cyan inline-flex items-center gap-1.5 mt-3 hover:underline">
+          <Link href="/user/billing" className="text-sm text-accent-cyan inline-flex items-center gap-1.5 mt-3 hover:underline">
             {t('apply.selfServe')}
           </Link>
         </div>

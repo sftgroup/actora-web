@@ -22,7 +22,8 @@
     "dashboard": "Dashboard",
     "myChats": "My Chats",
     "docs": "Docs",
-    "business": "Business"
+    "business": "Business",
+    "billing": "Billing & usage"
   },
   "home": {
     "badge": "Decentralized AI Agent Protocol",
@@ -213,6 +214,7 @@
     "publishBtn": "Publish Agent On-Chain"
   },
   "agentDetail": {
+    "viewPaymentLink": "Developer checkout page (external)",
     "notFound": "Agent Not Found",
     "backToMarketplace": "Back to Marketplace",
     "chatWithAgent": "Chat with Agent",
@@ -283,7 +285,8 @@
     "chatDesc": "Chat with your agents",
     "agent": "Agent Panel",
     "docs": "Docs",
-    "business": "Business"
+    "business": "Business",
+    "billing": "Billing & usage"
   },
   "b": {
     "backHome": "Back to home",
@@ -1478,6 +1481,9 @@
     "pricing_free": "Free",
     "priceWei": "Price (wei)",
     "priceWeiPlaceholder": "e.g. 1000000000000000000",
+    "paymentLink": "Fiat checkout link (optional)",
+    "paymentLinkPlaceholder": "https://buy.stripe.com/…",
+    "paymentLinkHint": "Your own checkout page (e.g. Stripe Payment Link). Actora only displays a link: no custody, no commission, no settlement verification.",
     "submit": "Submit listing",
     "submitting": "Submitting / probing…",
     "probe": "Probe again",

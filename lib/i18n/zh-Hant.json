@@ -22,7 +22,8 @@
     "dashboard": "儀表板",
     "myChats": "我的對話",
     "docs": "文檔",
-    "business": "商務"
+    "business": "商務",
+    "billing": "帳單與用量"
   },
   "home": {
     "badge": "去中心化 AI 代理協議",
@@ -214,6 +215,7 @@
   },
   "agentDetail": {
     "notFound": "代理未找到",
+    "viewPaymentLink": "開發者收款頁面（第三方跳轉）",
     "backToMarketplace": "返回市集",
     "chatWithAgent": "與代理對話",
     "checking": "檢查中...",
@@ -283,7 +285,8 @@
     "chatDesc": "與您的代理對話",
     "agent": "Agent 面板",
     "docs": "文檔",
-    "business": "商務"
+    "business": "商務",
+    "billing": "帳單與用量"
   },
   "b": {
     "backHome": "返回首頁",
@@ -1478,6 +1481,9 @@
     "pricing_free": "免費",
     "priceWei": "價格（wei）",
     "priceWeiPlaceholder": "例如 1000000000000000000",
+    "paymentLink": "法幣收款連結（選填）",
+    "paymentLinkPlaceholder": "https://buy.stripe.com/…",
+    "paymentLinkHint": "填寫您自己的收款頁面（如 Stripe Payment Link）。Actora 僅展示連結：不代收、不抽成、不驗證到帳。",
     "submit": "提交上架",
     "submitting": "提交 / 探活中…",
     "probe": "重新探活",

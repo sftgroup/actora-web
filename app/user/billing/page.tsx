@@ -11,6 +11,9 @@ import { useWalletClient } from 'wagmi'
 import { ArrowRight, CreditCard, Loader2, ShieldAlert, Sparkles, Wallet } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { PlanPickerCard } from '@/components/billing/PlanPickerCard'
+import { KeyManageCard } from '@/components/billing/KeyManageCard'
+import { X402WalletCard } from '@/components/billing/X402WalletCard'
+import { UsageStatsCard } from '@/components/billing/UsageStatsCard'
 import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
 import { WalletConnect } from '@/components/wallet/WalletConnect'
 
@@ -139,6 +142,15 @@ export default function UserBillingPage() {
                 <Link href="/user/subscriptions" className="text-accent-cyan hover:underline">{t('userBilling.subscriptionsPage')}</Link>.
               </p>
             </div>
+
+            {/* 原 /b 控制台并入主流程：API Key 轮换 / x402 授权 / 用量统计 */}
+            <KeyManageCard accessToken={context.accessToken} />
+            <X402WalletCard
+              address={context.tenant.wallet_address}
+              accessToken={context.accessToken}
+              walletClient={walletClient}
+            />
+            <UsageStatsCard accessToken={context.accessToken} />
           </div>
         )}
       </div>

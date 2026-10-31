@@ -30,6 +30,8 @@ export interface AgentListing {
   tags: string[]
   pricing_type: ListingPricingType | null
   price_wei: string | null
+  /** 开发者自备法币收款链接（平台只展示跳转，不代收） */
+  payment_link_url: string | null
   visibility: ListingVisibility
   status: 'live' | 'failed' | 'delisted'
   probe_result: unknown
@@ -46,6 +48,7 @@ export interface AgentListingInput {
   visibility: ListingVisibility
   pricingType: ListingPricingType | ''
   priceWei: string
+  paymentLinkUrl: string
 }
 
 export class AgentListingError extends Error {
@@ -163,6 +166,7 @@ export function useAgentListing(
           visibility: input.visibility,
           pricingType: input.pricingType || null,
           priceWei: input.priceWei || null,
+          paymentLinkUrl: input.paymentLinkUrl.trim() || null,
         },
       })
       const body = await res.json().catch(() => ({}))

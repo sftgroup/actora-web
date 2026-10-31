@@ -143,6 +143,7 @@ export default function AgentClaimPage() {
   const [visibility, setVisibility] = useState<ListingVisibility>('public')
   const [pricingType, setPricingType] = useState<ListingPricingType | ''>('')
   const [priceWei, setPriceWei] = useState('')
+  const [paymentLinkUrl, setPaymentLinkUrl] = useState('')
 
   useEffect(() => {
     if (!listing) return
@@ -152,6 +153,7 @@ export default function AgentClaimPage() {
     setVisibility(listing.visibility ?? 'public')
     setPricingType(listing.pricing_type ?? '')
     setPriceWei(listing.price_wei ?? '')
+    setPaymentLinkUrl(listing.payment_link_url ?? '')
   }, [listing])
 
   const isOwner = useMemo(
@@ -185,6 +187,7 @@ export default function AgentClaimPage() {
       visibility,
       pricingType,
       priceWei: priceWei.trim(),
+      paymentLinkUrl: paymentLinkUrl.trim(),
     }),
     'agentListing.successSaved',
   )
@@ -410,6 +413,17 @@ export default function AgentClaimPage() {
                       className="input w-full font-mono text-xs"
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs text-text-muted">{t('agentListing.paymentLink')}</label>
+                  <input
+                    value={paymentLinkUrl}
+                    onChange={(e) => setPaymentLinkUrl(e.target.value)}
+                    placeholder={t('agentListing.paymentLinkPlaceholder')}
+                    className="input w-full font-mono text-xs"
+                  />
+                  <p className="text-xs text-text-muted">{t('agentListing.paymentLinkHint')}</p>
                 </div>
 
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-white/5">
