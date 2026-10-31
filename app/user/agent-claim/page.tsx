@@ -107,6 +107,21 @@ export default function AgentClaimPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
+  // Studio 发布成功页跳转过来时会带 ?chain=&agentId=，直接定位到该 Agent。
+  // 放在 effect 里读 location，避免 SSR/CSR 首屏不一致（hydration mismatch）。
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const qChain = params.get('chain')
+    const qAgentId = params.get('agentId') ?? ''
+    if (qChain && (PUBLIC_CHAINS as readonly string[]).includes(qChain)) {
+      setChain(qChain as SubscriptionChainKey)
+    }
+    if (/^\d+$/.test(qAgentId)) {
+      setAgentIdInput(qAgentId)
+      setCommittedId(qAgentId)
+    }
+  }, [])
+
   const {
     owner,
     agentWallet,

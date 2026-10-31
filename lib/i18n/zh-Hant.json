@@ -211,7 +211,25 @@
     "viewExplorer": "在瀏覽器中查看",
     "publishing": "發布中...",
     "confirming": "在錢包中確認...",
-    "publishBtn": "發布代理至鏈上"
+    "publishBtn": "發布代理至鏈上",
+    "centralAgentId": "中心化 Agent #{{id}} 已建立（未上鏈，不能上架市場）",
+    "marketTitle": "市場分發（選填）",
+    "marketDesc": "這些欄位決定「上架」後市場如何呼叫與展示。發布不會自動上架，需要在發布成功後單獨點擊「上架到市場」。",
+    "marketEndpoint": "對外服務位址（A2A / MCP）",
+    "marketEndpointHint": "必須使用 https 且可從公網存取；上架時會探活一次，失敗會進入 24 小時冷卻。",
+    "marketProtocol": "協議",
+    "marketVisibility": "可見性",
+    "visibility_public": "公開",
+    "visibility_unlisted": "不公開（僅直連）",
+    "marketCentralHint": "中心化發布的 Agent 沒有鏈上所有權，無法上架市場。請在第一步選擇「鏈上發布」。",
+    "listingAgentId": "Agent #{{id}} · {{chain}}",
+    "listingResolving": "正在解析 agentId…（交易確認後才能上架）",
+    "listToMarket": "上架到市場",
+    "listingBusy": "上架中…",
+    "listingLive": "已上架，探活通過。",
+    "listingProbeFailed": "探活失敗，暫未上架；{{retryAfter}} 後可重試。",
+    "listingFootnote": "上架是一次獨立操作：可隨時在認領頁修改端點、定價，或下架。",
+    "listingManageLink": "在認領頁管理上架 →"
   },
   "agentDetail": {
     "notFound": "代理未找到",
@@ -454,7 +472,14 @@
     "publishFailed": "發布失敗",
     "signCompleteRepublish": "簽名完成，請再次點擊發布",
     "unsupportedChain": "請先將錢包切換到 {{chains}} 網路後再發布",
-    "walletNotConnected": "錢包未連接"
+    "walletNotConnected": "錢包未連接",
+    "listingNeedWallet": "錢包未連接或未切換到發布鏈，無法認領",
+    "listingNeedAuth": "需要先完成錢包簽名（Gateway 認證）才能上架",
+    "listingClaimFailed": "認領失敗，暫時無法上架",
+    "listingChainOnly": "僅鏈上發布的 Agent 可以上架市場",
+    "listingNoAgent": "未解析到 agentId，請稍後重試或前往認領頁手動填寫",
+    "listingWalletNotBound": "agentWallet 未綁定到 owner，請先在認領頁完成錢包重綁",
+    "listingFailed": "上架失敗"
   },
   "studioTypes": {
     "categoryRequired": "應用類別不能為空",
@@ -464,6 +489,9 @@
     "nameMinLength": "名稱至少需要 3 個字元",
     "nameRequired": "Agent 名稱不能為空",
     "pricePositive": "價格必須大於 0",
+    "listingEndpointRequired": "上架需要填寫對外服務位址",
+    "listingEndpointHttps": "對外服務位址必須使用 https://",
+    "listingPaymentLinkHttps": "收款連結必須使用 https://",
     "promptMinLength": "系統提示詞至少需要 10 個字元",
     "promptRequired": "系統提示詞不能為空",
     "skillNameRequired": "技能 {{index}} 名稱不能為空"

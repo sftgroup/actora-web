@@ -2,14 +2,18 @@
 'use client'
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react'
-import { useAccount, useChainId } from 'wagmi'
+import { useAccount, useChainId, usePublicClient, useWalletClient } from 'wagmi'
 import { useOnChainAgentRegistry as useAgentRegistry } from '@/components/agent/hooks/useAgentRegistry'
 import { encryptPayload, generateAesKey, eciesEncrypt, generateKeyPair } from '@actora/sdk/core'
 import type { AgentPayload, AgentPrivatePayload, EncryptedPayload } from '@actora/sdk/core'
-import { makeEmptyForm, type AgentForm } from './types'
+import { makeEmptyForm, validateListing, type AgentForm } from './types'
+import { IDENTITY_REGISTRY_ABI } from '@/abis/IdentityRegistry'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
-import { NATIVE_SYMBOL, publicChainFromChainId, DEFAULT_CHAIN_KEY, PUBLIC_CHAINS, type SubscriptionChainKey } from '@/lib/contract-addresses'
+import {
+  CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN,
+  NATIVE_SYMBOL, publicChainFromChainId, DEFAULT_CHAIN_KEY, PUBLIC_CHAINS, type SubscriptionChainKey,
+} from '@/lib/contract-addresses'
 import { useTranslation } from 'react-i18next'
 
 // 链上发布不再固定走某条链：**发布链 = 用户钱包当前所在的对外市场链**
@@ -63,7 +67,15 @@ interface StudioCtx {
   publishChain: SubscriptionChainKey
   /** 发布计价币，随 publishChain 取该链原生币。 */
   publishCurrency: string
+  /** 本次链上发布解析出的 agentId（中心化发布为 null）。 */
+  publishedAgentId: number | null
+  listingBusy: boolean
+  listingError: string | null
+  /** 上架结果：探活通过 live，失败 failed（带 24h 冷却重试时间）。 */
+  listingResult: { status: 'live' | 'failed'; retryAfter: string | null } | null
   publish: () => Promise<void>
+  /** 额外一步：把已发布的 Agent 上架到市场（发布本身不会上架）。 */
+  listToMarket: () => Promise<void>
   addSkill: () => void
   updateSkill: (i: number, field: string, value: string) => void
   removeSkill: (i: number) => void
@@ -84,6 +96,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   // 中心化发布需要 Gateway JWT（注册用户 access_token）；lazy 触发，避免进页面就弹签名。
   const { accessToken, isLoading: authLoading, isAuthenticated: isGatewayAuth, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
 
+  const registryChainId = CHAIN_ID_BY_CHAIN[publishChain]
+  const publicClient = usePublicClient({ chainId: registryChainId })
+  const { data: walletClient } = useWalletClient({ chainId: registryChainId })
+
   const [form, setForm] = useState<AgentForm>(makeEmptyForm())
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [publishing, setPublishing] = useState(false)
@@ -91,6 +107,23 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [keyWarning, setKeyWarning] = useState<string | null>(null)
   const [txHash, setTxHash] = useState<string | null>(null)
   const [ipfsHash, setIpfsHash] = useState<string | null>(null)
+  // 上架与发布解耦：发布只产出 agentId，上架是发布成功后单独的一次动作。
+  const [publishedAgentId, setPublishedAgentId] = useState<number | null>(null)
+  const [listingBusy, setListingBusy] = useState(false)
+  const [listingError, setListingError] = useState<string | null>(null)
+  const [listingResult, setListingResult] = useState<{ status: 'live' | 'failed'; retryAfter: string | null } | null>(null)
+
+  /** 读取当前钱包在该链上持有的 agentId 列表（发布前后做差集，解析本次新增的 id）。 */
+  const readOwnedAgentIds = useCallback(async (): Promise<number[]> => {
+    if (!publicClient || !address) return []
+    const ids = await publicClient.readContract({
+      address: CHAIN_CONTRACTS[publishChain].identityRegistry,
+      abi: IDENTITY_REGISTRY_ABI,
+      functionName: 'getAgentsByOwner',
+      args: [address],
+    }) as unknown as readonly bigint[]
+    return ids.map((v) => Number(v))
+  }, [publicClient, address, publishChain])
 
   // 本次发布已申领的 payload 密钥：失败重试时复用同一把（避免产生未绑定的孤儿
   // 密钥），发布成功后清空（下次发布换新的一把，保持「每个 Agent 一把」）。
@@ -191,6 +224,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const publish = useCallback(async () => {
     console.log('[Studio] publish() called, isConnected:', isConnected, 'form.name:', form.name, 'method:', form.publishMethod)
     setPublishing(true); setError(null)
+    // 新一次发布：清空上一次的 agentId / 上架结果，避免「上架」指向旧 Agent。
+    setPublishedAgentId(null)
+    setListingError(null)
+    setListingResult(null)
     try {
       // 仅中心化：不发布在链上，直接走 Gateway 注册 + 默认周期计划。
       if (form.publishMethod === 'central') {
@@ -324,6 +361,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         metadataPairs.push({ key: 'tags', value: `0x${Buffer.from(tagList.join(','), 'utf8').toString('hex')}` })
       }
 
+      // 发布前快照持仓：交易确认后用差集取本次新增的 agentId（上架接口需要它，
+      // 而 registerWithMetadata 只返回 txHash）。快照失败不阻断发布。
+      let ownedBefore: number[] = []
+      try { ownedBefore = await readOwnedAgentIds() } catch { ownedBefore = [] }
+
       const hash = await registerAgentWithMetadata(tokenURI, metadataPairs)
       if (hash) {
         setTxHash(hash)
@@ -331,11 +373,124 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!keyMaterial.hosted && keyMaterial.privateKey) downloadLocalPrivateKey(keyMaterial)
         // 本次发布已消费该密钥：清空，使下一次发布换新的一把（每 Agent 一把）。
         claimedKeyRef.current = null
+        try {
+          await publicClient?.waitForTransactionReceipt({ hash })
+          const ownedAfter = await readOwnedAgentIds()
+          const fresh = ownedAfter.filter((id) => !ownedBefore.includes(id))
+          if (fresh.length > 0) setPublishedAgentId(Math.max(...fresh))
+        } catch (e) {
+          console.warn('[Studio] 解析 agentId 失败（不影响发布，上架时可手动填写）:', e)
+        }
       }
     } catch (e: any) {
       setError(e.message || t('studioContext.publishFailed'))
     } finally { setPublishing(false) }
-  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, claimPayloadKey, t, publishChainKey, publishCurrency])
+  }, [form, registerAgentWithMetadata, isGatewayAuth, authLoading, authenticate, publishCentral, isConnected, claimPayloadKey, t, publishChainKey, publishCurrency, readOwnedAgentIds, publicClient, accessToken])
+
+  /** 首次上架前必须认领（platform_agents.source='claimed'）；这里用一次 personal_sign 完成。 */
+  const claimPublishedAgent = useCallback(async (agentId: number): Promise<boolean> => {
+    if (!address || !walletClient) {
+      setListingError(t('studioContext.listingNeedWallet'))
+      return false
+    }
+    try {
+      const challengeRes = await gatewayFetchAuthed('/api/v1/agent-claims/challenge', {
+        method: 'POST',
+        body: { chain: publishChain, agentId, ownerAddress: address },
+      })
+      const challenge = await challengeRes.json().catch(() => null) as { message?: string; nonce?: string; error?: string } | null
+      if (!challengeRes.ok || !challenge?.message || !challenge?.nonce) {
+        setListingError(challenge?.error || t('studioContext.listingClaimFailed'))
+        return false
+      }
+      const signature = await walletClient.signMessage({ account: address, message: challenge.message })
+      const claimRes = await gatewayFetchAuthed('/api/v1/agent-claims/claim', {
+        method: 'POST',
+        body: { chain: publishChain, agentId, nonce: challenge.nonce, signature },
+      })
+      const claimBody = await claimRes.json().catch(() => null) as { error?: string } | null
+      if (!claimRes.ok) {
+        setListingError(claimBody?.error || t('studioContext.listingClaimFailed'))
+        return false
+      }
+      return true
+    } catch (e: any) {
+      setListingError(e?.message || t('studioContext.listingClaimFailed'))
+      return false
+    }
+  }, [address, walletClient, publishChain, t])
+
+  /**
+   * 上架到市场 —— **独立于发布的一次点击**。
+   * 顺序：校验上架配置 → PUT /agent-listings → 403 NOT_CLAIMED 时先签名认领再重试一次。
+   * 探活失败（422 PROBE_FAILED）返回 24h 冷却，不隐藏失败原因。
+   */
+  const listToMarket = useCallback(async () => {
+    setListingError(null)
+    setListingResult(null)
+    if (form.publishMethod !== 'chain') {
+      setListingError(t('studioContext.listingChainOnly'))
+      return
+    }
+    if (!publishedAgentId) {
+      setListingError(t('studioContext.listingNoAgent'))
+      return
+    }
+    const cfgErrors = validateListing(form)
+    if (Object.keys(cfgErrors).length > 0) {
+      setListingError(Object.values(cfgErrors)[0])
+      return
+    }
+    if (!accessToken) {
+      setListingError(t('studioContext.listingNeedAuth'))
+      return
+    }
+
+    const payload = {
+      endpoint: form.listing.endpoint.trim(),
+      protocol: form.listing.protocol,
+      tags: form.tags,
+      visibility: form.listing.visibility,
+      pricingType: form.pricingType === 'subscription' ? 'subscription' : 'per_call',
+      priceWei: form.price ? BigInt(Math.floor(Number(form.price) * 1e18)).toString() : null,
+      paymentLinkUrl: form.listing.paymentLinkUrl.trim() || null,
+    }
+    const putListing = () => gatewayFetchAuthed(
+      `/api/v1/agent-listings/${publishChain}/${publishedAgentId}`,
+      { method: 'PUT', token: accessToken, body: payload },
+    )
+
+    setListingBusy(true)
+    try {
+      let res = await putListing()
+      let data = await res.json().catch(() => null) as any
+
+      if (res.status === 403 && data?.error === 'NOT_CLAIMED') {
+        const claimed = await claimPublishedAgent(publishedAgentId)
+        if (!claimed) return
+        res = await putListing()
+        data = await res.json().catch(() => null)
+      }
+
+      if (res.status === 422 && data?.error === 'PROBE_FAILED') {
+        setListingResult({ status: 'failed', retryAfter: data?.retryAfter ?? null })
+        return
+      }
+      if (!res.ok) {
+        setListingError(
+          data?.error === 'WALLET_NOT_BOUND'
+            ? t('studioContext.listingWalletNotBound')
+            : (typeof data?.error === 'string' ? data.error : `HTTP_${res.status}`),
+        )
+        return
+      }
+      setListingResult({ status: 'live', retryAfter: null })
+    } catch (e: any) {
+      setListingError(e?.message || t('studioContext.listingFailed'))
+    } finally {
+      setListingBusy(false)
+    }
+  }, [form, publishedAgentId, accessToken, publishChain, claimPublishedAgent, t])
 
   return (
     <StudioCtx.Provider value={{
@@ -343,7 +498,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       publishing, error, keyWarning, txHash, ipfsHash,
       isConnected, isConfirming,
       publishChain, publishCurrency,
-      publish, addSkill, updateSkill, removeSkill,
+      publishedAgentId, listingBusy, listingError, listingResult,
+      publish, listToMarket, addSkill, updateSkill, removeSkill,
     }}>
       {children}
     </StudioCtx.Provider>

@@ -22,6 +22,16 @@ export const AGENT_CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: 'other', label: 'studioTypes.catOther' },
 ]
 
+/** 市场分发配置：与「发布」解耦，发布成功后再单独点「上架」才生效。 */
+export type ListingConfig = {
+  /** 对外服务地址（探活与市场调用都指向它），必须 https。 */
+  endpoint: string
+  protocol: 'a2a' | 'mcp'
+  visibility: 'public' | 'unlisted'
+  /** 开发者自备法币收款链接（BYO），平台只展示跳转、不代收。 */
+  paymentLinkUrl: string
+}
+
 export type AgentForm = {
   name: string; description: string; prompt: string; tags: string[]
   category: string
@@ -31,6 +41,7 @@ export type AgentForm = {
   /** 中心化计划的订阅周期（day/week/month/year，仅 publishMethod='central'）。 */
   planPeriod: 'day' | 'week' | 'month' | 'year'
   skills: Skill[]
+  listing: ListingConfig
 }
 
 export function makeEmptyForm(): AgentForm {
@@ -38,7 +49,19 @@ export function makeEmptyForm(): AgentForm {
     name: '', description: '', prompt: '', tags: [], category: '',
     pricingType: 'subscription', price: '', publishMethod: 'chain', planPeriod: 'month',
     skills: [],
+    listing: { endpoint: '', protocol: 'a2a', visibility: 'public', paymentLinkUrl: '' },
   }
+}
+
+/** 上架前的配置校验（只在点「上架」时使用，不阻断发布）。 */
+export const validateListing = (form: AgentForm): Record<string, string> => {
+  const errors: Record<string, string> = {}
+  const endpoint = form.listing.endpoint.trim()
+  if (!endpoint) errors.endpoint = i18n.t('studioTypes.listingEndpointRequired')
+  else if (!/^https:\/\/\S+$/i.test(endpoint)) errors.endpoint = i18n.t('studioTypes.listingEndpointHttps')
+  const link = form.listing.paymentLinkUrl.trim()
+  if (link && !/^https:\/\/\S+$/i.test(link)) errors.paymentLink = i18n.t('studioTypes.listingPaymentLinkHttps')
+  return errors
 }
 
 export const validateBasics = (form: AgentForm): Record<string, string> => {

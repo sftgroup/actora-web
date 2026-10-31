@@ -1,16 +1,29 @@
 // app/studio/publish/page.tsx — Step 4: Review & Publish
 'use client'
 
+import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/navigation'
-import { Check, Upload, Loader2, AlertCircle, ExternalLink } from 'lucide-react'
+import { Check, Upload, Loader2, AlertCircle, ExternalLink, Store } from 'lucide-react'
 import { useStudio } from '@/components/studio/StudioContext'
 import { getExplorerTxUrl } from '@/lib/contract-addresses'
+
+/** 中心化发布把 `central-<id>` 写进 txHash；它不是链上交易，不能拼 explorer 链接。 */
+const CENTRAL_TX_PREFIX = 'central-'
+const TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/
 
 export default function PublishPage() {
   const router = useRouter()
   const { t } = useTranslation()
-  const { form, publishing, error, keyWarning, txHash, ipfsHash, isConnected, isConfirming, publish, publishChain, publishCurrency } = useStudio()
+  const {
+    form, publishing, error, keyWarning, txHash, ipfsHash, isConnected, isConfirming,
+    publish, publishChain, publishCurrency,
+    publishedAgentId, listingBusy, listingError, listingResult, listToMarket,
+  } = useStudio()
+
+  const isChainPublish = form.publishMethod === 'chain'
+  const centralAgentId = txHash?.startsWith(CENTRAL_TX_PREFIX) ? txHash.slice(CENTRAL_TX_PREFIX.length) : null
+  const isOnChainTx = Boolean(txHash && TX_HASH_RE.test(txHash))
 
   return (
     <>
@@ -60,9 +73,53 @@ export default function PublishPage() {
           <div className="p-4 rounded-xl bg-green-400/5 border border-green-400/10">
             <div className="text-sm text-green-400 font-medium mb-1">{t('studio.publishedTitle')}</div>
             {ipfsHash && <div className="text-xs text-text-muted">{t('studio.ipfsLabel')} {ipfsHash}</div>}
-            <a href={getExplorerTxUrl(publishChain, txHash)} target="_blank" className="text-xs text-accent-cyan flex items-center gap-1 mt-1 hover:underline">
-              {t('studio.viewExplorer')} <ExternalLink className="w-3 h-3" />
-            </a>
+            {centralAgentId && (
+              <div className="text-xs text-text-muted mt-1">{t('studio.centralAgentId', { id: centralAgentId })}</div>
+            )}
+            {isOnChainTx && (
+              <a href={getExplorerTxUrl(publishChain, txHash!)} target="_blank" rel="noopener noreferrer" className="text-xs text-accent-cyan flex items-center gap-1 mt-1 hover:underline">
+                {t('studio.viewExplorer')} <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+
+            {/* 上架是发布之外的一步：发布只产出 Agent，市场分发需要显式点击。 */}
+            {isChainPublish ? (
+              <div className="mt-3 pt-3 border-t border-green-400/10 space-y-2">
+                <div className="text-xs text-text-muted">
+                  {publishedAgentId
+                    ? t('studio.listingAgentId', { id: publishedAgentId, chain: publishChain })
+                    : t('studio.listingResolving')}
+                </div>
+                <button
+                  onClick={() => void listToMarket()}
+                  disabled={listingBusy || !publishedAgentId}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm bg-accent-purple/15 text-accent-purple border border-accent-purple/20 hover:bg-accent-purple/20 transition-colors disabled:opacity-40"
+                >
+                  {listingBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Store className="w-4 h-4" />}
+                  {listingBusy ? t('studio.listingBusy') : t('studio.listToMarket')}
+                </button>
+
+                {listingResult?.status === 'live' && (
+                  <p className="text-xs text-green-400">{t('studio.listingLive')}</p>
+                )}
+                {listingResult?.status === 'failed' && (
+                  <p className="text-xs text-yellow-400">
+                    {t('studio.listingProbeFailed', { retryAfter: listingResult.retryAfter ?? '—' })}
+                  </p>
+                )}
+                {listingError && <p className="text-xs text-red-400">{listingError}</p>}
+
+                <p className="text-[11px] text-text-muted">{t('studio.listingFootnote')}</p>
+                <Link
+                  href={`/user/agent-claim?chain=${publishChain}${publishedAgentId ? `&agentId=${publishedAgentId}` : ''}`}
+                  className="inline-block text-[11px] text-accent-cyan hover:underline"
+                >
+                  {t('studio.listingManageLink')}
+                </Link>
+              </div>
+            ) : (
+              <p className="text-[11px] text-text-muted mt-2">{t('studio.marketCentralHint')}</p>
+            )}
           </div>
         )}
 

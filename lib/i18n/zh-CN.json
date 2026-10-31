@@ -211,7 +211,25 @@
     "viewExplorer": "在浏览器中查看",
     "publishing": "发布中...",
     "confirming": "在钱包中确认...",
-    "publishBtn": "发布代理至链上"
+    "publishBtn": "发布代理至链上",
+    "centralAgentId": "中心化 Agent #{{id}} 已创建（未上链，不能上架市场）",
+    "marketTitle": "市场分发（可选）",
+    "marketDesc": "这些字段决定「上架」后市场如何调用与展示。发布不会自动上架，需要在发布成功后单独点击「上架到市场」。",
+    "marketEndpoint": "对外服务地址（A2A / MCP）",
+    "marketEndpointHint": "必须使用 https 且可从公网访问；上架时会探活一次，失败会进入 24 小时冷却。",
+    "marketProtocol": "协议",
+    "marketVisibility": "可见性",
+    "visibility_public": "公开",
+    "visibility_unlisted": "不公开（仅直链）",
+    "marketCentralHint": "中心化发布的 Agent 没有链上所有权，无法上架市场。请在第一步选择「链上发布」。",
+    "listingAgentId": "Agent #{{id}} · {{chain}}",
+    "listingResolving": "正在解析 agentId…（交易确认后才能上架）",
+    "listToMarket": "上架到市场",
+    "listingBusy": "上架中…",
+    "listingLive": "已上架，探活通过。",
+    "listingProbeFailed": "探活失败，暂未上架；{{retryAfter}} 后可重试。",
+    "listingFootnote": "上架是一次独立操作：可随时在认领页修改端点、定价，或下架。",
+    "listingManageLink": "在认领页管理上架 →"
   },
   "agentDetail": {
     "viewPaymentLink": "开发者收款页面（第三方跳转）",
@@ -454,7 +472,14 @@
     "publishFailed": "发布失败",
     "signCompleteRepublish": "签名完成，请再次点击发布",
     "unsupportedChain": "请先将钱包切换到 {{chains}} 网络后再发布",
-    "walletNotConnected": "钱包未连接"
+    "walletNotConnected": "钱包未连接",
+    "listingNeedWallet": "钱包未连接或未切换到发布链，无法认领",
+    "listingNeedAuth": "需要先完成钱包签名（Gateway 认证）才能上架",
+    "listingClaimFailed": "认领失败，暂时无法上架",
+    "listingChainOnly": "仅链上发布的 Agent 可以上架市场",
+    "listingNoAgent": "未解析到 agentId，请稍后重试或前往认领页手动填写",
+    "listingWalletNotBound": "agentWallet 未绑定到 owner，请先在认领页完成钱包重绑",
+    "listingFailed": "上架失败"
   },
   "studioTypes": {
     "categoryRequired": "应用类别不能为空",
@@ -464,6 +489,9 @@
     "nameMinLength": "名称至少需要 3 个字符",
     "nameRequired": "Agent 名称不能为空",
     "pricePositive": "价格必须大于 0",
+    "listingEndpointRequired": "上架需要填写对外服务地址",
+    "listingEndpointHttps": "对外服务地址必须使用 https://",
+    "listingPaymentLinkHttps": "收款链接必须使用 https://",
     "promptMinLength": "系统提示词至少需要 10 个字符",
     "promptRequired": "系统提示词不能为空",
     "skillNameRequired": "技能 {{index}} 名称不能为空"

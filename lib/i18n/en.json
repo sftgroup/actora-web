@@ -211,7 +211,25 @@
     "viewExplorer": "View on Explorer",
     "publishing": "Publishing...",
     "confirming": "Confirm in wallet...",
-    "publishBtn": "Publish Agent On-Chain"
+    "publishBtn": "Publish Agent On-Chain",
+    "centralAgentId": "Centralized Agent #{{id}} created (off-chain, cannot be listed)",
+    "marketTitle": "Marketplace distribution (optional)",
+    "marketDesc": "These fields decide how the marketplace calls and displays your Agent after listing. Publishing does NOT list it — you click \"List on marketplace\" separately afterwards.",
+    "marketEndpoint": "Public endpoint (A2A / MCP)",
+    "marketEndpointHint": "Must be https and reachable from the internet. A health probe runs when listing; failures trigger a 24h cooldown.",
+    "marketProtocol": "Protocol",
+    "marketVisibility": "Visibility",
+    "visibility_public": "Public",
+    "visibility_unlisted": "Unlisted (direct link only)",
+    "marketCentralHint": "Centralized Agents have no on-chain ownership and cannot be listed. Choose \"On-chain publish\" in step 1.",
+    "listingAgentId": "Agent #{{id}} · {{chain}}",
+    "listingResolving": "Resolving agentId… (available after the transaction confirms)",
+    "listToMarket": "List on marketplace",
+    "listingBusy": "Listing…",
+    "listingLive": "Listed — health probe passed.",
+    "listingProbeFailed": "Health probe failed, not listed yet; retry after {{retryAfter}}.",
+    "listingFootnote": "Listing is a separate action: you can change the endpoint, pricing, or delist anytime on the claim page.",
+    "listingManageLink": "Manage listing on the claim page →"
   },
   "agentDetail": {
     "viewPaymentLink": "Developer checkout page (external)",
@@ -449,7 +467,10 @@
     "promptMinLength": "System prompt must be at least 10 characters",
     "categoryRequired": "Category is required",
     "skillNameRequired": "Skill {{index}} name is required",
-    "pricePositive": "Price must be greater than 0"
+    "pricePositive": "Price must be greater than 0",
+    "listingEndpointRequired": "A public endpoint is required to list",
+    "listingEndpointHttps": "The endpoint must use https://",
+    "listingPaymentLinkHttps": "The payment link must use https://"
   },
   "docsSdk": {
     "readmeNotFound": "README.md not found",
@@ -518,7 +539,14 @@
     "publishFailed": "Publish failed",
     "signCompleteRepublish": "Signature complete — click Publish again",
     "unsupportedChain": "Please switch your wallet to the {{chains}} network before publishing",
-    "walletNotConnected": "Wallet not connected"
+    "walletNotConnected": "Wallet not connected",
+    "listingNeedWallet": "Wallet not connected or not on the publish chain — cannot claim",
+    "listingNeedAuth": "Complete the wallet signature (Gateway authentication) before listing",
+    "listingClaimFailed": "Claim failed — cannot list yet",
+    "listingChainOnly": "Only on-chain Agents can be listed on the marketplace",
+    "listingNoAgent": "agentId not resolved yet; retry shortly or enter it manually on the claim page",
+    "listingWalletNotBound": "agentWallet is not bound to the owner — rebind it on the claim page first",
+    "listingFailed": "Listing failed"
   },
   "userAgentWallets": {
     "appliedTitle": "MPC payment wallet applied",

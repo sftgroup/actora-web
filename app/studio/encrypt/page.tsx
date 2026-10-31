@@ -3,7 +3,7 @@
 
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Shield, Key, Download, RefreshCw } from 'lucide-react'
+import { Shield, Key, Download, RefreshCw, Globe } from 'lucide-react'
 import { useStudio } from '@/components/studio/StudioContext'
 import { StepNav } from '@/components/studio/StepNav'
 import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
@@ -127,6 +127,72 @@ export default function EncryptPage() {
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none transition-colors ${fieldErrors.price ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`} />
             {fieldErrors.price && <p className="text-xs text-red-400 mt-1">{fieldErrors.price}</p>}
           </div>
+          {/* 市场分发配置：只决定「上架」时市场如何调用与展示；发布本身不会上架。 */}
+          <div className="p-4 rounded-xl bg-white/3 border border-white/5 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-text-secondary">
+              <Globe className="w-4 h-4" /> {t('studio.marketTitle')}
+            </div>
+            <p className="text-xs text-text-muted">{t('studio.marketDesc')}</p>
+
+            {form.publishMethod === 'chain' ? (
+              <>
+                <div>
+                  <label className="text-xs text-text-muted mb-1 block">{t('studio.marketEndpoint')}</label>
+                  <input
+                    value={form.listing.endpoint}
+                    onChange={e => setForm({ ...form, listing: { ...form.listing, endpoint: e.target.value } })}
+                    placeholder="https://your-agent.example.com/a2a"
+                    className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-xs font-mono focus:outline-none focus:border-accent-purple/40"
+                  />
+                  <p className="text-[11px] text-text-muted mt-1">{t('studio.marketEndpointHint')}</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-text-muted mb-1 block">{t('studio.marketProtocol')}</label>
+                    <div className="flex gap-2">
+                      {(['a2a', 'mcp'] as const).map(p => (
+                        <button key={p}
+                          onClick={() => setForm({ ...form, listing: { ...form.listing, protocol: p } })}
+                          className={`px-3 py-1.5 rounded-lg text-xs border transition-colors ${
+                            form.listing.protocol === p
+                              ? 'bg-accent-purple/15 text-accent-purple border-accent-purple/20'
+                              : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary'
+                          }`}>{p.toUpperCase()}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs text-text-muted mb-1 block">{t('studio.marketVisibility')}</label>
+                    <div className="flex gap-2">
+                      {(['public', 'unlisted'] as const).map(v => (
+                        <button key={v}
+                          onClick={() => setForm({ ...form, listing: { ...form.listing, visibility: v } })}
+                          className={`px-3 py-1.5 rounded-lg text-xs border transition-colors ${
+                            form.listing.visibility === v
+                              ? 'bg-accent-purple/15 text-accent-purple border-accent-purple/20'
+                              : 'bg-white/3 border-white/5 text-text-muted hover:text-text-secondary'
+                          }`}>{t(`studio.visibility_${v}`)}</button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs text-text-muted mb-1 block">{t('agentListing.paymentLink')}</label>
+                  <input
+                    value={form.listing.paymentLinkUrl}
+                    onChange={e => setForm({ ...form, listing: { ...form.listing, paymentLinkUrl: e.target.value } })}
+                    placeholder={t('agentListing.paymentLinkPlaceholder')}
+                    className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-xs font-mono focus:outline-none focus:border-accent-purple/40"
+                  />
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-yellow-400/80">{t('studio.marketCentralHint')}</p>
+            )}
+          </div>
+
           <div className="p-4 rounded-xl bg-accent-purple/5 border border-accent-purple/10">
             <div className="flex items-center gap-2 text-sm font-medium text-accent-purple mb-2">
               <Key className="w-4 h-4" /> {t('studio.sdkPipeline')}
