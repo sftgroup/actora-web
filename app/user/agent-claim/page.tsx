@@ -455,6 +455,7 @@ export default function AgentClaimPage() {
                     placeholder={t('agentListing.endpointPlaceholder')}
                     className="input w-full font-mono text-xs"
                   />
+                  <p className="text-xs text-text-muted">{t('agentListing.endpointHint')}</p>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-3">
@@ -525,7 +526,7 @@ export default function AgentClaimPage() {
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-white/5">
                   <button
                     onClick={handleSubmitListing}
-                    disabled={isSubmitting || !endpoint.trim()}
+                    disabled={isSubmitting || (!centralMode && !endpoint.trim())}
                     className="btn-primary text-sm py-2"
                   >
                     {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
@@ -533,10 +534,12 @@ export default function AgentClaimPage() {
                   </button>
                   {listing && (
                     <>
-                      <button onClick={handleProbe} disabled={isProbing} className="btn-secondary text-sm py-2">
-                        {isProbing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                        {isProbing ? t('agentListing.probing') : t('agentListing.probe')}
-                      </button>
+                      {listing.status !== 'platform' && (
+                        <button onClick={handleProbe} disabled={isProbing} className="btn-secondary text-sm py-2">
+                          {isProbing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                          {isProbing ? t('agentListing.probing') : t('agentListing.probe')}
+                        </button>
+                      )}
                       {listing.status !== 'delisted' && (
                         <button onClick={handleDelist} disabled={isSubmitting} className="btn-secondary text-sm py-2 text-red-400">
                           {t('agentListing.delist')}

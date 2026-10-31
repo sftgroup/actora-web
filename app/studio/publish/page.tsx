@@ -104,6 +104,9 @@ export default function PublishPage() {
                 {listingResult?.status === 'live' && (
                   <p className="text-xs text-green-400">{t('studio.listingLive')}</p>
                 )}
+                {listingResult?.status === 'platform' && (
+                  <p className="text-xs text-green-400">{t('studio.listingPlatform')}</p>
+                )}
                 {listingResult?.status === 'failed' && (
                   <p className="text-xs text-yellow-400">
                     {t('studio.listingProbeFailed', { retryAfter: listingResult.retryAfter ?? '—' })}

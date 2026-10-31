@@ -73,8 +73,8 @@ interface StudioCtx {
   publishedChain: SubscriptionChainKey | 'central' | null
   listingBusy: boolean
   listingError: string | null
-  /** 上架结果：探活通过 live，失败 failed（带 24h 冷却重试时间）。 */
-  listingResult: { status: 'live' | 'failed'; retryAfter: string | null } | null
+  /** 上架结果：探活通过 live，失败 failed（带 24h 冷却重试时间），平台托管 platform（无外部端点）。 */
+  listingResult: { status: 'live' | 'failed' | 'platform'; retryAfter: string | null } | null
   publish: () => Promise<void>
   /** 额外一步：把已发布的 Agent 上架到市场（发布本身不会上架）。 */
   listToMarket: () => Promise<void>
@@ -114,7 +114,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [publishedChain, setPublishedChain] = useState<SubscriptionChainKey | 'central' | null>(null)
   const [listingBusy, setListingBusy] = useState(false)
   const [listingError, setListingError] = useState<string | null>(null)
-  const [listingResult, setListingResult] = useState<{ status: 'live' | 'failed'; retryAfter: string | null } | null>(null)
+  const [listingResult, setListingResult] = useState<{ status: 'live' | 'failed' | 'platform'; retryAfter: string | null } | null>(null)
 
   /** 读取当前钱包在该链上持有的 agentId 列表（发布前后做差集，解析本次新增的 id）。 */
   const readOwnedAgentIds = useCallback(async (): Promise<number[]> => {
@@ -494,7 +494,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         )
         return
       }
-      setListingResult({ status: 'live', retryAfter: null })
+      setListingResult({
+        status: data?.listing?.status === 'platform' ? 'platform' : 'live',
+        retryAfter: null,
+      })
     } catch (e: any) {
       setListingError(e?.message || t('studioContext.listingFailed'))
     } finally {

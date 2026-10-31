@@ -44,7 +44,7 @@ export interface AgentListing {
   /** 开发者自备法币收款链接（平台只展示跳转，不代收） */
   payment_link_url: string | null
   visibility: ListingVisibility
-  status: 'live' | 'failed' | 'delisted'
+  status: 'live' | 'failed' | 'delisted' | 'platform'
   probe_result: unknown
   probed_at: string | null
   retry_after: string | null

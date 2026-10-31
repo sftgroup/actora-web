@@ -57,8 +57,10 @@ export function makeEmptyForm(): AgentForm {
 export const validateListing = (form: AgentForm): Record<string, string> => {
   const errors: Record<string, string> = {}
   const endpoint = form.listing.endpoint.trim()
-  if (!endpoint) errors.endpoint = i18n.t('studioTypes.listingEndpointRequired')
-  else if (!/^https:\/\/\S+$/i.test(endpoint)) errors.endpoint = i18n.t('studioTypes.listingEndpointHttps')
+  // 中心化 Agent 可以平台托管（没有外部服务 → 不填端点）；链上 Agent 必须自托管并探活。
+  if (!endpoint) {
+    if (form.publishMethod !== 'central') errors.endpoint = i18n.t('studioTypes.listingEndpointRequired')
+  } else if (!/^https:\/\/\S+$/i.test(endpoint)) errors.endpoint = i18n.t('studioTypes.listingEndpointHttps')
   const link = form.listing.paymentLinkUrl.trim()
   if (link && !/^https:\/\/\S+$/i.test(link)) errors.paymentLink = i18n.t('studioTypes.listingPaymentLinkHttps')
   return errors
