@@ -1,5 +1,6 @@
-import { createConfig, http } from 'wagmi'
+import { createConfig, createStorage, http } from 'wagmi'
 import { injected, metaMask, walletConnect, coinbaseWallet, safe } from 'wagmi/connectors'
+import { ssrCookieStorage } from '@/lib/wagmi/storage'
 import { EXPLORER_URL_BY_CHAIN } from '@/lib/contract-addresses'
 
 // 全链路统一取值：env 可覆盖，fallback 为生产默认值（链配置唯一来源）。
@@ -88,6 +89,12 @@ export const supportedChains = [bscChain, ethereumChain, baseChain] as const
 export const DEFAULT_CHAIN = bscChain
 
 export const config = createConfig({
+  // SSR 模式：首屏状态由根布局从 cookie 读出后经 `initialState` 注入（见 app/layout.tsx），
+  // 服务端与客户端渲染同一份「链 + 连接态」，避免 Hydrate 在 render 阶段回填
+  // localStorage 造成的 React #425 / #418 / #423。持久化仍以 localStorage 为准，
+  // cookie 只是给服务端看的镜像（见 lib/wagmi/storage.ts）。
+  ssr: true,
+  storage: createStorage({ storage: ssrCookieStorage }),
   chains: [bscChain, ethereumChain, baseChain],
   connectors: [
     metaMask(),

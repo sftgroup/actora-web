@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
 import './globals.css'
 import { CustomWagmiProvider } from '@/components/providers/WagmiProvider'
 import { I18nProvider } from '@/components/providers/I18nProvider'
@@ -40,12 +41,15 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  // 读 cookie 会把路由转为动态渲染：服务端必须拿到上一份钱包状态，才能让首屏
+  // HTML 与客户端一致（否则回访用户会命中 React #425 / #418 / #423）。
+  const cookie = headers().get('cookie')
   return (
     <html lang="en" className="dark">
       <body className="font-sans antialiased">
         <PwaRegister />
         <I18nProvider>
-          <CustomWagmiProvider>
+          <CustomWagmiProvider cookie={cookie}>
             <ErrorBoundary>
               {children}
             </ErrorBoundary>
