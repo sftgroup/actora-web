@@ -22,6 +22,11 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
 export function middleware(request: NextRequest) {
+  // `/b` 已并入 `/user/billing`（2026-10-31 删除 business 面板）；老书签/外链用 302 兜底。
+  if (request.nextUrl.pathname === '/b' || request.nextUrl.pathname === '/b/') {
+    return NextResponse.redirect(new URL('/user/billing', request.url), 302)
+  }
+
   if (request.headers.get('next-action')) {
     return new NextResponse('Server Actions are not used by this application.', {
       status: 400,
