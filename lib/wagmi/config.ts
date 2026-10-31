@@ -88,11 +88,6 @@ export const supportedChains = [bscChain, ethereumChain, baseChain] as const
 export const DEFAULT_CHAIN = bscChain
 
 export const config = createConfig({
-  // SSR 模式：服务端与客户端首屏都渲染「未连接 + 默认链」，
-  // 持久化的连接/链状态改在 hydration 完成后（effect）恢复。
-  // 不开启时 wagmi 会在 render 阶段同步回填 localStorage 里的 chainId，
-  // 客户端首屏即与静态 HTML 不一致（React #425/#418/#423 水合报错）。
-  ssr: true,
   chains: [bscChain, ethereumChain, baseChain],
   connectors: [
     metaMask(),
