@@ -187,7 +187,9 @@ export default function AgentDetailPage() {
             </div>
             <div className="flex flex-col gap-2 sm:self-start flex-shrink-0">
               {subCta}
-              <Link href={chatHref} className="btn-secondary text-sm px-6 py-2.5 flex items-center gap-2"><Zap className="w-4 h-4" /> {t('agentDetail.tryDemo')}</Link>
+              {/* 未订阅时也会打开对话页，由 SubscriptionGuard 给出订阅门槛，
+                  因此文案用「打开对话」而不是「试用」——后者暗示无需订阅即可使用。 */}
+              <Link href={chatHref} className="btn-secondary text-sm px-6 py-2.5 flex items-center gap-2"><Zap className="w-4 h-4" /> {t('agentDetail.openChat')}</Link>
             </div>
           </div>
         </div>

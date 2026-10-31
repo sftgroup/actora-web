@@ -13,6 +13,9 @@ import { PUBLIC_CHAINS, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 
 // 链过滤/显示名：过滤项只列市场链（PUBLIC_CHAINS）；
 // 显示名走 i18n，键与链 key 一一对应（三语键结构一致）。
+// 中心化 Agent（负 ID）不属于任何公开链，但同样在市场分发，因此单列一个筛选项。
+const CENTRAL_CHAIN = 'central'
+
 const CHAIN_LABEL_KEYS: Record<string, string> = {
   bsc: 'marketplace.chainBsc',
   ethereum: 'marketplace.chainEthereum',
@@ -144,9 +147,9 @@ export default function MarketplacePage() {
             )}
           </div>
 
-          {/* 链过滤（全部 + PUBLIC_CHAINS） */}
+          {/* 链过滤（全部 + PUBLIC_CHAINS + 中心化） */}
           <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/5 rounded-2xl">
-            {(['all', ...PUBLIC_CHAINS] as const).map(c => (
+            {(['all', ...PUBLIC_CHAINS, CENTRAL_CHAIN] as const).map(c => (
               <button
                 key={c}
                 onClick={() => { setChainFilter(c); setCurrentPage(1) }}
@@ -154,7 +157,7 @@ export default function MarketplacePage() {
                   chainFilter === c ? 'bg-accent-purple/20 text-accent-purple font-medium' : 'text-text-muted hover:text-text-secondary'
                 }`}
               >
-                {c === 'all' ? t('marketplace.allChains') : t(CHAIN_LABEL_KEYS[c] ?? c)}
+                {c === 'all' ? t('marketplace.allChains') : t(CHAIN_LABEL_KEYS[c] ?? 'marketplace.central')}
               </button>
             ))}
           </div>
