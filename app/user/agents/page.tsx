@@ -5,6 +5,7 @@
 //   · 护照（描述来源 / 端点 / 探活 / 声誉三态）       —— 064 / 066 / 071
 //   · 最近调用回执（公开可回查）                      —— 065
 //   · 收款地址（置空 = 撤回收款意图）                 —— 062 / 072
+//   · 定价（按次单价即 402 实际报价）                 —— agentPricing
 //   · Webhook 订阅（回执与端点状态事件）              —— 065 / 070
 //
 // 只做读 + 管理，不涉及资金；写操作由网关按 owner 校验，非 owner 会被 403。
@@ -14,11 +15,12 @@
 import { useState } from 'react'
 import { useAccount } from 'wagmi'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Loader2, Search, ShieldCheck, Wallet } from 'lucide-react'
+import { AlertCircle, Loader2, Search, ShieldCheck, Tag, Wallet } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AgentPassport, AgentReceiptsCard } from '@/components/agent/AgentPassport'
 import { AgentPayoutCard } from '@/components/agent/AgentPayoutCard'
 import { AgentPublishCard } from '@/components/agent/AgentPublishCard'
+import { AgentPricingCard } from '@/components/agent/AgentPricingCard'
 import { AgentWebhooksCard } from '@/components/agent/AgentWebhooksCard'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
@@ -145,6 +147,18 @@ export default function AgentConsolePage() {
                 <AgentPayoutCard chain={loaded.chain} agentId={loaded.agentId} accessToken={accessToken} />
               </section>
             </div>
+
+            <section className="glass-card p-6 space-y-4">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Tag className="w-4 h-4 text-accent-purple" /> {t('agentPricing.title')}
+              </h2>
+              <p className="text-xs text-text-muted">{t('agentPricing.subtitle')}</p>
+              <AgentPricingCard
+                chain={loaded.chain}
+                agentId={loaded.agentId}
+                accessToken={accessToken}
+              />
+            </section>
 
             <AgentPublishCard chain={loaded.chain} agentId={loaded.agentId} />
 

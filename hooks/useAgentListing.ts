@@ -92,6 +92,7 @@ export interface UseAgentListingReturn {
   probeResult: unknown
   refetch: () => Promise<AgentListing | null>
   submit: (input: AgentListingInput) => Promise<AgentListing>
+  savePricing: (input: { pricingType: ListingPricingType | ''; priceWei: string }) => Promise<AgentListing>
   delist: () => Promise<void>
   probe: (force?: boolean) => Promise<AgentListing>
   clearError: () => void
@@ -198,6 +199,53 @@ export function useAgentListing(
     }
   }, [agentId, chain, accessToken, requireAuth])
 
+  /**
+   * 只改定价意图（不动端点、不触发探活）。按次价是网关 402 的实际报价来源，
+   * 因此后端要求 `per_call` 必须带 > 0 的 priceWei。
+   */
+  const savePricing = useCallback(
+    async (input: { pricingType: ListingPricingType | ''; priceWei: string }): Promise<AgentListing> => {
+      setError(null)
+      setRetryAfter(null)
+      if (agentId === null) {
+        setError('INVALID_AGENT_ID')
+        throw new AgentListingError('INVALID_AGENT_ID', 400)
+      }
+      try {
+        requireAuth()
+      } catch (err) {
+        setError((err as Error).message)
+        throw err
+      }
+
+      setIsSubmitting(true)
+      try {
+        const res = await gatewayFetchAuthed(`/api/v1/agent-listings/${chain}/${agentId}/pricing`, {
+          method: 'PUT',
+          token: accessToken,
+          body: {
+            pricingType: input.pricingType || null,
+            priceWei: input.priceWei || null,
+          },
+        })
+        const body = await res.json().catch(() => ({}))
+        if (!res.ok) throw errorFromBody(body, res.status)
+        const saved = ((body as { listing?: AgentListing }).listing ?? body) as AgentListing
+        setListing(saved)
+        setRetryAfter(saved.retry_after ?? null)
+        return saved
+      } catch (err) {
+        const e = err instanceof AgentListingError ? err : new AgentListingError('NETWORK', 0)
+        setError(e.code)
+        setRetryAfter(e.retryAfter)
+        throw e
+      } finally {
+        setIsSubmitting(false)
+      }
+    },
+    [agentId, chain, accessToken, requireAuth],
+  )
+
   const delist = useCallback(async (): Promise<void> => {
     setError(null)
     if (agentId === null) {
@@ -285,6 +333,7 @@ export function useAgentListing(
     probeResult,
     refetch,
     submit,
+    savePricing,
     delist,
     probe,
     clearError,
