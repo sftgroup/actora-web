@@ -37,6 +37,10 @@ type TaskStatus = {
   payment_amount_wei?: string
   payment_pay_to?: string
   payment_target_agent_id?: number
+  /** 082：按次结算代币（USDC 合约地址）；NULL = 历史原生币任务。 */
+  payment_token?: string | null
+  /** 082：按次权威单价（美元美分），优先用于展示。 */
+  payment_price_usd_cents?: number | null
   /** AItrader REQ-2：挂起时可用的付款选项（由 5s 轮询的 task-result 返回）。 */
   payment_pay_options?: { prepay: boolean; sessionKey: boolean }
 }
@@ -172,6 +176,13 @@ export function OnchainApprovalModal({ approval, gatewayUrl, accessToken, onClos
   }, [taskId, gatewayUrl, applyStatus])
 
   const requiredWei = BigInt(gwStatus?.payment_amount_wei || '0')
+  // 082：按次固定 USDC 结算 —— 优先展示美元单价；缺单价时按 USDC 6 位换算；
+  // 仅历史原生币任务（无 payment_token）回落 BNB 展示。
+  const amountDueText = typeof gwStatus?.payment_price_usd_cents === 'number' && gwStatus.payment_price_usd_cents > 0
+    ? `$${(gwStatus.payment_price_usd_cents / 100).toFixed(2)} USDC`
+    : gwStatus?.payment_token
+      ? `${(Number(gwStatus.payment_amount_wei || '0') / 1e6).toFixed(2)} USDC`
+      : `${formatOxa(String(requiredWei))} BNB`
 
   const resumeTask = useCallback(async () => {
     setPayBusy(true); setPayError(null)
@@ -261,7 +272,7 @@ export function OnchainApprovalModal({ approval, gatewayUrl, accessToken, onClos
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-lg bg-black/30 p-2">
                     <div className="text-text-muted">{t('onchainApprovalModal.amountDue')}</div>
-                    <div className="font-mono text-yellow-300 mt-0.5">{formatOxa(String(requiredWei))} BNB</div>
+                    <div className="font-mono text-yellow-300 mt-0.5">{amountDueText}</div>
                   </div>
                   <div className="rounded-lg bg-black/30 p-2">
                     <div className="text-text-muted">{t('onchainApprovalModal.payToWallet')}</div>
@@ -283,6 +294,9 @@ export function OnchainApprovalModal({ approval, gatewayUrl, accessToken, onClos
                     taskId={taskId ?? 0}
                     payTo={String(gwStatus.payment_pay_to ?? '')}
                     priceWei={String(gwStatus.payment_amount_wei ?? '0')}
+                    token={gwStatus.payment_token ?? undefined}
+                    tokenDecimals={6}
+                    priceUsdCents={gwStatus.payment_price_usd_cents ?? undefined}
                     userAddress={address as `0x${string}` | undefined}
                     accessToken={accessToken}
                     onAuthorized={() => applyStatus({ status: 1 })}

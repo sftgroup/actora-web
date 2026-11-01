@@ -40,6 +40,9 @@ export interface AgentListing {
   protocol: ListingProtocol
   tags: string[]
   pricing_type: ListingPricingType | null
+  /** 按次单价（美元美分，权威值）；null = 不开放按次调用。 */
+  price_usd_cents: number | null
+  /** 历史字段（082 起不参与计费），保留兼容旧响应。 */
   price_wei: string | null
   /** 开发者自备法币收款链接（平台只展示跳转，不代收） */
   payment_link_url: string | null
@@ -58,7 +61,8 @@ export interface AgentListingInput {
   tags: string[]
   visibility: ListingVisibility
   pricingType: ListingPricingType | ''
-  priceWei: string
+  /** 按次单价（美元美分）；按次必须有值。 */
+  priceUsdCents: number | null
   paymentLinkUrl: string
 }
 
@@ -92,7 +96,7 @@ export interface UseAgentListingReturn {
   probeResult: unknown
   refetch: () => Promise<AgentListing | null>
   submit: (input: AgentListingInput) => Promise<AgentListing>
-  savePricing: (input: { pricingType: ListingPricingType | ''; priceWei: string }) => Promise<AgentListing>
+  savePricing: (input: { pricingType: ListingPricingType | ''; priceUsdCents: number | null }) => Promise<AgentListing>
   delist: () => Promise<void>
   probe: (force?: boolean) => Promise<AgentListing>
   clearError: () => void
@@ -177,7 +181,7 @@ export function useAgentListing(
           tags: input.tags,
           visibility: input.visibility,
           pricingType: input.pricingType || null,
-          priceWei: input.priceWei || null,
+          priceUsdCents: input.priceUsdCents ?? null,
           paymentLinkUrl: input.paymentLinkUrl.trim() || null,
         },
       })
@@ -200,11 +204,11 @@ export function useAgentListing(
   }, [agentId, chain, accessToken, requireAuth])
 
   /**
-   * 只改定价意图（不动端点、不触发探活）。按次价是网关 402 的实际报价来源，
-   * 因此后端要求 `per_call` 必须带 > 0 的 priceWei。
+   * 只改定价意图（不动端点、不触发探活）。按次价（美元美分）是网关 402 的
+   * 实际报价来源，因此后端要求 `per_call` 必须带 > 0 的 priceUsdCents。
    */
   const savePricing = useCallback(
-    async (input: { pricingType: ListingPricingType | ''; priceWei: string }): Promise<AgentListing> => {
+    async (input: { pricingType: ListingPricingType | ''; priceUsdCents: number | null }): Promise<AgentListing> => {
       setError(null)
       setRetryAfter(null)
       if (agentId === null) {
@@ -225,7 +229,7 @@ export function useAgentListing(
           token: accessToken,
           body: {
             pricingType: input.pricingType || null,
-            priceWei: input.priceWei || null,
+            priceUsdCents: input.priceUsdCents ?? null,
           },
         })
         const body = await res.json().catch(() => ({}))

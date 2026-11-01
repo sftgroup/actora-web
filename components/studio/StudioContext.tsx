@@ -455,13 +455,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    // 082：按次价以美元美分为权威值（结算固定 USDC），不再换算原生币 wei。
+    const priceUsdCents = form.price ? Math.round(Number(form.price) * 100) : null
     const payload = {
       endpoint: form.listing.endpoint.trim(),
       protocol: form.listing.protocol,
       tags: form.tags,
       visibility: form.listing.visibility,
       pricingType: form.pricingType === 'subscription' ? 'subscription' : 'per_call',
-      priceWei: form.price ? BigInt(Math.floor(Number(form.price) * 1e18)).toString() : null,
+      priceUsdCents: priceUsdCents && priceUsdCents > 0 ? priceUsdCents : null,
       paymentLinkUrl: form.listing.paymentLinkUrl.trim() || null,
     }
     const putListing = () => gatewayFetchAuthed(

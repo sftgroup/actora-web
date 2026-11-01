@@ -28,15 +28,16 @@ const CHAIN_LABEL_KEYS: Record<string, string> = {
  * 「Pay-per-use」+「Free」并存的矛盾（此前徽标默认按次、页脚按金额有无判免费）。
  * 没有上架记录 → 不显示徽标，页脚显示「—」：未定价不等于免费。
  */
-function cardPricing(agent: { chain: string; metadata?: { pricing?: { type: string; amount: string } } }) {
+function cardPricing(agent: { chain: string; metadata?: { pricing?: { type: string; amount: string; currency?: string; usdCents?: number } } }) {
   const pricing = agent.metadata?.pricing
   if (!pricing) return { type: null as string | null, amount: null as string | null }
-  return {
-    type: pricing.type,
-    amount: pricing.amount
+  // 082：按次价以美元美分为权威值，结算资产固定 USDC（不再按原生币 18 位换算）。
+  const amount = typeof pricing.usdCents === 'number' && pricing.usdCents > 0
+    ? `$${(pricing.usdCents / 100).toFixed(2)} USDC`
+    : pricing.amount
       ? `${formatUnits(BigInt(pricing.amount), 18)} ${NATIVE_SYMBOL[agent.chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
-      : null,
-  }
+      : null
+  return { type: pricing.type, amount }
 }
 
 export default function MarketplacePage() {

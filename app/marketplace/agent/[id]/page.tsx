@@ -149,6 +149,13 @@ export default function AgentDetailPage() {
   const meta = (agentDetail.metadata || {}) as any
   const tags = (meta.tags || []) as string[]
   const price = meta.pricing
+  // 082：按次价 = 美元美分（结算固定 USDC）；旧 metadata 只有 amount，按原生币展示。
+  const priceText = typeof price?.usdCents === 'number' && price.usdCents > 0
+    ? `$${(price.usdCents / 100).toFixed(2)} USDC`
+    : price?.amount
+      ? `${price.amount} ${price.currency || NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
+      : null
+  const pricePeriod = price?.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')
   const skills = (meta.skills || []) as any[]
   // 079 口径收敛：对外主口径是护照「观测三态」；旧 reputation-lens 综合分降级为
   // 「链上评分」区块（头像下方仅在 hover 提示口径，颜色弱化为次要信息）。
@@ -188,7 +195,7 @@ export default function AgentDetailPage() {
                   <span className="text-text-muted">{t('passport.successRate')} {(repSuccessRate * 100).toFixed(0)}%</span>
                 )}
                 <span className="flex items-center gap-1 text-text-muted" title={t('reputation.legacyNote')}><Star className="w-3.5 h-3.5" /> {rating} ({count} {t('agentDetail.reviews')})</span>
-                {price && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{price.amount} {price.currency || NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}{price.type === 'subscription' ? t('agentDetail.perMonth') : t('agentDetail.perUse')}</span>}
+                {priceText && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{priceText}{pricePeriod}</span>}
                 {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
                 {publicChainLabel && <span className="px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400">{publicChainLabel}</span>}
                 {tags.slice(0, 5).map((t: string) => <span key={t} className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t}</span>)}

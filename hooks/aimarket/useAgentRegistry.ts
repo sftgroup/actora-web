@@ -80,7 +80,7 @@ export interface AgentInfo {
   /** 066：声誉三态。 */
   reputation?: AgentReputationBucket | null
   // compatibility
-  metadata?: { name: string; description: string; tags: string[]; category?: string; capabilities: string[]; pricing?: { type: string; amount: string; currency?: string } }
+  metadata?: { name: string; description: string; tags: string[]; category?: string; capabilities: string[]; pricing?: { type: string; amount: string; currency?: string; usdCents?: number } }
   isLoaded: boolean
   hasError: boolean
   status: 'success' | 'no-metadata' | 'metadata-failed' | 'error'
@@ -155,10 +155,13 @@ export function mapReputationBucket(raw: any): AgentReputationBucket | null {
 
 export function mapAgent(row: any): AgentInfo {
   const plans: AgentPlan[] = Array.isArray(row.subscriptionPlans) ? row.subscriptionPlans : []
-  // 价格语义（088）：来自上架记录（pricing_type / price_wei）。没有上架记录时保持
-  // undefined —— 卡片不得凭空写「按次 / Free」，前者是默认值、后者把「未定价」说成免费。
+  // 价格语义（088 / 082）：来自上架记录（pricing_type / price_usd_cents）。没有上架
+  // 记录时保持 undefined —— 卡片不得凭空写「按次 / Free」，前者是默认值、后者把
+  // 「未定价」说成免费。按次价的权威值是美元美分（结算固定 USDC）。
   const pricingType = row.pricing_type ?? null
-  const priceWei = row.price_wei ?? null
+  const priceUsdCents = typeof row.price_usd_cents === 'number' && row.price_usd_cents > 0
+    ? Number(row.price_usd_cents)
+    : null
   return {
     id: row.id,
     chain: row.chain || 'bsc',
@@ -184,10 +187,11 @@ export function mapAgent(row: any): AgentInfo {
       tags: row.tags || [],
       category: row.category || undefined,
       capabilities: row.capabilities || [],
-      pricing: pricingType || priceWei !== null
+      pricing: pricingType || priceUsdCents !== null
         ? {
             type: String(pricingType ?? 'per_call'),
-            amount: priceWei === null ? '' : String(priceWei),
+            amount: '',
+            ...(priceUsdCents !== null ? { usdCents: priceUsdCents, currency: 'USDC' } : {}),
           }
         : undefined,
     },

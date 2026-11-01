@@ -25,23 +25,50 @@ interface Props {
   gatewayUrl: string
   taskId: number
   payTo: string
+  /** 单次按次价（代币最小单位；082 起为 USDC 6 位）。 */
   priceWei: string
+  /** 402 指定的结算代币（ERC-20 合约地址，082：USDC）。 */
+  token?: string
+  tokenDecimals?: number
+  /** 权威单价（美元美分），优先用于展示。 */
+  priceUsdCents?: number
   userAddress?: `0x${string}`
   /** 网关 JWT —— spend-policy/session 端点需要鉴权。 */
   accessToken?: string | null
   onAuthorized: () => void
 }
 
-export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, userAddress, accessToken, onAuthorized }: Props) {
+export function SessionKeyAuthorizeCard({
+  gatewayUrl,
+  taskId,
+  payTo,
+  priceWei,
+  token,
+  tokenDecimals,
+  priceUsdCents,
+  userAddress,
+  accessToken,
+  onAuthorized,
+}: Props) {
   const { t } = useTranslation()
   const { info, status, busy, signing, step, error, walletClient, authorize, setStep, setError, setBusy } =
-    useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToken, payTo, priceWei })
+    useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToken, payTo, priceWei, token, tokenDecimals })
 
   const [budget, setBudget] = useState<number>(10)
   const [customBudget, setCustomBudget] = useState<string>('')
   const [sessionAddress, setSessionAddress] = useState<string | null>(null)
+  // 已授权但缺 USDC tokenCap 时，允许展开预算选择器重新授权（082）。
+  const [showPicker, setShowPicker] = useState(false)
   // 仅在 create + fund + retry 全部成功后才视为完成（避免 sessionAddress 一赋值即误显成功）。
   const [done, setDone] = useState(false)
+
+  // 082：USDC 为 6 位精度，不能走 formatOxa（按 18 位换算）；有美元单价时直接用。
+  const tokenUnit = 10 ** (Number.isInteger(tokenDecimals) ? (tokenDecimals as number) : 6)
+  const feeText = typeof priceUsdCents === 'number' && priceUsdCents > 0
+    ? `$${(priceUsdCents / 100).toFixed(2)} USDC`
+    : token
+      ? `${(Number(priceWei || '0') / tokenUnit).toFixed(2)} USDC`
+      : `${formatOxa(priceWei)} BNB`
 
   const retryTask = useCallback(async (): Promise<boolean> => {
     setBusy(true); setError(null); setStep(t('sessionKeyAuthorizeCard.resuming'))
@@ -105,11 +132,27 @@ export function SessionKeyAuthorizeCard({ gatewayUrl, taskId, payTo, priceWei, u
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
             {t('sessionKeyAuthorizeCard.resumeWithAuth')}
           </button>
+          {/* 082：旧 session 只授权过原生币 → 缺 USDC tokenCap，需重新授权。 */}
+          {token && !showPicker && (
+            <button onClick={() => setShowPicker(true)} className="text-[11px] text-accent-cyan hover:underline w-full">
+              {t('sessionKeyAuthorizeCard.addTokenBudget')}
+            </button>
+          )}
+          {token && showPicker && (
+            <div className="space-y-2 pt-1">
+              <SessionKeyBudgetPicker budget={budget} customBudget={customBudget} onBudget={setBudget} onCustom={setCustomBudget} />
+              <button onClick={handleAuthorize} disabled={busy || signing || !walletClient || !userAddress}
+                className="btn-primary text-xs py-2 w-full flex items-center justify-center gap-2 disabled:opacity-50">
+                {(busy || signing) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+                {busy || signing ? (step || t('sessionKeyAuthorizeCard.processing')) : t('sessionKeyAuthorizeCard.authorizeAndFund')}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] text-text-muted flex-wrap">
-            {t('sessionKeyAuthorizeCard.singleFee', { price: formatOxa(priceWei) })}
+            {t('sessionKeyAuthorizeCard.singleFee', { price: feeText })}
             {' · '}{t('sessionKeyAuthorizeCard.budgetHint')}
           </div>
           <SessionKeyBudgetPicker budget={budget} customBudget={customBudget} onBudget={setBudget} onCustom={setCustomBudget} />

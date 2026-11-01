@@ -4,17 +4,17 @@
 // 只改定价意图：调 `PUT /api/v1/agent-listings/:chain/:agentId/pricing`，
 // 不重新探活、不动端点。
 //
-// 语义：`pricing_type='per_call'` 且单价 > 0 时，网关的 402 报价改用该单价
-// （见 gateway/src/services/per-call-price.ts）；否则回退平台全局单价。
+// 语义（082）：`pricing_type='per_call'` 且单价 > 0 时，网关的 402 报价改用该
+// 单价（美元美分）并按该链 USDC 精度折算最小单位；未定价的 Agent 不开放按次
+// 调用（无全局兜底价）。中心化 Agent 同样可定价。
 // ---------------------------------------------------------------------------
 'use client'
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, Loader2, Tag } from 'lucide-react'
-import { formatUnits, parseUnits } from 'viem'
 import { useAgentListing, type ListingPricingType } from '@/hooks/useAgentListing'
-import { NATIVE_SYMBOL, type SubscriptionChainKey } from '@/lib/contract-addresses'
+import type { SubscriptionChainKey } from '@/lib/contract-addresses'
 
 const ERROR_KEYS: Record<string, string> = {
   UNAUTHORIZED: 'agentPricing.errUnauthorized',
@@ -22,10 +22,22 @@ const ERROR_KEYS: Record<string, string> = {
   NOT_CLAIMED: 'agentPricing.errNotClaimed',
   LISTING_NOT_FOUND: 'agentPricing.errNotListed',
   INVALID_AGENT_ID: 'agentPricing.errNotListed',
-  PRICING_UNSUPPORTED: 'agentPricing.errUnsupported',
   INVALID_PRICING: 'agentPricing.errInvalidPrice',
   NETWORK: 'agentPricing.errNetwork',
   INTERNAL: 'agentPricing.errInternal',
+}
+
+/** 美元金额 → 美分整数（拒绝 0 / 超过 2 位小数 / 非数字）。 */
+function dollarsToCents(value: string): number | null {
+  const text = value.trim()
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+  const cents = Math.round(Number(text) * 100)
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : null
+}
+
+function centsToDollars(cents: number | null | undefined): string {
+  if (typeof cents !== 'number' || cents <= 0) return ''
+  return (cents / 100).toFixed(2)
 }
 
 export function AgentPricingCard({
@@ -33,7 +45,7 @@ export function AgentPricingCard({
   agentId,
   accessToken,
 }: {
-  chain: SubscriptionChainKey
+  chain: SubscriptionChainKey | 'central'
   agentId: number | null
   accessToken: string | null
 }) {
@@ -45,35 +57,28 @@ export function AgentPricingCard({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const symbol = NATIVE_SYMBOL[chain] ?? 'BNB'
-  const needsPrice = pricingType === 'per_call' || pricingType === 'subscription'
-  const central = typeof agentId === 'number' && agentId < 0
+  const needsPrice = pricingType === 'per_call'
 
   useEffect(() => {
     setPricingType((listing?.pricing_type ?? '') as ListingPricingType | '')
-    setPrice(listing?.price_wei ? formatUnits(BigInt(listing.price_wei), 18) : '')
-  }, [listing?.pricing_type, listing?.price_wei])
+    setPrice(centsToDollars(listing?.price_usd_cents))
+  }, [listing?.pricing_type, listing?.price_usd_cents])
 
   const handleSave = async () => {
     setError(null)
     setNotice(null)
 
-    let priceWei = ''
-    if (needsPrice && price.trim()) {
-      try {
-        priceWei = parseUnits(price.trim(), 18).toString()
-      } catch {
+    let priceUsdCents: number | null = null
+    if (needsPrice) {
+      priceUsdCents = dollarsToCents(price)
+      if (priceUsdCents === null) {
         setError('INVALID_PRICING')
         return
       }
     }
-    if (pricingType === 'per_call' && (!priceWei || BigInt(priceWei) <= BigInt(0))) {
-      setError('INVALID_PRICING')
-      return
-    }
 
     try {
-      await savePricing({ pricingType, priceWei })
+      await savePricing({ pricingType, priceUsdCents })
       setNotice(t('agentPricing.successSaved'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'INTERNAL')
@@ -81,8 +86,8 @@ export function AgentPricingCard({
   }
 
   const currentPerCall =
-    listing?.pricing_type === 'per_call' && listing.price_wei && BigInt(listing.price_wei) > BigInt(0)
-      ? `${formatUnits(BigInt(listing.price_wei), 18)} ${symbol}`
+    listing?.pricing_type === 'per_call' && typeof listing.price_usd_cents === 'number' && listing.price_usd_cents > 0
+      ? `$${centsToDollars(listing.price_usd_cents)} USDC`
       : null
 
   return (
@@ -98,9 +103,7 @@ export function AgentPricingCard({
         <p className="text-xs text-text-muted">{t('agentPricing.perCallHint')}</p>
       </div>
 
-      {central ? (
-        <p className="text-xs text-yellow-400">{t('agentPricing.centralUnsupported')}</p>
-      ) : !isLoading && !listing ? (
+      {!isLoading && !listing ? (
         <p className="text-xs text-yellow-400">{t('agentPricing.needListing')}</p>
       ) : (
         <>
@@ -123,7 +126,7 @@ export function AgentPricingCard({
             </div>
             {needsPrice && (
               <div className="space-y-2">
-                <label className="text-xs text-text-muted">{t('agentPricing.price', { symbol })}</label>
+                <label className="text-xs text-text-muted">{t('agentPricing.priceUsd')}</label>
                 <input
                   value={price}
                   onChange={(e) => {
@@ -131,7 +134,7 @@ export function AgentPricingCard({
                     setNotice(null)
                   }}
                   inputMode="decimal"
-                  placeholder={t('agentPricing.pricePlaceholder')}
+                  placeholder={t('agentPricing.priceUsdPlaceholder')}
                   className="input w-full font-mono text-xs"
                 />
               </div>

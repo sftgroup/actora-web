@@ -32,6 +32,7 @@ const LISTING = {
   protocol: 'a2a',
   tags: [],
   pricing_type: null,
+  price_usd_cents: null,
   price_wei: null,
   payment_link_url: null,
   visibility: 'public',
@@ -50,25 +51,25 @@ beforeEach(() => {
 })
 
 describe('useAgentListing.savePricing', () => {
-  it('只改价：PUT 定价端点并回填新价格', async () => {
+  it('只改价：PUT 定价端点并回填新价格（美元美分）', async () => {
     fetchAuthedMock.mockResolvedValue(
-      jsonRes({ ok: true, listing: { ...LISTING, pricing_type: 'per_call', price_wei: '5000' } }),
+      jsonRes({ ok: true, listing: { ...LISTING, pricing_type: 'per_call', price_usd_cents: 50 } }),
     )
 
     const { result } = renderHook(() => useAgentListing('bsc', '7', 'token'))
     await waitFor(() => expect(result.current.listing).not.toBeNull())
 
     await act(async () => {
-      await result.current.savePricing({ pricingType: 'per_call', priceWei: '5000' })
+      await result.current.savePricing({ pricingType: 'per_call', priceUsdCents: 50 })
     })
 
     expect(fetchAuthedMock).toHaveBeenCalledWith('/api/v1/agent-listings/bsc/7/pricing', {
       method: 'PUT',
       token: 'token',
-      body: { pricingType: 'per_call', priceWei: '5000' },
+      body: { pricingType: 'per_call', priceUsdCents: 50 },
     })
     expect(result.current.listing?.pricing_type).toBe('per_call')
-    expect(result.current.listing?.price_wei).toBe('5000')
+    expect(result.current.listing?.price_usd_cents).toBe(50)
   })
 
   it('未登录 → 抛 UNAUTHORIZED 且不发请求', async () => {
@@ -77,7 +78,7 @@ describe('useAgentListing.savePricing', () => {
 
     let caught: unknown = null
     await act(async () => {
-      caught = await result.current.savePricing({ pricingType: 'per_call', priceWei: '5000' }).catch((e) => e)
+      caught = await result.current.savePricing({ pricingType: 'per_call', priceUsdCents: 50 }).catch((e) => e)
     })
 
     expect(caught).toBeInstanceOf(AgentListingError)
@@ -85,18 +86,18 @@ describe('useAgentListing.savePricing', () => {
     expect(fetchAuthedMock).not.toHaveBeenCalled()
   })
 
-  it('后端错误码原样抛出（中心化 409 PRICING_UNSUPPORTED）', async () => {
-    fetchAuthedMock.mockResolvedValue(jsonRes({ error: 'PRICING_UNSUPPORTED' }, 409))
+  it('后端错误码原样抛出（INVALID_PRICING 400）', async () => {
+    fetchAuthedMock.mockResolvedValue(jsonRes({ error: 'INVALID_PRICING' }, 400))
 
     const { result } = renderHook(() => useAgentListing('bsc', '7', 'token'))
     await waitFor(() => expect(result.current.listing).not.toBeNull())
 
     let caught: unknown = null
     await act(async () => {
-      caught = await result.current.savePricing({ pricingType: 'per_call', priceWei: '5000' }).catch((e) => e)
+      caught = await result.current.savePricing({ pricingType: 'per_call', priceUsdCents: 50 }).catch((e) => e)
     })
 
-    expect(caught).toMatchObject({ code: 'PRICING_UNSUPPORTED', status: 409 })
-    expect(result.current.error).toBe('PRICING_UNSUPPORTED')
+    expect(caught).toMatchObject({ code: 'INVALID_PRICING', status: 400 })
+    expect(result.current.error).toBe('INVALID_PRICING')
   })
 })

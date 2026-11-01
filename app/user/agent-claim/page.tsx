@@ -190,7 +190,7 @@ export default function AgentClaimPage() {
   const [tags, setTags] = useState('')
   const [visibility, setVisibility] = useState<ListingVisibility>('public')
   const [pricingType, setPricingType] = useState<ListingPricingType | ''>('')
-  const [priceWei, setPriceWei] = useState('')
+  const [priceUsd, setPriceUsd] = useState('')
   const [paymentLinkUrl, setPaymentLinkUrl] = useState('')
 
   useEffect(() => {
@@ -200,7 +200,11 @@ export default function AgentClaimPage() {
     setTags((listing.tags ?? []).join(', '))
     setVisibility(listing.visibility ?? 'public')
     setPricingType(listing.pricing_type ?? '')
-    setPriceWei(listing.price_wei ?? '')
+    setPriceUsd(
+      typeof listing.price_usd_cents === 'number' && listing.price_usd_cents > 0
+        ? (listing.price_usd_cents / 100).toFixed(2)
+        : '',
+    )
     setPaymentLinkUrl(listing.payment_link_url ?? '')
   }, [listing])
 
@@ -235,18 +239,32 @@ export default function AgentClaimPage() {
     }
   }
 
-  const handleSubmitListing = () => run(
-    () => submit({
-      endpoint: endpoint.trim(),
-      protocol,
-      tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
-      visibility,
-      pricingType,
-      priceWei: priceWei.trim(),
-      paymentLinkUrl: paymentLinkUrl.trim(),
-    }),
-    'agentListing.successSaved',
-  )
+  const handleSubmitListing = () => {
+    // 按次价以美元美分为权威值（082）：未填 / 非正数 → 不提交（后端也会拒绝）。
+    let priceUsdCents: number | null = null
+    if (pricingType === 'per_call') {
+      const text = priceUsd.trim()
+      const cents = /^\d+(\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : Number.NaN
+      if (!Number.isSafeInteger(cents) || cents <= 0) {
+        setActionError(t('agentListing.priceUsdInvalid'))
+        return
+      }
+      priceUsdCents = cents
+    }
+
+    void run(
+      () => submit({
+        endpoint: endpoint.trim(),
+        protocol,
+        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        visibility,
+        pricingType,
+        priceUsdCents,
+        paymentLinkUrl: paymentLinkUrl.trim(),
+      }),
+      'agentListing.successSaved',
+    )
+  }
 
   const handleDelist = () => run(delist, 'agentListing.successDelisted')
   const handleProbe = () => run(() => probe(), 'agentListing.successProbed')
@@ -500,16 +518,18 @@ export default function AgentClaimPage() {
                       <option value="free">{t('agentListing.pricing_free')}</option>
                     </select>
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-xs text-text-muted">{t('agentListing.priceWei')}</label>
-                    <input
-                      value={priceWei}
-                      onChange={(e) => setPriceWei(e.target.value)}
-                      inputMode="numeric"
-                      placeholder={t('agentListing.priceWeiPlaceholder')}
-                      className="input w-full font-mono text-xs"
-                    />
-                  </div>
+                  {pricingType === 'per_call' && (
+                    <div className="space-y-2">
+                      <label className="text-xs text-text-muted">{t('agentListing.priceUsd')}</label>
+                      <input
+                        value={priceUsd}
+                        onChange={(e) => setPriceUsd(e.target.value)}
+                        inputMode="decimal"
+                        placeholder={t('agentListing.priceUsdPlaceholder')}
+                        className="input w-full font-mono text-xs"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">

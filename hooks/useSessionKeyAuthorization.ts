@@ -43,11 +43,17 @@ export interface UseSessionKeyAuthorizationOptions {
   accessToken?: string | null
   /** contracts 白名单收款地址；缺省取 /session-key/info 返回的 payTo。 */
   payTo?: string
-  /** 单次任务价（wei），用作 session 的单笔上限。 */
+  /** 单次任务价（代币最小单位；USDC 6 位）。 */
   priceWei?: string
+  /**
+   * 402 指定的结算代币（ERC-20 合约地址）。传入即按 `tokenCaps` 授权
+   * （082：按次固定 USDC），额度 = 预算 × 10^decimals。
+   */
+  token?: string
+  tokenDecimals?: number
 }
 
-export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToken, payTo: payToProp, priceWei }: UseSessionKeyAuthorizationOptions) {
+export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToken, payTo: payToProp, priceWei, token, tokenDecimals }: UseSessionKeyAuthorizationOptions) {
   const { data: walletClient } = useWalletClient()
 
   const [info, setInfo] = useState<SessionKeyInfo | null>(null)
@@ -99,22 +105,46 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToke
     setError(null)
     setBusy(true)
     try {
-      // 预算 → 花费策略：周期上限 = 预算，收款人白名单 = payTo，有效期内不限次数。
-      const budgetWei = BigInt(Math.floor(maxTotal)) * WEI_PER_TOKEN
-      const price = priceWei && /^\d+$/.test(priceWei) ? BigInt(priceWei) : BigInt(0)
-      const perTxWei = price > BigInt(0) && price < budgetWei ? price : budgetWei
       const validUntil = Math.floor(Date.now() / 1000) + SESSION_KEY_VALID_DAYS * 86400
-      const policy = {
-        version: 1,
-        maxPerTxWei: perTxWei.toString(),
-        periodSeconds: SESSION_KEY_VALID_DAYS * 86400,
-        periodLimitWei: budgetWei.toString(),
-        maxCalls: 0,
-        allowedTargets: { [info.chain]: [payTo] },
-        tokenCaps: [],
-        skipWhenSubscribed: true,
-        approvalAboveWei: '0',
-        validUntil,
+      const periodSeconds = SESSION_KEY_VALID_DAYS * 86400
+
+      let policy: Record<string, unknown>
+      if (token) {
+        // 082：ERC-20（USDC）按次 —— 链上硬约束是 tokenCap（targets=[token] +
+        // tokenLimits），收款人在 transfer calldata 里可任意；原生币额度置 0，
+        // 避免同一 session 顺带放开原生币支出。
+        const decimals = Number.isInteger(tokenDecimals) && (tokenDecimals as number) >= 2 ? (tokenDecimals as number) : 6
+        const unit = BigInt(10) ** BigInt(decimals)
+        const budgetUnits = BigInt(Math.floor(maxTotal)) * unit
+        policy = {
+          version: 1,
+          maxPerTxWei: '0',
+          periodSeconds,
+          periodLimitWei: '0',
+          maxCalls: 0,
+          allowedTargets: {},
+          tokenCaps: [{ chain: info.chain, token, periodAmountWei: budgetUnits.toString(), periodSeconds }],
+          skipWhenSubscribed: true,
+          approvalAboveWei: '0',
+          validUntil,
+        }
+      } else {
+        // 预算 → 花费策略：周期上限 = 预算，收款人白名单 = payTo，有效期内不限次数。
+        const budgetWei = BigInt(Math.floor(maxTotal)) * WEI_PER_TOKEN
+        const price = priceWei && /^\d+$/.test(priceWei) ? BigInt(priceWei) : BigInt(0)
+        const perTxWei = price > BigInt(0) && price < budgetWei ? price : budgetWei
+        policy = {
+          version: 1,
+          maxPerTxWei: perTxWei.toString(),
+          periodSeconds,
+          periodLimitWei: budgetWei.toString(),
+          maxCalls: 0,
+          allowedTargets: { [info.chain]: [payTo] },
+          tokenCaps: [],
+          skipWhenSubscribed: true,
+          approvalAboveWei: '0',
+          validUntil,
+        }
       }
 
       // 1. 网关冻结 enable 的 userOp → 返回 owner 待签 digest（此时不产生链上操作）。
@@ -175,7 +205,7 @@ export function useSessionKeyAuthorization({ gatewayUrl, userAddress, accessToke
     } finally {
       setBusy(false)
     }
-  }, [walletClient, info, userAddress, accessToken, payToProp, priceWei, gatewayUrl, authHeaders, refresh])
+  }, [walletClient, info, userAddress, accessToken, payToProp, priceWei, token, tokenDecimals, gatewayUrl, authHeaders, refresh])
 
   /** 两段式撤销：prepare（冻结撤销 op）→ 钱包裸签 digest → 提交上链。 */
   const revoke = useCallback(async (): Promise<boolean> => {
