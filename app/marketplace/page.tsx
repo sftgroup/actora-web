@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Brain, Search, Tag, ArrowRight, Star, X, ChevronDown, Check, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import Link from 'next/link'
-import { PUBLIC_CHAINS, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
+import { formatUnits } from 'viem'
+import { PUBLIC_CHAINS, DEFAULT_CHAIN_KEY, NATIVE_SYMBOL } from '@/lib/contract-addresses'
 
 // 链过滤/显示名：过滤项只列市场链（PUBLIC_CHAINS）；
 // 显示名走 i18n，键与链 key 一一对应（三语键结构一致）。
@@ -20,6 +21,22 @@ const CHAIN_LABEL_KEYS: Record<string, string> = {
   bsc: 'marketplace.chainBsc',
   ethereum: 'marketplace.chainEthereum',
   base: 'marketplace.chainBase',
+}
+
+/**
+ * 卡片价格语义（088）：计费方式与金额**都**来自上架记录，避免出现
+ * 「Pay-per-use」+「Free」并存的矛盾（此前徽标默认按次、页脚按金额有无判免费）。
+ * 没有上架记录 → 不显示徽标，页脚显示「—」：未定价不等于免费。
+ */
+function cardPricing(agent: { chain: string; metadata?: { pricing?: { type: string; amount: string } } }) {
+  const pricing = agent.metadata?.pricing
+  if (!pricing) return { type: null as string | null, amount: null as string | null }
+  return {
+    type: pricing.type,
+    amount: pricing.amount
+      ? `${formatUnits(BigInt(pricing.amount), 18)} ${NATIVE_SYMBOL[agent.chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
+      : null,
+  }
 }
 
 export default function MarketplacePage() {
@@ -203,7 +220,9 @@ export default function MarketplacePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredAgents.map(agent => (
+            {filteredAgents.map(agent => {
+              const pricing = cardPricing(agent)
+              return (
               <Link key={`${agent.chain}-${agent.id}`} href={`/marketplace/agent/${agent.id}?chain=${agent.chain}`}
                 className="glass-card glass-card-hover p-6 group block">
                 <div className="flex items-start justify-between mb-4">
@@ -220,11 +239,13 @@ export default function MarketplacePage() {
                     <span className="text-xs px-2 py-0.5 rounded-full bg-white/8 text-text-secondary">
                       {t(CATEGORY_LABELS[agent.metadata?.category || 'other'] || agent.metadata?.category || 'marketplace.catOther')}
                     </span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${
-                      agent.metadata?.pricing?.type === 'subscription' ? 'bg-accent-cyan/10 text-accent-cyan' : 'bg-accent-purple/10 text-accent-purple'
-                    }`}>
-                      {agent.metadata?.pricing?.type === 'subscription' ? t('common.subscription') : t('common.payPerUse')}
-                    </span>
+                    {pricing.type && (
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${
+                        pricing.type === 'subscription' ? 'bg-accent-cyan/10 text-accent-cyan' : 'bg-accent-purple/10 text-accent-purple'
+                      }`}>
+                        {pricing.type === 'subscription' ? t('common.subscription') : t('common.payPerUse')}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <h3 className="font-semibold mb-1.5 group-hover:text-accent-purple transition-colors truncate">
@@ -241,12 +262,13 @@ export default function MarketplacePage() {
                 <div className="flex items-center justify-between text-xs text-text-muted pt-3 border-t border-white/5">
                   <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-400/70" /> {ratings[agent.id]?.rating ?? '—'}</span>
                   <span className="flex items-center gap-1">
-                    {agent.metadata?.pricing?.amount ? `${agent.metadata.pricing.amount} ETH` : t('common.free')}
+                    {pricing.amount ?? '—'}
                     <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </span>
                 </div>
               </Link>
-            ))}
+              )
+            })}
           </div>
         )}
 

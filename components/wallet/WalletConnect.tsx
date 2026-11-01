@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from 'wagmi'
-import { Wallet, LogOut, ChevronDown, CheckCircle } from 'lucide-react'
+import { Wallet, LogOut, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { supportedChains, DEFAULT_CHAIN } from '@/lib/wagmi/config'
 import { shortAddress } from '@/lib/format'
@@ -53,20 +53,9 @@ export function WalletConnect() {
   if (isConnected && address) {
     return (
       <div className="flex items-center gap-2">
-        <div className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${
-          isCorrectChain
-            ? 'bg-green-500/10 border-green-500/20 text-green-400'
-            : 'bg-yellow-500/10 border-yellow-500/20 text-yellow-400'
-        }`}>
-          {isCorrectChain ? (
-            <span className="flex items-center gap-1">
-              <CheckCircle className="w-3 h-3" />
-              {currentChain?.name}
-            </span>
-          ) : (
-            <span>{isSwitching ? t('common.switching') : `${t('common.wrongNetwork')} (${chainId})`}</span>
-          )}
-        </div>
+        {/* 链名 / 切链只在 NetworkSwitcher 里出现一次，这里不重复渲染
+            （此前两处各渲染 currentChain.name，顶栏会显示两个链名）。
+            错链状态同样由 NetworkSwitcher 承担，本组件只保留地址与断开。 */}
         <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg">
           <Wallet className="w-3.5 h-3.5 text-text-muted" />
           <span className="text-sm font-medium text-text-primary">{shortAddress(address)}</span>

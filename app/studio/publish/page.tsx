@@ -4,6 +4,7 @@
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { Check, Upload, Loader2, AlertCircle, ExternalLink, Store } from 'lucide-react'
 import { useStudio } from '@/components/studio/StudioContext'
 import { getExplorerTxUrl } from '@/lib/contract-addresses'
@@ -23,6 +24,12 @@ export default function PublishPage() {
 
   const centralAgentId = txHash?.startsWith(CENTRAL_TX_PREFIX) ? txHash.slice(CENTRAL_TX_PREFIX.length) : null
   const isOnChainTx = Boolean(txHash && TX_HASH_RE.test(txHash))
+
+  // 草稿守卫：本页是 Review 步骤，依赖前面三步填的表单。直接输入 URL 会拿到
+  // 「字段全为 —、按钮禁用」的空态，因此没有草稿（未填名称且未发布）时回到第 1 步。
+  const hasDraft = Boolean(txHash || form.name.trim())
+  useEffect(() => { if (!hasDraft) router.replace('/studio/basics') }, [hasDraft, router])
+  if (!hasDraft) return null
 
   return (
     <>

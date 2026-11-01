@@ -155,6 +155,10 @@ export function mapReputationBucket(raw: any): AgentReputationBucket | null {
 
 export function mapAgent(row: any): AgentInfo {
   const plans: AgentPlan[] = Array.isArray(row.subscriptionPlans) ? row.subscriptionPlans : []
+  // 价格语义（088）：来自上架记录（pricing_type / price_wei）。没有上架记录时保持
+  // undefined —— 卡片不得凭空写「按次 / Free」，前者是默认值、后者把「未定价」说成免费。
+  const pricingType = row.pricing_type ?? null
+  const priceWei = row.price_wei ?? null
   return {
     id: row.id,
     chain: row.chain || 'bsc',
@@ -180,6 +184,12 @@ export function mapAgent(row: any): AgentInfo {
       tags: row.tags || [],
       category: row.category || undefined,
       capabilities: row.capabilities || [],
+      pricing: pricingType || priceWei !== null
+        ? {
+            type: String(pricingType ?? 'per_call'),
+            amount: priceWei === null ? '' : String(priceWei),
+          }
+        : undefined,
     },
     isLoaded: true,
     hasError: false,
