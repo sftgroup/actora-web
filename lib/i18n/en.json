@@ -285,6 +285,7 @@
     "centralPlan": "Centralized Plan",
     "perMonth": "/mo",
     "perPeriod": "per {{period}}",
+    "chainAmountHint": "On-chain amount {{amount}}",
     "perUse": "/use",
     "period": "Unknown period",
     "periodDay": "Daily",

@@ -285,6 +285,7 @@
     "centralPlan": "中心化计划",
     "perMonth": "/月",
     "perPeriod": "每{{period}}",
+    "chainAmountHint": "链上实收 {{amount}}",
     "perUse": "/次",
     "period": "未知周期",
     "periodDay": "按天",

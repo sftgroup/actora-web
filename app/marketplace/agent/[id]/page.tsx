@@ -407,16 +407,23 @@ export default function AgentDetailPage() {
                 // formatUnits 做 BigInt 精确换算（Number(price)/10^decimals 在 6 位 USDC
                 // 大额时同样会丢精度）。
                 const payMeta = resolvePayTokenMeta(plan.payToken, chain)
-                const priceDisplay = payMeta
+                const chainAmount = payMeta
                   ? `${formatUnits(plan.price, payMeta.decimals)} ${payMeta.symbol}`
                   : `${formatUnits(plan.price, 18)} ${NATIVE_SYMBOL[chain] || NATIVE_SYMBOL[DEFAULT_CHAIN_KEY]}`
+                // 定价基准是美元（081）：计划设了美元价就作为主价格（法币实收该值，
+                // 不随行情漂移），链上实收的 wei 作为副行说明。
+                const usdCents = typeof plan.priceUsdCents === 'number' ? plan.priceUsdCents : null
+                const usdAmount = usdCents === null ? null : `$${(usdCents / 100).toFixed(2)}`
                 return (
                   <div key={planId} className="glass-card glass-card-hover p-6">
                     <div className="flex items-center justify-between mb-2">
                       <h3 className="font-semibold">{plan.name || (isCentral ? t('agentDetail.centralPlan') : t('agentDetail.plan'))}</h3>
                       {isCentral && <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
                     </div>
-                    <div className="text-3xl font-bold mb-1">{priceDisplay}</div>
+                    <div className="text-3xl font-bold mb-1">{usdAmount ?? chainAmount}</div>
+                    {usdAmount && (
+                      <div className="text-[11px] text-text-muted mb-1">{t('agentDetail.chainAmountHint', { amount: chainAmount })}</div>
+                    )}
                     <div className="text-xs text-text-muted mb-4">{t('agentDetail.perPeriod', { period: periodLabel })}</div>
                     <button onClick={() => handleSubscribe(planId)} disabled={hasActiveSub || isLoading || !isConnected}
                       className={`w-full py-2 text-sm rounded-xl transition-colors disabled:opacity-40 ${hasActiveSub ? 'bg-green-400/20 border border-green-400/20 text-green-400' : 'btn-primary'}`}>
