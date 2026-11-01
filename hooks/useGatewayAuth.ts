@@ -111,12 +111,17 @@ export function useGatewayAuth(
   const expiringRef = useRef(false)
   const authInFlightRef = useRef(false)
 
-  const authenticate = useCallback(async (force = false) => {
+  /**
+   * 登录并返回可用的 JWT。
+   * 返回 null 表示当前无法登录（未连接钱包 / 签名失败 / 已有登录在途）。
+   * 调用方可直接 `const token = accessToken ?? await authenticate()` 后发请求。
+   */
+  const authenticate = useCallback(async (force = false): Promise<string | null> => {
     // wagmi 路径需要 walletClient；外部签名器路径需要 signMessage
     if (!gatewayUrl || !signerConnected || !signerAddress || (useExternal ? !signMessage : !walletClient)) {
       setState({ accessToken: null, isLoading: false, error: null, isAuthenticated: false })
       setContext(null)
-      return
+      return null
     }
 
     // Coalesce concurrent authenticate() runs. isConnected/address/walletClient settle in
@@ -125,7 +130,7 @@ export function useGatewayAuth(
     // on the gateway, so the first verify returns 401 and whichever call resolves last wins
     // the state — leaving isAuthenticated=false even though a later verify succeeded.
     // Only the first in-flight attempt runs; later calls during that window are no-ops.
-    if (authInFlightRef.current) return
+    if (authInFlightRef.current) return tokenRef.current
     authInFlightRef.current = true
 
     // 复用已持久化 token（同一钱包地址）：校验通过则直接恢复会话，不再弹签名
@@ -153,7 +158,7 @@ export function useGatewayAuth(
             })
             setState({ accessToken: stored, isLoading: false, error: null, isAuthenticated: true })
             authInFlightRef.current = false
-            return
+            return stored
           }
         } catch {
           /* token 校验失败则走完整签名流程 */
@@ -212,6 +217,7 @@ export function useGatewayAuth(
         usageToday: detail.usage_today || { total_tokens: 0, total_tool_calls: 0 },
       })
       setState({ accessToken: data.access_token, isLoading: false, error: null, isAuthenticated: true })
+      return data.access_token
     } catch (err) {
       setState({
         accessToken: null,
@@ -220,6 +226,7 @@ export function useGatewayAuth(
         isAuthenticated: false,
       })
       setContext(null)
+      return null
     } finally {
       authInFlightRef.current = false
     }

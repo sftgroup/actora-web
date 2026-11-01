@@ -36,6 +36,8 @@ import { SubscriptionPlanCard } from './SubscriptionPlanCard'
 import { SubscriptionPlanModal } from './SubscriptionPlanModal'
 import { ZERO_ADDRESS } from '../hooks/contract-address'
 import { NATIVE_SYMBOL, PUBLIC_CHAINS, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
+import { GATEWAY_URL } from '@/lib/gateway'
+import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 
 /**
  * 链显示名（与市场页链过滤一致，不引入 i18n）。
@@ -78,6 +80,13 @@ export function SubscriptionManager() {
   } = useSubscription()
 
   const { userAgents } = useAgentRegistry(chain)
+
+  // 081：美元定价需要网关 JWT（作者签名登录）。lazy：只在卡片改价时触发签名。
+  const { accessToken, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
+  const getGatewayToken = useCallback(
+    async () => accessToken ?? (await authenticate()),
+    [accessToken, authenticate]
+  )
 
   // 取数函数用 useCallback 稳定引用：getAgentPlans / getAgentSubscriptionStats 在 hook 内已是 useCallback 稳定值，
   // 依赖仅收敛为 selectedAgentId / chain 等原始值，列入 effect 依赖不会因取数 setState 自激循环。
@@ -359,6 +368,8 @@ export function SubscriptionManager() {
                   key={plan.planId.toString()}
                   plan={plan}
                   chain={chain}
+                  agentId={selectedAgentId}
+                  getToken={getGatewayToken}
                 />
               ))}
             </div>
