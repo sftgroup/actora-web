@@ -16,8 +16,7 @@ import { useCentralSubscription } from '@/hooks/useCentralSubscription'
 import { resolvePayTokenMeta, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY } from '@/lib/contract-addresses'
 import { formatUnits } from 'viem'
 import { shortAddress } from '@/lib/format'
-import { SubscriptionPayments } from '@actora/sdk'
-import { GATEWAY_URL, gatewayFetch } from '@/lib/gateway'
+import { gatewayFetch } from '@/lib/gateway'
 import { fetchFiatAvailable } from '@/lib/payment-rails'
 import { useAccount } from 'wagmi'
 import {
@@ -39,11 +38,14 @@ export default function AgentDetailPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   const agentId = Number(params.id)
-  // 多链：?chain=bsc|ethereum|base → 对应链市场 agent。缺省回退默认对外链 BSC。
-  const chain = (searchParams.get('chain') || DEFAULT_CHAIN_KEY) as SubscriptionChain
+  // 多链：?chain=bsc|ethereum|base|central 精确命中。不带 ?chain=（外部直链 / 手改 URL）
+  // 时**不**在前端兜底成默认链 —— 网关会按 central → bsc → ethereum → base 跨链查找
+  // 并在响应里返回实际命中的 chain，这里以响应为准回填，供订阅 / 声誉 / 对话链接使用。
+  const chainParam = searchParams.get('chain') || ''
   const { address, isConnected } = useAccount()
 
-  const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId, chain)
+  const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId, chainParam)
+  const chain = (agentDetail?.chain || chainParam || DEFAULT_CHAIN_KEY) as SubscriptionChain
   const { data: reputationLens } = useAgentReputation(chain, agentId)
   const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(chain, agentId)
   const { getAgentPlans, agentPlans, subscribe, isSubscribing, isConfirming, getUserSubscriptions } = useSubscription()
@@ -91,20 +93,28 @@ export default function AgentDetailPage() {
       const plan = agentPlans.find((p: any) => Number(p.planId) === planId)
       if (!plan) return
       // 法币（卡）轨：与链上 / 中心化无关，走统一支付端点（Stripe Checkout）。
-      // 链上 Agent 由网关按链上计划自动定价；中心化 Agent 由网关按 central_plans 定价。
+      // 定价在网关服务端完成（计划价 → 美分），前端不传金额。
       if (payRail === 'fiat') {
         if (!address) return
         // Stripe 密钥未配置：入口开放但通道未就绪 → 占位提示（见卡片上方的 fiatComingSoon）。
         if (!fiatAvailable) return
         // 链上计划由索引器给出 period（day/week/month/quarter/year）；缺失时按 billingPeriod 枚举回退。
         const period = (plan.period || (plan.billingPeriod != null ? BillingPeriod[plan.billingPeriod] : '').toLowerCase().replace(/ly$/, '') || 'month') as 'day' | 'week' | 'month' | 'year'
-        const payments = new SubscriptionPayments({ gatewayUrl: GATEWAY_URL, chain })
-        const result = await payments.pay({
-          method: 'fiat', subscriber: address, agentId, planId, period,
-          successUrl: window.location.href, cancelUrl: window.location.href,
+        const returnUrl = new URL(window.location.href)
+        const cancelUrl = returnUrl.toString()
+        returnUrl.searchParams.set('fiat', 'success')
+        const res = await gatewayFetch('/api/v1/payments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            method: 'fiat', subscriber: address, agentId, planId, period, chain,
+            currency: 'usd', successUrl: returnUrl.toString(), cancelUrl,
+          }),
         })
-        if (result.method === 'fiat' && result.sessionUrl) window.location.assign(result.sessionUrl)
-        return
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data?.error || `Gateway returned ${res.status}`)
+        if (data?.sessionUrl) { window.location.assign(data.sessionUrl); return }
+        throw new Error(t('agentDetail.subscriptionFailed'))
       }
       if (isCentral) {
         // 中心化 Agent：与链上相同的 x402 付费通道，按中心化计划价格 + 周期订阅。
