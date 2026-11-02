@@ -21,6 +21,7 @@ import {
   normalizePayToken,
 } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
+import { reportChannelAttribution } from '@/lib/channel-attribution'
 
 /** 订阅链 → SubscriptionManager 合约地址（与前端 contract-addresses / 网关对齐） */
 const SM_ADDRESS_BY_CHAIN: Record<SubscriptionChain, `0x${string}`> = {
@@ -98,42 +99,6 @@ export interface UseSubscriptionReturn {
   transactionHash: `0x${string}`|undefined
   isConfirming: boolean; isConfirmed: boolean
   refetchData: () => Promise<void>; resetState: () => void
-}
-
-// ── Channel attribution (docs/payment-architecture.md §6) ─────────────────
-// Referring channel comes from `?ref=CHANNEL_ID` URL param (set when the
-// third-party platform sends the user) or a previously stored value.
-function resolveChannelRef(): string | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const urlRef = new URLSearchParams(window.location.search).get('ref')
-    if (urlRef) {
-      // 落地页带来的 ?ref= 存下来，后续页面跳转（query 丢失）仍能归因。
-      try { window.localStorage.setItem('actora_channel_ref', urlRef) } catch { /* 隐私模式 */ }
-      return urlRef
-    }
-    return window.localStorage.getItem('actora_channel_ref')
-  } catch {
-    return null
-  }
-}
-
-// Report a completed subscription to the Gateway so the channel gets its
-// share. Fire-and-forget: attribution must never block the subscribe flow.
-// 链上订阅与 x402 中心化订阅共用；tenant-plan 无 agentId，不参与归因。
-export async function reportChannelAttribution(opts: { subscriber: string; agentId: number; planId?: number }): Promise<void> {
-  const channelId = resolveChannelRef()
-  if (!channelId) return
-  const base = GATEWAY_URL
-  try {
-    await fetch(`${base}/api/v1/channel/attribute`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subscriber: opts.subscriber, agentId: opts.agentId, planId: opts.planId, channelId }),
-    })
-  } catch {
-    // ignore — attribution is best-effort
-  }
 }
 
 // ── Hook ──────────────────────────────────────────────────────────────────
@@ -264,7 +229,14 @@ export function useSubscription(): UseSubscriptionReturn {
       }
       const result = await mgr.subscribe(planId, isErc20 ? {} : { valueWei: value })
       setTxHash(result.txHash)
-      reportChannelAttribution({ subscriber: result.subscriber, agentId: result.agentId, planId })
+      // 归因带上金额与 txHash：网关据此计算渠道分成并做链上溯源。
+      reportChannelAttribution({
+        subscriber: result.subscriber,
+        agentId: result.agentId,
+        planId,
+        amountPaid: value?.toString(),
+        txHash: result.txHash,
+      })
       return result.txHash
     } catch(e) { setError(e as Error); return undefined }
     finally { setIsSubbing(false) }

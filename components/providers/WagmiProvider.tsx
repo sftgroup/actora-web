@@ -1,9 +1,11 @@
 'use client'
 
+import { useEffect } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { WagmiProvider } from 'wagmi'
 import { config } from '@/lib/wagmi/config'
 import { resolveInitialState } from '@/lib/wagmi/initial-state'
+import { captureChannelRef } from '@/lib/channel-attribution'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +29,8 @@ interface WagmiProviderProps {
 export function CustomWagmiProvider({ children, cookie }: WagmiProviderProps) {
   // 始终给出 initialState —— 无 cookie 时为「未连接 + 默认链」，见 resolveInitialState。
   const initialState = resolveInitialState(cookie)
+  // 落地页的 ?ref= 在首屏即持久化：站内跳转会丢 query，晚了就归因不到。
+  useEffect(() => { captureChannelRef() }, [])
   return (
     <QueryClientProvider client={queryClient}>
       <WagmiProvider config={config} initialState={initialState}>
