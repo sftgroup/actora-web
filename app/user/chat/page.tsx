@@ -15,7 +15,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import {
   Brain, MessageSquare, Loader2, AlertTriangle, ArrowRight,
-  Globe, Lock, RefreshCw, Edit3, Eye, Trash2, X, Zap, CheckCircle2, Users, ChevronDown,
+  Globe, Lock, RefreshCw, Edit3, Eye, Trash2, X, Zap, CheckCircle2, Users, ChevronDown, History,
 } from 'lucide-react'
 
 interface CentralAgent {
@@ -231,9 +231,14 @@ export default function MyChatsPage() {
             </h1>
             <p className="body text-text-secondary mt-1">{t('userChatPage.subtitle')}</p>
           </div>
-          <Link href="/marketplace" className="btn-primary text-sm py-2 whitespace-nowrap">
-            <Brain className="w-4 h-4 shrink-0" /> {t('userChatPage.browseMarketplace')}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/user/chat/history" className="btn-secondary text-sm py-2 whitespace-nowrap">
+              <History className="w-4 h-4 shrink-0" /> {t('userChatHistory.title')}
+            </Link>
+            <Link href="/marketplace" className="btn-primary text-sm py-2 whitespace-nowrap">
+              <Brain className="w-4 h-4 shrink-0" /> {t('userChatPage.browseMarketplace')}
+            </Link>
+          </div>
         </div>
 
         {isLoading ? (
