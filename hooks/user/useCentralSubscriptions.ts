@@ -62,6 +62,27 @@ export function useCentralSubscriptions() {
   }
 }
 
+/**
+ * 发布者自备收款页（provider='publisher' 的续费入口）。
+ * `fiat_subscriptions` 不存链，只能按 Agent ID 形态猜：负 ID 是中心化 Agent，
+ * 正 ID 依次试三条链上市场。只读公开上架记录，未配置则返回 null。
+ */
+export async function fetchPublisherPaymentLink(agentId: number): Promise<string | null> {
+  const chains = agentId < 0 ? ['central'] : ['base', 'bsc', 'ethereum']
+  for (const chain of chains) {
+    try {
+      const res = await fetch(`${GATEWAY_URL}/api/v1/agent-listings/${chain}/${agentId}`)
+      if (!res.ok) continue
+      const data = await res.json()
+      const link = typeof data?.payment_link_url === 'string' ? data.payment_link_url.trim() : ''
+      if (link) return link
+    } catch {
+      // 换下一条链
+    }
+  }
+  return null
+}
+
 /** 取中心化 Agent 的默认（首个启用）订阅计划，供订阅卡片续订使用。 */
 export async function fetchCentralPlan(agentId: number): Promise<{
   planId: number

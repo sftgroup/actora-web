@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAccount } from 'wagmi'
 import { useUserSubscriptions } from '@/hooks/user/useUserSubscriptions'
-import { useCentralSubscriptions, fetchCentralPlan, type CentralSubscription } from '@/hooks/user/useCentralSubscriptions'
+import { useCentralSubscriptions, fetchCentralPlan, fetchPublisherPaymentLink, type CentralSubscription } from '@/hooks/user/useCentralSubscriptions'
 import { useCentralSubscription } from '@/hooks/useCentralSubscription'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { SmartAccountSubscriptionsCard } from '@/components/user/SmartAccountSubscriptionsCard'
@@ -96,11 +96,24 @@ export default function SubscriptionsPage() {
     })
   }, [items, filter, now])
 
-  /** 中心化订阅续订：同一 x402 通道，按计划价格 + 周期周期复付。 */
+  /** 只有 x402（平台记账）与 publisher（发布者收款页）两种链下订阅可续。 */
+  const canRenewCentral = (cs?: CentralSubscription) => !!cs && (cs.provider === 'x402' || cs.provider === 'publisher')
+
+  /**
+   * 链下订阅续订。
+   * - publisher：平台不代收，跳到发布者自备收款页（付款后由其回调落账）。
+   * - x402：同一 x402 通道，按计划价格 + 周期复付。
+   */
   const renewCentral = async (cs: CentralSubscription) => {
     if (renewingId === cs.id) return
     setRenewError(null); setRenewingId(cs.id)
     try {
+      if (cs.provider === 'publisher') {
+        const link = await fetchPublisherPaymentLink(cs.agentId)
+        if (!link) throw new Error(t('userSubscriptions.publisherNoLink'))
+        window.open(link, '_blank', 'noopener,noreferrer')
+        return
+      }
       const plan = await fetchCentralPlan(cs.agentId)
       if (!plan) throw new Error(t('userSubscriptions.noActivePlan'))
       await subscribeX402({ agentId: cs.agentId, planId: plan.planId, priceWei: plan.priceWei, period: plan.period })
@@ -218,7 +231,11 @@ export default function SubscriptionsPage() {
                             )}
                             {item.kind === 'central' && item.central ? (
                               <>
-                                <span className="flex items-center gap-1"><Zap className="w-3 h-3" /> x402 · {centralPeriodLabel(item.central.period)}</span>
+                                <span className="flex items-center gap-1">
+                                  {item.central.provider === 'publisher'
+                                    ? <><ExternalLink className="w-3 h-3" /> {t('userSubscriptions.publisherRail')} · {centralPeriodLabel(item.central.period)}</>
+                                    : <><Zap className="w-3 h-3" /> {item.central.provider} · {centralPeriodLabel(item.central.period)}</>}
+                                </span>
                                 {item.central.amountCents > 0 && (
                                   <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {t('userSubscriptions.paid', { amount: (item.central.amountCents / 100).toFixed(2) })}</span>
                                 )}
@@ -236,15 +253,15 @@ export default function SubscriptionsPage() {
                         <Link href={`/user/chat/${item.agentId}`} className="btn-primary text-xs py-1.5 px-3">
                           <MessageSquare className="w-3.5 h-3.5" /> {t('userSubscriptions.chat')}
                         </Link>
-                        {item.kind === 'central' ? (
+                        {item.kind === 'central' && canRenewCentral(item.central) ? (
                           <button
-                            onClick={() => item.central && renewCentral(item.central)}
-                            disabled={isRenewing || !item.central}
+                            onClick={() => renewCentral(item.central!)}
+                            disabled={isRenewing}
                             className="btn-secondary text-xs py-1.5 px-3 disabled:opacity-40"
                           >
-                            {isRenewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Zap className="w-3.5 h-3.5" /> {t('userSubscriptions.renew')}</>}
+                            {isRenewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <>{item.central!.provider === 'publisher' ? <ExternalLink className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5" />} {t('userSubscriptions.renew')}</>}
                           </button>
-                        ) : (
+                        ) : item.kind === 'central' ? null : (
                           <Link href={`/user/subscriptions/${item.chain?.subscriptionId}`} className="btn-secondary text-xs py-1.5 px-3">
                             <ExternalLink className="w-3.5 h-3.5" /> {t('userSubscriptions.details')}
                           </Link>
@@ -256,7 +273,9 @@ export default function SubscriptionsPage() {
                       <div className="mt-4 p-3 rounded-lg bg-yellow-400/5 border border-yellow-400/10 text-sm text-yellow-400/80 flex items-center justify-between">
                         <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {t('userSubscriptions.expiresIn', { count: daysLeft, date: new Date(item.endMs).toLocaleDateString() })}</span>
                         {item.kind === 'central'
-                          ? <button onClick={() => item.central && renewCentral(item.central)} disabled={isRenewing} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</button>
+                          ? (canRenewCentral(item.central)
+                              ? <button onClick={() => renewCentral(item.central!)} disabled={isRenewing} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</button>
+                              : null)
                           : <Link href={`/user/subscriptions/${item.chain?.subscriptionId}`} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</Link>}
                       </div>
                     )}

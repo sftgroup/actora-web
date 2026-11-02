@@ -1,12 +1,15 @@
 // ---------------------------------------------------------------------------
 // Actora — useTenantPlanPurchase Hook (R19.3 / D11)
 // ---------------------------------------------------------------------------
-// B-end / C-end wallet purchase of a platform subscription tier through the
-// unified payments endpoint:
-//   1. list purchasable plans (GET /tenant/plans → price_wei mirrors engine check)
-//   2. fund the exact amount to the x402 pay-to wallet (walletClient transfer)
-//   3. POST /api/v1/payments { purpose:'tenant-plan', method:'x402', txHash }
-//      → the Gateway verifies the tx then binds plan_id / quota_daily
+// B-end / C-end purchase of a platform subscription tier through the unified
+// payments endpoint, two rails:
+//   x402 — fund the exact amount to the x402 pay-to wallet, then
+//          POST /api/v1/payments { purpose:'tenant-plan', method:'x402', txHash }
+//          → the Gateway verifies the tx then binds plan_id / quota_daily.
+//   fiat — POST /api/v1/payments { purpose:'tenant-plan', method:'fiat' }
+//          → Stripe Checkout Session; we redirect and the webhook binds the plan.
+//          Only the platform's own plans (tenant-plan) use this rail — agent
+//          subscriptions pay on the publisher's own checkout page.
 // ---------------------------------------------------------------------------
 
 'use client'
@@ -56,6 +59,8 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
   const [plans, setPlans] = useState<TenantPlanOption[]>([])
   const [payTo, setPayTo] = useState<string>('')
   const [escrowAddress, setEscrowAddress] = useState<string>('')
+  /** 平台 Stripe 已配置（`rails.fiat.enabled`）时展示银行卡入口。 */
+  const [fiatEnabled, setFiatEnabled] = useState(false)
   // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 bsc。
   const [x402Chain, setX402Chain] = useState<string>('bsc')
   const [purchasing, setPurchasing] = useState(false)
@@ -69,8 +74,9 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
         fetch(`${GATEWAY_URL}/api/v1/payments/info`),
       ])
       const plansData = await plansRes.json() as { plans?: TenantPlanOption[] }
-      const infoData = await infoRes.json() as { x402?: X402Info }
+      const infoData = await infoRes.json() as { x402?: X402Info; rails?: { fiat?: { enabled?: boolean } } }
       setPlans((plansData.plans ?? []).filter((p) => p.price_wei && p.price_wei !== '0'))
+      setFiatEnabled(Boolean(infoData.rails?.fiat?.enabled))
       setPayTo(infoData.x402?.payTo ?? '')
       setEscrowAddress(infoData.x402?.escrowAddress ?? '')
       setX402Chain(infoData.x402?.chain || 'bsc')
@@ -128,5 +134,40 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
     }
   }, [walletClient, payTo, escrowAddress, x402Chain, loadPlans])
 
-  return { plans, payTo, purchasing, error, purchase }
+  /**
+   * Fiat purchase: create a Stripe Checkout Session for the plan, then hand the
+   * browser over to Stripe. The plan is bound by the gateway webhook on
+   * `checkout.session.completed`, so there is nothing to wait for here.
+   * `successUrl` is required by Stripe (hosted checkout) and brings the user back.
+   */
+  const purchaseFiat = useCallback(async (plan: TenantPlanOption, subscriber: Address) => {
+    setPurchasing(true)
+    setError(null)
+    try {
+      const back = typeof window !== 'undefined' ? window.location.href : undefined
+      const res = await gatewayFetchAuthed('/api/v1/payments', {
+        method: 'POST',
+        body: {
+          method: 'fiat',
+          purpose: 'tenant-plan',
+          tenantPlanId: plan.id,
+          subscriber,
+          successUrl: back,
+          cancelUrl: back,
+        },
+      })
+      const data = await res.json() as { error?: string; sessionUrl?: string }
+      if (!res.ok) throw new Error(data.error || 'Purchase failed')
+      if (!data.sessionUrl) throw new Error('Stripe checkout session missing')
+      window.location.assign(data.sessionUrl)
+      return { ok: true as const }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Purchase failed')
+      return { ok: false as const, error: err instanceof Error ? err.message : 'Purchase failed' }
+    } finally {
+      setPurchasing(false)
+    }
+  }, [])
+
+  return { plans, payTo, fiatEnabled, purchasing, error, purchase, purchaseFiat }
 }

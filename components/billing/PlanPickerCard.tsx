@@ -2,9 +2,13 @@
 // Actora — PlanPickerCard (R19.3 / D11)
 // ---------------------------------------------------------------------------
 // Reusable purchase picker for platform subscription tiers. Used by the B-end
-// console (/b) and the C-end Billing page (/user/billing). Funds the exact
-// amount to the x402 pay-to wallet, then verifies + binds via the unified
-// payments endpoint. Stripe (fiat) will be offered here once credentials exist.
+// console (/b) and the C-end Billing page (/user/billing). Two rails, both via
+// the unified payments endpoint:
+//   x402 — fund the exact amount to the x402 pay-to wallet, then verify + bind.
+//   fiat — Stripe Checkout (shown once the gateway reports rails.fiat.enabled);
+//          the webhook binds the plan on checkout.session.completed.
+// Agent subscriptions are NOT sold here: their fiat rail is the publisher's own
+// checkout page (agent_listings.payment_link_url).
 // ---------------------------------------------------------------------------
 'use client'
 
@@ -22,15 +26,18 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
   onPurchased?: () => void
 }) {
   const { t } = useTranslation()
-  const { plans, payTo, purchasing, error, purchase } = useTenantPlanPurchase({ accessToken, walletClient })
+  const { plans, payTo, fiatEnabled, purchasing, error, purchase, purchaseFiat } = useTenantPlanPurchase({ accessToken, walletClient })
   const [selected, setSelected] = useState<TenantPlanOption | null>(null)
   const [done, setDone] = useState<TenantPlanOption | null>(null)
+  const [rail, setRail] = useState<'x402' | 'fiat'>('x402')
+  const byCard = rail === 'fiat' && fiatEnabled
 
   async function handleBuy(plan: TenantPlanOption) {
     setSelected(plan)
-    const result = await purchase(plan, subscriber)
+    // 法币：成功即跳转 Stripe，页面卸载，无需本地成功态。
+    const result = byCard ? await purchaseFiat(plan, subscriber) : await purchase(plan, subscriber)
     setSelected(null)
-    if (result.ok) {
+    if (result.ok && !byCard) {
       setDone(plan)
       onPurchased?.()
     }
@@ -54,7 +61,21 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
         <h3 className="font-semibold flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-accent-purple" /> {t('billing.choosePlan')}
         </h3>
-        {payTo ? (
+        {fiatEnabled ? (
+          <div className="flex gap-1 p-1 rounded-xl bg-white/3 text-[11px]">
+            {(['x402', 'fiat'] as const).map((r) => (
+              <button
+                key={r}
+                onClick={() => setRail(r)}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  rail === r ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                {r === 'fiat' ? t('billing.railCard') : t('billing.railX402')}
+              </button>
+            ))}
+          </div>
+        ) : payTo ? (
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan border border-accent-cyan/20">
             {t('billing.x402Checkout')}
           </span>
@@ -101,7 +122,7 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
       </div>
       {plans.length === 0 && (
         <p className="text-sm text-text-muted text-center py-6">
-          {payTo ? t('billing.noPlans') : t('billing.x402NotEnabled')}
+          {byCard || payTo ? t('billing.noPlans') : t('billing.x402NotEnabled')}
         </p>
       )}
     </div>

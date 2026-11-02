@@ -10,6 +10,7 @@ import { SubscriptionManager, SubscriptionPayments } from '@actora/sdk'
 import { GATEWAY_URL } from '@/lib/gateway'
 import { CHAIN_CONTRACTS, CHAIN_ID_BY_CHAIN, publicChainFromChainId } from '@/lib/contract-addresses'
 import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
+import { reportChannelAttribution } from '@/components/agent/hooks/useSubscription'
 
 const PERIODS = ONCHAIN_PERIODS
 type Period = (typeof PERIODS)[number]
@@ -50,6 +51,8 @@ export function useCentralSubscription() {
       priceWei: input.priceWei,
     })
     if (result.method !== 'x402') throw new Error('Unexpected payment rail result')
+    // 渠道归因（?ref=）：与链上订阅同口径，best-effort 不阻塞支付流程。
+    void reportChannelAttribution({ subscriber: address, agentId: input.agentId, planId: input.planId })
     return { txHash: result.txHash, subscriptionId: result.subscriptionId, creditedWei: result.creditedWei }
   }, [address, chainKey, walletClient, publicClient])
 

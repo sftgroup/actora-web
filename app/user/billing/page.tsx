@@ -1,7 +1,7 @@
 // app/user/billing/page.tsx — C-end Billing (R19.4 / G7 / D6-D7):
 // current platform plan + daily usage progress bar + upgrade purchase entry.
 // Uses the same wallet→Gateway JWT path (intent='user') and the shared
-// PlanPickerCard (x402 rail; Stripe once credentials exist).
+// PlanPickerCard (x402, plus Stripe when the gateway reports rails.fiat.enabled).
 'use client'
 
 import { useTranslation } from 'react-i18next'

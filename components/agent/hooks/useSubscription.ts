@@ -107,16 +107,21 @@ function resolveChannelRef(): string | null {
   if (typeof window === 'undefined') return null
   try {
     const urlRef = new URLSearchParams(window.location.search).get('ref')
-    if (urlRef) return urlRef
+    if (urlRef) {
+      // 落地页带来的 ?ref= 存下来，后续页面跳转（query 丢失）仍能归因。
+      try { window.localStorage.setItem('actora_channel_ref', urlRef) } catch { /* 隐私模式 */ }
+      return urlRef
+    }
     return window.localStorage.getItem('actora_channel_ref')
   } catch {
     return null
   }
 }
 
-// Report a completed chain subscription to the Gateway so the channel gets
-// its share. Fire-and-forget: attribution must never block the subscribe flow.
-async function reportChannelAttribution(opts: { subscriber: string; agentId: number; planId?: number }): Promise<void> {
+// Report a completed subscription to the Gateway so the channel gets its
+// share. Fire-and-forget: attribution must never block the subscribe flow.
+// 链上订阅与 x402 中心化订阅共用；tenant-plan 无 agentId，不参与归因。
+export async function reportChannelAttribution(opts: { subscriber: string; agentId: number; planId?: number }): Promise<void> {
   const channelId = resolveChannelRef()
   if (!channelId) return
   const base = GATEWAY_URL
