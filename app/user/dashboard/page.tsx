@@ -99,7 +99,6 @@ export default function UserDashboard() {
             <p className="body text-text-secondary mt-1">{t('userDashboard.subtitle')}</p>
           </div>
           <div className="flex gap-3">
-            <Link href="/user/earnings" className="btn-secondary text-sm py-2"><TrendingUp className="w-4 h-4" /> {t('userDashboard.earnings')}</Link>
             <Link href="/user/plans" className="btn-secondary text-sm py-2"><CreditCard className="w-4 h-4" /> {t('userDashboard.plans')}</Link>
             <Link href="/user/schedules" className="btn-secondary text-sm py-2"><CalendarClock className="w-4 h-4" /> {t('userDashboard.schedules')}</Link>
             <Link href="/user/settings" className="btn-secondary text-sm py-2"><Settings className="w-4 h-4" /> {t('userDashboard.settings')}</Link>

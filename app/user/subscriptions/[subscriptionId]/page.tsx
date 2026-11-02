@@ -1,5 +1,6 @@
 // app/user/subscriptions/[subscriptionId]/page.tsx — Subscription Detail (Glassmorphism Dark)
-// Multi-rail renewal: chain (wallet) / fiat (Stripe card) / x402 (native-token period payment).
+// Renewal rails: chain (wallet) / x402 (native-token period payment).
+// 法币不走平台代收：Agent 订阅请回详情页使用开发者自备的收款链接。
 'use client'
 
 import { useTranslation } from 'react-i18next'
@@ -20,7 +21,6 @@ import {
 } from '@/lib/contract-addresses'
 import { AutoRenewCard } from '@/components/user/AutoRenewCard'
 import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
-import { fetchFiatAvailable } from '@/lib/payment-rails'
 import {
   useSubscriptionDetail,
   useUserSubscriptions,
@@ -28,7 +28,7 @@ import {
 } from '@/hooks/user/useUserSubscriptions'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 
-type PayMethod = 'chain' | 'fiat' | 'x402'
+type PayMethod = 'chain' | 'x402'
 type Period = 'day' | 'week' | 'month' | 'year'
 const PERIODS: readonly string[] = ONCHAIN_PERIODS
 const resolvePeriod = (p: string): Period => (PERIODS.includes(p) ? (p as Period) : 'month')
@@ -85,15 +85,6 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   // 在该 agent 的计划集合里反查派生。派生失败（计划已下架 / 索引未同步）就置 null，
   // 续费与自动续订入口都不渲染 —— 不能拿 planId=0 去猜。
   const [planId, setPlanId] = useState<number | null>(null)
-  // fiat（Stripe 卡支付）是否已在网关开通：未开通则置灰入口并提示「未开通」，
-  // 不再让用户走到 checkout 才拿到 503（探测失败按未开通处理，见 lib/payment-rails）。
-  const [fiatAvailable, setFiatAvailable] = useState(false)
-
-  useEffect(() => {
-    let alive = true
-    fetchFiatAvailable().then((ok) => { if (alive) setFiatAvailable(ok) })
-    return () => { alive = false }
-  }, [])
 
   useEffect(() => { if (subscriptionId && isConnected) refetch?.() }, [subscriptionId, isConnected, refetch])
 
@@ -164,7 +155,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         return
       }
 
-      // Fiat / x402 rails — the unified SDK payment client (chain OR fiat/x402 access).
+      // x402 rail — the unified SDK payment client (native-token period payment).
       const sm = new SubscriptionManager({
         contractAddress: CHAIN_CONTRACTS[chain].subscriptionManager,
         publicClient,
@@ -178,15 +169,6 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         walletClient,
         chain,
       })
-
-      if (payMethod === 'fiat') {
-        // Stripe 密钥未配置：入口开放但通道未就绪 → 不发起 checkout（否则 503），
-        // 由方法卡片下方的「即将开通」说明兜底（见上方 fiatComingSoon 提示）。
-        if (!fiatAvailable) return
-        const result = await payments.pay({ method: 'fiat', subscriber: address, agentId, planId, period })
-        if (result.method === 'fiat' && result.sessionUrl) window.location.assign(result.sessionUrl)
-        return
-      }
 
       // x402 — native-token period payment, verified by the Gateway.
       const result = await payments.pay({ method: 'x402', subscriber: address, agentId, planId, period })
@@ -233,36 +215,29 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
         {isActive && (
           <div className="mb-5">
             <div className="text-sm font-medium text-text-secondary mb-2">{t('userSubscriptionDetail.renewWith')}</div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {([
                 { id: 'chain', label: t('userSubscriptionDetail.methodWallet'), icon: Wallet, hint: t('userSubscriptionDetail.methodWalletHint') },
-                { id: 'fiat', label: t('userSubscriptionDetail.methodCard'), icon: CreditCard, hint: t('userSubscriptionDetail.methodCardHint') },
                 { id: 'x402', label: 'x402', icon: Zap, hint: t('userSubscriptionDetail.methodX402Hint') },
               ] as const).map(m => {
-                // 法币入口常显可选：Stripe 密钥未配置时也展示入口，只是文案提示
-                // 「即将开通」；点击续费不发起 checkout，直接给出占位说明（见 handleRenew）。
-                const notYetOpen = m.id === 'fiat' && !fiatAvailable
                 const selected = payMethod === m.id
                 return (
                   <button key={m.id} onClick={() => setPayMethod(m.id)}
                     className={`p-3 rounded-xl border text-left transition-colors ${selected ? 'border-accent-purple bg-accent-purple/10' : 'border-white/5 bg-white/3 hover:bg-white/5'}`}>
                     <m.icon className={`w-4 h-4 mb-1.5 ${selected ? 'text-accent-purple' : 'text-text-muted'}`} />
                     <div className="text-sm font-medium">{m.label}</div>
-                    <div className="text-xs text-text-muted mt-0.5">{notYetOpen ? t('userSubscriptionDetail.methodCardComingSoon') : m.hint}</div>
+                    <div className="text-xs text-text-muted mt-0.5">{m.hint}</div>
                   </button>
                 )
               })}
             </div>
-            {payMethod === 'fiat' && !fiatAvailable && (
-              <div className="mt-2 text-xs text-text-secondary">{t('userSubscriptionDetail.fiatComingSoon')}</div>
-            )}
           </div>
         )}
 
         <div className="flex gap-3">
           {isActive && (
             <button onClick={handleRenew} disabled={isProcessing} className="btn-primary text-sm px-6 py-2 disabled:opacity-40">
-              {isProcessing ? t('userSubscriptionDetail.processing') : payMethod === 'chain' ? t('userSubscriptionDetail.renewWallet') : payMethod === 'fiat' ? t('userSubscriptionDetail.renewCard') : t('userSubscriptionDetail.renewX402')}
+              {isProcessing ? t('userSubscriptionDetail.processing') : payMethod === 'chain' ? t('userSubscriptionDetail.renewWallet') : t('userSubscriptionDetail.renewX402')}
             </button>
           )}
           {isActive && (

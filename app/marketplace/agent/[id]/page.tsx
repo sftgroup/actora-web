@@ -17,7 +17,6 @@ import { resolvePayTokenMeta, NATIVE_SYMBOL, DEFAULT_CHAIN_KEY } from '@/lib/con
 import { formatUnits } from 'viem'
 import { shortAddress } from '@/lib/format'
 import { gatewayFetch } from '@/lib/gateway'
-import { fetchFiatAvailable } from '@/lib/payment-rails'
 import { useAccount } from 'wagmi'
 import {
   Brain, Star, Zap, MessageSquare, ExternalLink, ArrowLeft, Sparkles,
@@ -61,11 +60,9 @@ export default function AgentDetailPage() {
   const [subscribingPlanId, setSubscribingPlanId] = useState<number | null>(null)
   const [subscribeError, setSubscribeError] = useState<string | null>(null)
   const [subscribeSuccess, setSubscribeSuccess] = useState(false)
-  // 支付方式：加密货币（链上 / x402）或法币（Stripe 卡，走统一支付端点）。
-  // 法币入口常显可选；Stripe 密钥未配置时仅提示「即将开通」，不发起 checkout。
+  // 支付方式：加密货币（链上 / x402）或法币。
+  // 法币由发布者自备收款链接（079），平台只做跳转、不代收。
   const [payRail, setPayRail] = useState<'crypto' | 'fiat'>('crypto')
-  const [fiatAvailable, setFiatAvailable] = useState(false)
-  useEffect(() => { let alive = true; fetchFiatAvailable().then(ok => { if (alive) setFiatAvailable(ok) }); return () => { alive = false } }, [])
 
   // 开发者自备收款链接（079）：公开读取上架记录；平台只跳转、不代收。
   const [paymentLink, setPaymentLink] = useState<string | null>(null)
@@ -86,36 +83,20 @@ export default function AgentDetailPage() {
   useEffect(() => { if (agentId) { getAgentPlans(agentId, chain); if (address) getUserSubscriptions() } }, [agentId, address, chain, getAgentPlans, getUserSubscriptions])
 
   const handleSubscribe = useCallback(async (planId: number) => {
-    if (!isConnected) return
     if (isSubscribing || isConfirming) return
     setSubscribeError(null); setSubscribeSuccess(false); setSubscribingPlanId(planId)
     try {
       const plan = agentPlans.find((p: any) => Number(p.planId) === planId)
       if (!plan) return
-      // 法币（卡）轨：与链上 / 中心化无关，走统一支付端点（Stripe Checkout）。
-      // 定价在网关服务端完成（计划价 → 美分），前端不传金额。
+      // 法币（卡）轨：不走平台代收。开发者在上架时自备收款链接（079），
+      // 平台只做跳转；没有链接就明确提示，不创建任何 Stripe Checkout。
+      // 法币也不需要连接钱包 —— 付款发生在开发者站点。
       if (payRail === 'fiat') {
-        if (!address) return
-        // Stripe 密钥未配置：入口开放但通道未就绪 → 占位提示（见卡片上方的 fiatComingSoon）。
-        if (!fiatAvailable) return
-        // 链上计划由索引器给出 period（day/week/month/quarter/year）；缺失时按 billingPeriod 枚举回退。
-        const period = (plan.period || (plan.billingPeriod != null ? BillingPeriod[plan.billingPeriod] : '').toLowerCase().replace(/ly$/, '') || 'month') as 'day' | 'week' | 'month' | 'year'
-        const returnUrl = new URL(window.location.href)
-        const cancelUrl = returnUrl.toString()
-        returnUrl.searchParams.set('fiat', 'success')
-        const res = await gatewayFetch('/api/v1/payments', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            method: 'fiat', subscriber: address, agentId, planId, period, chain,
-            currency: 'usd', successUrl: returnUrl.toString(), cancelUrl,
-          }),
-        })
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(data?.error || `Gateway returned ${res.status}`)
-        if (data?.sessionUrl) { window.location.assign(data.sessionUrl); return }
-        throw new Error(t('agentDetail.subscriptionFailed'))
+        if (!paymentLink) throw new Error(t('agentDetail.fiatComingSoon'))
+        window.open(paymentLink, '_blank', 'noopener,noreferrer')
+        return
       }
+      if (!isConnected) return
       if (isCentral) {
         // 中心化 Agent：与链上相同的 x402 付费通道，按中心化计划价格 + 周期订阅。
         await subscribeX402({ agentId, planId, priceWei: plan.price, period: plan.period })
@@ -128,7 +109,7 @@ export default function AgentDetailPage() {
       setTimeout(() => { getAgentPlans(agentId, chain); getUserSubscriptions() }, 2000)
     } catch (e: any) { setSubscribeError(e.message || t('agentDetail.subscriptionFailed')) }
     finally { setTimeout(() => setSubscribingPlanId(null), 2000) }
-  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain, payRail, fiatAvailable, address, t])
+  }, [isConnected, isSubscribing, isConfirming, agentPlans, subscribe, getAgentPlans, getUserSubscriptions, agentId, isCentral, subscribeX402, chain, payRail, paymentLink, t])
 
   // 计划周期展示：链上计划用 billingPeriod 枚举，中心化计划用 period 字符串。
   const planPeriodLabel = (plan: any): string => {
@@ -400,15 +381,18 @@ export default function AgentDetailPage() {
                     </button>
                   ))}
                 </div>
-                {/* Stripe 密钥未配置：入口可见可选，仅提示「即将开通」 */}
-                {payRail === 'fiat' && !fiatAvailable && <span className="text-xs text-text-secondary">{t('agentDetail.fiatComingSoon')}</span>}
+                {/* 法币由开发者自备收款链接：没有链接时提示，不发起任何平台代收 */}
+                {payRail === 'fiat' && !paymentLink && <span className="text-xs text-text-secondary">{t('agentDetail.fiatComingSoon')}</span>}
               </div>
             )}
             <div className="grid md:grid-cols-2 gap-4">
               {agentPlans?.length > 0 ? agentPlans.map((plan: any) => {
                 const planId = Number(plan.planId)
                 const isLoading = (isSubscribing || isConfirming) && planId === subscribingPlanId
-                const label = hasActiveSub ? t('agentDetail.alreadySubscribed') : isLoading ? t('agentDetail.confirming') : !isConnected ? t('agentDetail.connectWallet') : t('agentDetail.subscribe')
+                const canPayFiat = payRail === 'fiat' && Boolean(paymentLink)
+                const label = payRail === 'fiat'
+                  ? (canPayFiat ? t('agentDetail.payViaLink') : t('agentDetail.fiatComingSoon'))
+                  : hasActiveSub ? t('agentDetail.alreadySubscribed') : isLoading ? t('agentDetail.confirming') : !isConnected ? t('agentDetail.connectWallet') : t('agentDetail.subscribe')
                 const periodLabel = planPeriodLabel(plan)
                 // 价格展示：白名单稳定币（USDT/USDC）按其 decimals，原生币按链符号。
                 // formatUnits 做 BigInt 精确换算（Number(price)/10^decimals 在 6 位 USDC
@@ -432,7 +416,7 @@ export default function AgentDetailPage() {
                       <div className="text-[11px] text-text-muted mb-1">{t('agentDetail.chainAmountHint', { amount: chainAmount })}</div>
                     )}
                     <div className="text-xs text-text-muted mb-4">{t('agentDetail.perPeriod', { period: periodLabel })}</div>
-                    <button onClick={() => handleSubscribe(planId)} disabled={hasActiveSub || isLoading || !isConnected}
+                    <button onClick={() => handleSubscribe(planId)} disabled={hasActiveSub || isLoading || (payRail === 'fiat' ? !canPayFiat : !isConnected)}
                       className={`w-full py-2 text-sm rounded-xl transition-colors disabled:opacity-40 ${hasActiveSub ? 'bg-green-400/20 border border-green-400/20 text-green-400' : 'btn-primary'}`}>
                       {isLoading ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}{label}
                     </button>
