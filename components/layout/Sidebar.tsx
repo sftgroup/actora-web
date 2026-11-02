@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import {
   ShoppingBag, BarChart3,
-  Settings, ChevronLeft, ChevronRight, Sparkles, MessageSquare, BookOpen, CreditCard,
+  Settings, ChevronLeft, ChevronRight, Sparkles, MessageSquare, BookOpen, CreditCard, Bot,
 } from 'lucide-react'
 import { WalletStatus } from '@/components/wallet/WalletStatus'
 
@@ -18,6 +18,7 @@ export function Sidebar() {
   const navigation = [
     { name: t('sidebar.marketplace'), href: '/marketplace', icon: ShoppingBag },
     { name: t('sidebar.studio'), href: '/studio', icon: Sparkles, highlight: true },
+    { name: t('sidebar.agent'), href: '/user/agents', icon: Bot },
     { name: t('sidebar.chat'), href: '/user/chat', icon: MessageSquare, description: t('sidebar.chatDesc') },
     { name: t('sidebar.dashboard'), href: '/user/dashboard', icon: BarChart3, description: t('sidebar.dashboardDesc') },
     { name: t('sidebar.docs'), href: '/docs/sdk', icon: BookOpen },
