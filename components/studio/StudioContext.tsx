@@ -465,6 +465,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       pricingType: form.pricingType === 'subscription' ? 'subscription' : 'per_call',
       priceUsdCents: priceUsdCents && priceUsdCents > 0 ? priceUsdCents : null,
       paymentLinkUrl: form.listing.paymentLinkUrl.trim() || null,
+      // 留空 → 不传字段（后端保持原密钥）；填了 → 覆盖。
+      ...(form.listing.paymentWebhookSecret.trim()
+        ? { paymentWebhookSecret: form.listing.paymentWebhookSecret.trim() }
+        : {}),
     }
     const putListing = () => gatewayFetchAuthed(
       `/api/v1/agent-listings/${listingChain}/${publishedAgentId}`,

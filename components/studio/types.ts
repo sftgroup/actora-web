@@ -30,6 +30,8 @@ export type ListingConfig = {
   visibility: 'public' | 'unlisted'
   /** 开发者自备法币收款链接（BYO），平台只展示跳转、不代收。 */
   paymentLinkUrl: string
+  /** 支付回调密钥（16..200 字符）；留空 = 保持已配置的值。 */
+  paymentWebhookSecret: string
 }
 
 export type AgentForm = {
@@ -49,7 +51,7 @@ export function makeEmptyForm(): AgentForm {
     name: '', description: '', prompt: '', tags: [], category: '',
     pricingType: 'subscription', price: '', publishMethod: 'chain', planPeriod: 'month',
     skills: [],
-    listing: { endpoint: '', protocol: 'a2a', visibility: 'public', paymentLinkUrl: '' },
+    listing: { endpoint: '', protocol: 'a2a', visibility: 'public', paymentLinkUrl: '', paymentWebhookSecret: '' },
   }
 }
 
@@ -63,6 +65,10 @@ export const validateListing = (form: AgentForm): Record<string, string> => {
   } else if (!/^https:\/\/\S+$/i.test(endpoint)) errors.endpoint = i18n.t('studioTypes.listingEndpointHttps')
   const link = form.listing.paymentLinkUrl.trim()
   if (link && !/^https:\/\/\S+$/i.test(link)) errors.paymentLink = i18n.t('studioTypes.listingPaymentLinkHttps')
+  const secret = form.listing.paymentWebhookSecret.trim()
+  if (secret && (secret.length < 16 || secret.length > 200)) {
+    errors.paymentWebhookSecret = i18n.t('studioTypes.listingWebhookSecretLength')
+  }
   return errors
 }
 

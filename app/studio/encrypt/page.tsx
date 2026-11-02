@@ -189,6 +189,19 @@ export default function EncryptPage() {
                     className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-xs font-mono focus:outline-none focus:border-accent-purple/40"
                   />
                 </div>
+
+                <div>
+                  <label className="text-xs text-text-muted mb-1 block">{t('agentListing.paymentWebhook')}</label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.listing.paymentWebhookSecret}
+                    onChange={e => setForm({ ...form, listing: { ...form.listing, paymentWebhookSecret: e.target.value } })}
+                    placeholder={t('agentListing.paymentWebhookPlaceholder')}
+                    className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-xs font-mono focus:outline-none focus:border-accent-purple/40"
+                  />
+                  <p className="text-xs text-text-muted mt-1">{t('agentListing.paymentWebhookHint')}</p>
+                </div>
               </>
           </div>
 

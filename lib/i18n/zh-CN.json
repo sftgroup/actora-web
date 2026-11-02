@@ -510,6 +510,7 @@
     "listingEndpointRequired": "上架需要填写对外服务地址",
     "listingEndpointHttps": "对外服务地址必须使用 https://",
     "listingPaymentLinkHttps": "收款链接必须使用 https://",
+    "listingWebhookSecretLength": "回调密钥长度必须在 16–200 字符",
     "promptMinLength": "系统提示词至少需要 10 个字符",
     "promptRequired": "系统提示词不能为空",
     "skillNameRequired": "技能 {{index}} 名称不能为空"
@@ -1516,6 +1517,10 @@
     "paymentLink": "法币收款链接（可选）",
     "paymentLinkPlaceholder": "https://buy.stripe.com/…",
     "paymentLinkHint": "填写您自己的收款页面（如 Stripe Payment Link）。平台仅展示跳转，不代收、不抽成、不校验到账。",
+    "paymentWebhook": "支付回调密钥（可选）",
+    "paymentWebhookPlaceholder": "whsec_…（16–200 字符）",
+    "paymentWebhookConfigured": "已配置",
+    "paymentWebhookHint": "在自己的支付后台把付款成功事件回传到本平台，平台只验签并开通订阅，不代收、不碰钱。留空保持不变。",
     "submit": "提交上架",
     "submitting": "提交 / 探活中…",
     "probe": "重新探活",

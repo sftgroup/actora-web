@@ -510,6 +510,7 @@
     "listingEndpointRequired": "上架需要填寫對外服務位址",
     "listingEndpointHttps": "對外服務位址必須使用 https://",
     "listingPaymentLinkHttps": "收款連結必須使用 https://",
+    "listingWebhookSecretLength": "回呼密鑰長度必須在 16–200 字元",
     "promptMinLength": "系統提示詞至少需要 10 個字元",
     "promptRequired": "系統提示詞不能為空",
     "skillNameRequired": "技能 {{index}} 名稱不能為空"
@@ -1516,6 +1517,10 @@
     "paymentLink": "法幣收款連結（選填）",
     "paymentLinkPlaceholder": "https://buy.stripe.com/…",
     "paymentLinkHint": "填寫您自己的收款頁面（如 Stripe Payment Link）。Actora 僅展示連結：不代收、不抽成、不驗證到帳。",
+    "paymentWebhook": "支付回呼密鑰（選填）",
+    "paymentWebhookPlaceholder": "whsec_…（16–200 字元）",
+    "paymentWebhookConfigured": "已設定",
+    "paymentWebhookHint": "在自己的支付後台把付款成功事件回傳到本平台，平台只驗簽並開通訂閱，不代收、不碰錢。留空則維持原值。",
     "submit": "提交上架",
     "submitting": "提交 / 探活中…",
     "probe": "重新探活",

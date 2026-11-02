@@ -473,7 +473,8 @@
     "pricePositive": "Price must be greater than 0",
     "listingEndpointRequired": "A public endpoint is required to list",
     "listingEndpointHttps": "The endpoint must use https://",
-    "listingPaymentLinkHttps": "The payment link must use https://"
+    "listingPaymentLinkHttps": "The payment link must use https://",
+    "listingWebhookSecretLength": "The webhook secret must be 16–200 characters"
   },
   "docsSdk": {
     "readmeNotFound": "README.md not found",
@@ -1516,6 +1517,10 @@
     "paymentLink": "Fiat checkout link (optional)",
     "paymentLinkPlaceholder": "https://buy.stripe.com/…",
     "paymentLinkHint": "Your own checkout page (e.g. Stripe Payment Link). Actora only displays a link: no custody, no commission, no settlement verification.",
+    "paymentWebhook": "Payment webhook secret (optional)",
+    "paymentWebhookPlaceholder": "whsec_… (16–200 chars)",
+    "paymentWebhookConfigured": "Configured",
+    "paymentWebhookHint": "Send payment events from your own payment provider to this platform; Actora only verifies the signature and activates the subscription — no custody, no funds touched. Leave blank to keep the existing value.",
     "submit": "Submit listing",
     "submitting": "Submitting / probing…",
     "probe": "Probe again",

@@ -192,6 +192,7 @@ export default function AgentClaimPage() {
   const [pricingType, setPricingType] = useState<ListingPricingType | ''>('')
   const [priceUsd, setPriceUsd] = useState('')
   const [paymentLinkUrl, setPaymentLinkUrl] = useState('')
+  const [paymentWebhookSecret, setPaymentWebhookSecret] = useState('')
 
   useEffect(() => {
     if (!listing) return
@@ -206,6 +207,8 @@ export default function AgentClaimPage() {
         : '',
     )
     setPaymentLinkUrl(listing.payment_link_url ?? '')
+    // 密钥永不回传：每次刷新都清空输入框，留空即保持原值。
+    setPaymentWebhookSecret('')
   }, [listing])
 
   const isOwner = useMemo(
@@ -261,6 +264,7 @@ export default function AgentClaimPage() {
         pricingType,
         priceUsdCents,
         paymentLinkUrl: paymentLinkUrl.trim(),
+        paymentWebhookSecret: paymentWebhookSecret.trim(),
       }),
       'agentListing.successSaved',
     )
@@ -541,6 +545,24 @@ export default function AgentClaimPage() {
                     className="input w-full font-mono text-xs"
                   />
                   <p className="text-xs text-text-muted">{t('agentListing.paymentLinkHint')}</p>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs text-text-muted">
+                    {t('agentListing.paymentWebhook')}
+                    {listing?.payment_webhook_configured && (
+                      <span className="ml-2 text-emerald-400">{t('agentListing.paymentWebhookConfigured')}</span>
+                    )}
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={paymentWebhookSecret}
+                    onChange={(e) => setPaymentWebhookSecret(e.target.value)}
+                    placeholder={t('agentListing.paymentWebhookPlaceholder')}
+                    className="input w-full font-mono text-xs"
+                  />
+                  <p className="text-xs text-text-muted">{t('agentListing.paymentWebhookHint')}</p>
                 </div>
 
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-white/5">

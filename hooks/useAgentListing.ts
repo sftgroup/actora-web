@@ -46,6 +46,8 @@ export interface AgentListing {
   price_wei: string | null
   /** 开发者自备法币收款链接（平台只展示跳转，不代收） */
   payment_link_url: string | null
+  /** 是否已配置支付回调密钥；密钥本身永不回传。 */
+  payment_webhook_configured: boolean
   visibility: ListingVisibility
   status: 'live' | 'failed' | 'delisted' | 'platform'
   probe_result: unknown
@@ -64,6 +66,8 @@ export interface AgentListingInput {
   /** 按次单价（美元美分）；按次必须有值。 */
   priceUsdCents: number | null
   paymentLinkUrl: string
+  /** 支付回调密钥；留空 = 保持原值（后端不修改）。 */
+  paymentWebhookSecret?: string
 }
 
 export class AgentListingError extends Error {
@@ -183,6 +187,10 @@ export function useAgentListing(
           pricingType: input.pricingType || null,
           priceUsdCents: input.priceUsdCents ?? null,
           paymentLinkUrl: input.paymentLinkUrl.trim() || null,
+          // 未填 → 不传字段（后端保持原值）；填了 → 覆盖为新密钥。
+          ...(input.paymentWebhookSecret?.trim()
+            ? { paymentWebhookSecret: input.paymentWebhookSecret.trim() }
+            : {}),
         },
       })
       const body = await res.json().catch(() => ({}))
