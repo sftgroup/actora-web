@@ -150,7 +150,9 @@
 .markdown-body blockquote {
   @apply border-l-4 border-accent-cyan/40 pl-4 my-4 italic text-text-secondary;
 }
-.markdown-body table { @apply w-full text-sm mb-4 border-collapse; }
+/* 宽表格在自身容器内横向滚动，避免 intrinsic 宽度溢出卡片压到右侧目录 */
+.markdown-body .table-wrap { @apply mb-4 overflow-x-auto; }
+.markdown-body table { @apply w-full text-sm border-collapse; }
 .markdown-body th {
   @apply py-2 px-3 font-semibold text-text-primary text-left whitespace-nowrap border-b border-border;
 }

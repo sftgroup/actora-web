@@ -35,8 +35,12 @@ export default function SdkDocsPage() {
     return `<h${level} id="${id}">${text}</h${level}>`
   }
 
-  // The README is first-party content, safe to render as trusted HTML
-  const html = marked.parse(content, { renderer }) as string
+  // The README is first-party content, safe to render as trusted HTML.
+  // 表格包一层横向滚动容器：表头含 42 字符地址且 nowrap，intrinsic 宽度会超出
+  // 正文列并压到右侧目录上；交给容器滚动裁剪，避免溢出到 TOC。
+  const html = (marked.parse(content, { renderer }) as string)
+    .replace(/<table>/g, '<div class="table-wrap"><table>')
+    .replace(/<\/table>/g, '</table></div>')
 
   return (
     <AppLayout>
