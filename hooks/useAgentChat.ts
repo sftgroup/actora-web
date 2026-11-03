@@ -264,8 +264,6 @@ export function useAgentChat() {
     })
 
     try {
-      // 已发布的 @actora/sdk@0.24.0 还没有 idempotencyKey 字段（本地 SDK 已加，
-      // 待发版）；网关同时接受 body.refId，先以 refId 透传，运行时等价。
       const stream = client.stream({
         agentId: options.agentId,
         message: userInput,
@@ -273,8 +271,8 @@ export function useAgentChat() {
         contextBudget: options.contextBudget,
         history,
         tenantKeyId: options.tenantKeyId,
-        refId: idempotencyKey,
-      } as Parameters<ConversationClient['stream']>[0], { signal: abort.signal })
+        idempotencyKey,
+      }, { signal: abort.signal })
 
       for await (const event of stream) {
         switch (event.type) {
