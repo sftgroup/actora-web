@@ -229,12 +229,23 @@ export function useSubscription(): UseSubscriptionReturn {
       }
       const result = await mgr.subscribe(planId, isErc20 ? {} : { valueWei: value })
       setTxHash(result.txHash)
-      // 归因带上金额与 txHash：网关据此计算渠道分成并做链上溯源。
+      // 归因带上金额、币种与 txHash：网关据此按币种分别计算渠道分成并做链上溯源。
+      // 精度读不到时 decoder 省略，报表会按代币最小单位展示（不阻塞主流程）。
+      let tokenDecimals: number | undefined
+      if (isErc20) {
+        try {
+          tokenDecimals = Number(await pc.readContract({
+            address: normalizedToken as Address, abi: ERC20_ABI, functionName: 'decimals',
+          }))
+        } catch { /* best-effort */ }
+      }
       reportChannelAttribution({
         subscriber: result.subscriber,
         agentId: result.agentId,
         planId,
         amountPaid: value?.toString(),
+        token: isErc20 ? normalizedToken : undefined,
+        decimals: tokenDecimals,
         txHash: result.txHash,
       })
       return result.txHash

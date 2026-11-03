@@ -32,6 +32,10 @@ export interface ChannelAttribution {
   planId?: number
   /** 实付金额（原生币 wei 或稳定币最小单位）；报表按它算渠道分成。 */
   amountPaid?: string
+  /** 结算币种：ERC-20 合约地址；省略 = 原生币（历史口径）。 */
+  token?: string
+  /** 币种精度（ERC-20 需带上，否则报表只能按最小单位展示）。 */
+  decimals?: number
   /** 链上订阅交易哈希；x402 为转账哈希。用于链上溯源。 */
   txHash?: string
   blockNumber?: number
@@ -52,6 +56,8 @@ export async function reportChannelAttribution(opts: ChannelAttribution): Promis
         planId: opts.planId,
         channelId,
         amountPaid: opts.amountPaid,
+        token: opts.token,
+        decimals: opts.decimals,
         txHash: opts.txHash,
         blockNumber: opts.blockNumber,
         expiresAt: opts.expiresAt,

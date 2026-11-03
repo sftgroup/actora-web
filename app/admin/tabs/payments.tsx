@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, Loader2, Coins, Plus, Eye, Trash2 } from 'lucide-react'
-import { GATEWAY, fmtWei, StatusDot } from './shared'
+import { GATEWAY, fmtWei, fmtUnits, shortToken, StatusDot } from './shared'
 
 export default function PaymentsTab({ headers }: { headers: Record<string, string> }) {
   const { t } = useTranslation()
@@ -192,13 +192,20 @@ function ChannelAdmin({ headers }: { headers: Record<string, string> }) {
                     <span>{t('adminPayments.totalShare')} <span className="text-text-primary">{fmtWei(detail.totalShareWei)}</span></span>
                     <span>{t('adminPayments.outstanding')} <span className="text-text-primary">{fmtWei(detail.outstandingWei)}</span></span>
                     <span>{detail.count} {t('adminPayments.attributionsUnit')}</span>
+                    {/* 分币种：金额精度不同，不能并入上面的原生币合计 */}
+                    {(detail.totalShareByToken ?? []).filter((b: any) => b.token).map((b: any) => (
+                      <span key={b.token} className="font-mono">
+                        {shortToken(b.token)} <span className="text-text-primary">{fmtUnits(b.channelShare, b.decimals)}</span>
+                      </span>
+                    ))}
                   </div>
                   <div className="max-h-40 overflow-y-auto space-y-1">
                     {detail.attributions.map((a: any) => (
                       <div key={a.id} className="flex justify-between text-[11px]">
                         <span className="font-mono text-text-muted">{a.subscriber?.substring(0, 8)}…·{t('adminPayments.agentLabel')} {a.agentId}</span>
                         <span className={a.settled ? 'text-green-400' : 'text-text-muted'}>
-                          {a.settled ? `✓ ${t('adminPayments.settled')}` : t('adminPayments.pending')} · {fmtWei(a.channelShare)}
+                          {a.settled ? `✓ ${t('adminPayments.settled')}` : t('adminPayments.pending')} · {fmtUnits(a.channelShare, a.decimals)}
+                          {a.token ? ` ${shortToken(a.token)}` : ''}
                         </span>
                       </div>
                     ))}
@@ -209,7 +216,7 @@ function ChannelAdmin({ headers }: { headers: Record<string, string> }) {
                       {detail.settlements.map((s: any) => (
                         <div key={s.id} className="flex justify-between text-[11px]">
                           <span className="font-mono text-text-muted">#{s.id} · {s.tx_hash?.substring(0, 16)}…</span>
-                          <span>{fmtWei(s.amount_wei)} · {new Date(s.created_at).toLocaleString()}</span>
+                          <span>{fmtUnits(s.amount_wei, s.decimals)}{s.token ? ` ${shortToken(s.token)}` : ''} · {new Date(s.created_at).toLocaleString()}</span>
                         </div>
                       ))}
                     </div>

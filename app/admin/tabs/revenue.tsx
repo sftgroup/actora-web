@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, Loader2 } from 'lucide-react'
-import { GATEWAY, fmtWei, fmtCents } from './shared'
+import { GATEWAY, fmtWei, fmtCents, fmtUnits, shortToken } from './shared'
 
 export default function RevenueTab({ headers }: { headers: Record<string, string> }) {
   const { t } = useTranslation()
@@ -48,6 +48,11 @@ export default function RevenueTab({ headers }: { headers: Record<string, string
         [t('adminRevenue.attributedVolume'), fmtWei(ch.amount_paid_wei)],
         [t('adminRevenue.channelShareOwed'), fmtWei(ch.channel_share_wei)],
         [t('adminRevenue.settled'), fmtWei(ch.settled_share_wei)],
+        // 分币种分账：ERC-20 金额按各自精度展示，不并入原生币合计
+        ...(ch.by_token ?? []).filter((b: any) => b.token).map((b: any) => [
+          `${shortToken(b.token)} ${t('adminRevenue.channelShareOwed')}`,
+          fmtUnits(b.channelShare, b.decimals),
+        ]),
       ],
     },
     {
