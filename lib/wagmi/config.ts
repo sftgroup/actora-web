@@ -1,5 +1,5 @@
 import { createConfig, createStorage, http } from 'wagmi'
-import { injected, metaMask, walletConnect, coinbaseWallet, safe } from 'wagmi/connectors'
+import { injected, walletConnect, coinbaseWallet, safe } from 'wagmi/connectors'
 import { ssrCookieStorage } from '@/lib/wagmi/storage'
 import { EXPLORER_URL_BY_CHAIN } from '@/lib/contract-addresses'
 
@@ -97,7 +97,11 @@ export const config = createConfig({
   storage: createStorage({ storage: ssrCookieStorage }),
   chains: [bscChain, ethereumChain, baseChain],
   connectors: [
-    metaMask(),
+    // MetaMask 入口走「已安装扩展」的注入通道，不再经 @metamask/sdk 中继：
+    // 受限网络下 SDK 连不上 metamask-sdk 域名会一直挂起（2026-11-04 注入私钥
+    // E2E 复验：SDK 连接器 20s 无响应，injected 63ms 连通）。MetaMask 移动端
+    // 扫码仍可由 WalletConnect 覆盖。
+    injected({ target: 'metaMask' }),
     injected(),
     coinbaseWallet({ appName: 'Actora' }),
     walletConnect({
