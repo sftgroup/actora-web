@@ -2,7 +2,7 @@
 'use client'
 
 import { useTranslation } from 'react-i18next'
-import { Sparkles, Hexagon, Zap, Shield, Check } from 'lucide-react'
+import { Sparkles, Hexagon, Zap, Shield, Check, FlaskConical } from 'lucide-react'
 
 interface Props { current: number }
 
@@ -13,6 +13,7 @@ export function StepIndicator({ current }: Props) {
     { id: 2, label: t('studio.skills'), icon: Zap },
     { id: 3, label: t('studio.encrypt'), icon: Shield },
     { id: 4, label: t('studio.publish'), icon: Check },
+    { id: 5, label: t('studio.test'), icon: FlaskConical },
   ]
 
   return (

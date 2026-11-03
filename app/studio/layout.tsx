@@ -9,7 +9,7 @@ import { StudioHeader } from '@/components/studio/StudioHeader'
 import { useCurrentStep } from '@/components/studio/stepFromPath'
 
 // Ensure Next.js pre-renders all sub-routes
-const STUDIO_STEPS = ['/studio/basics', '/studio/skills', '/studio/encrypt', '/studio/publish']
+const STUDIO_STEPS = ['/studio/basics', '/studio/skills', '/studio/encrypt', '/studio/publish', '/studio/test']
 
 export default function StudioLayout({ children }: { children: React.ReactNode }) {
   const step = useCurrentStep()

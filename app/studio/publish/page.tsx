@@ -123,6 +123,12 @@ export default function PublishPage() {
 
                 <p className="text-[11px] text-text-muted">{t('studio.listingFootnote')}</p>
                 <Link
+                  href={`/studio/test?chain=${publishedChain}${publishedAgentId ? `&agentId=${publishedAgentId}` : ''}`}
+                  className="inline-block text-[11px] text-accent-purple hover:underline"
+                >
+                  {t('studio.testTitle')} →
+                </Link>
+                <Link
                   href={`/user/agent-claim?chain=${publishedChain}${publishedAgentId ? `&agentId=${publishedAgentId}` : ''}`}
                   className="inline-block text-[11px] text-accent-cyan hover:underline"
                 >

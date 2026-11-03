@@ -8,6 +8,7 @@ const STEP_MAP: Record<string, number> = {
   '/studio/skills': 2,
   '/studio/encrypt': 3,
   '/studio/publish': 4,
+  '/studio/test': 5,
 }
 
 export function useCurrentStep(): number {

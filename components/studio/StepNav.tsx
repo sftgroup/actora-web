@@ -9,14 +9,15 @@ import { validateBasics, validateSkills, validatePublish } from './types'
 
 interface Props { step: number }
 
-const ROUTES = ['/studio/basics', '/studio/skills', '/studio/encrypt', '/studio/publish']
+const ROUTES = ['/studio/basics', '/studio/skills', '/studio/encrypt', '/studio/publish', '/studio/test']
 
 export function StepNav({ step }: Props) {
   const router = useRouter()
   const { t } = useTranslation()
   const { form, setFieldErrors } = useStudio()
 
-  if (step === 4) return null // publish handles navigation itself
+  // 发布页与测试页各自管理导航（发布页需先发布、测试页从发布页进入）
+  if (step >= 4) return null
 
   return (
     <div className="flex justify-between">
