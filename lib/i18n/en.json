@@ -354,6 +354,12 @@
     "sdkQuickstart": "SDK quickstart"
   },
   "billing": {
+    "approvalsTitle": "Pending spend approvals",
+    "approvalsDesc": "These calls exceeded your spend-policy threshold. Approve to let the next retry continue.",
+    "approvalAgent": "Agent #{{id}}",
+    "approvalApprove": "Approve",
+    "approvalReject": "Reject",
+    "approvalFailed": "Action failed, please retry",
     "planActive": "Subscription active — {{name}}",
     "planActiveDesc": "Your daily quota has been updated. Billing continues automatically via the platform.",
     "choosePlan": "Choose a plan",
@@ -1294,6 +1300,17 @@
     "submittedAt": "submitted {{date}}",
     "noteLabel": "note",
     "approveIssue": "Approve & Issue Key",
+    "approve": "Approve",
+    "reject": "Reject"
+  },
+  "adminSkills": {
+    "title": "Skill Marketplace Review",
+    "refresh": "Refresh",
+    "empty": "No pending skills.",
+    "decisionFailed": "Review failed",
+    "params": "{{count}} params",
+    "submittedAt": "submitted {{date}}",
+    "note": "Note (optional)",
     "approve": "Approve",
     "reject": "Reject"
   },

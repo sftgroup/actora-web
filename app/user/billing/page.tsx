@@ -14,6 +14,7 @@ import { PlanPickerCard } from '@/components/billing/PlanPickerCard'
 import { KeyManageCard } from '@/components/billing/KeyManageCard'
 import { X402WalletCard } from '@/components/billing/X402WalletCard'
 import { UsageStatsCard } from '@/components/billing/UsageStatsCard'
+import { SpendApprovalsCard } from '@/components/billing/SpendApprovalsCard'
 import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
 import { WalletConnect } from '@/components/wallet/WalletConnect'
 
@@ -151,6 +152,7 @@ export default function UserBillingPage() {
               walletClient={walletClient}
             />
             <UsageStatsCard accessToken={context.accessToken} />
+            <SpendApprovalsCard accessToken={context.accessToken} />
           </div>
         )}
       </div>

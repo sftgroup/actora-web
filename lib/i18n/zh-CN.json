@@ -354,6 +354,12 @@
     "sdkQuickstart": "SDK 快速入门"
   },
   "billing": {
+    "approvalsTitle": "待审批的支出",
+    "approvalsDesc": "这些调用超过了你的花费策略阈值，批准后下一次重试即可继续。",
+    "approvalAgent": "Agent #{{id}}",
+    "approvalApprove": "批准",
+    "approvalReject": "拒绝",
+    "approvalFailed": "处理失败，请重试",
     "planActive": "订阅已启用——{{name}}",
     "planActiveDesc": "您的每日配额已更新。计费将由平台自动持续进行。",
     "choosePlan": "选择方案",
@@ -1295,6 +1301,17 @@
     "noteLabel": "备注",
     "approveIssue": "批准并签发密钥",
     "approve": "批准",
+    "reject": "拒绝"
+  },
+  "adminSkills": {
+    "title": "技能市场审核",
+    "refresh": "刷新",
+    "empty": "暂无待审核技能。",
+    "decisionFailed": "审核失败",
+    "params": "{{count}} 个参数",
+    "submittedAt": "提交于 {{date}}",
+    "note": "备注（可选）",
+    "approve": "通过",
     "reject": "拒绝"
   },
   "adminIntegrations": {

@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { Shield, Users, BarChart3, Activity, Wallet, CreditCard, Link2, Key, Ticket } from 'lucide-react'
+import { Shield, Users, BarChart3, Activity, Wallet, CreditCard, Link2, Key, Ticket, Sparkles } from 'lucide-react'
 import PlatformKeysTab from './tabs/platform-keys'
 import PlansTab from './tabs/plans'
 import TenantsTab from './tabs/tenants'
@@ -14,8 +14,10 @@ import RevenueTab from './tabs/revenue'
 import PaymentsTab from './tabs/payments'
 import ApplicationsTab from './tabs/applications'
 import IntegrationsTab from './tabs/integrations'
+import EntitlementsTab from './tabs/entitlements'
+import SkillsTab from './tabs/skills'
 
-type Tab = 'keys' | 'plans' | 'tenants' | 'usage' | 'system' | 'revenue' | 'payments' | 'applications' | 'integrations'
+type Tab = 'keys' | 'plans' | 'tenants' | 'usage' | 'system' | 'revenue' | 'payments' | 'applications' | 'integrations' | 'entitlements' | 'skills'
 
 function getAdminHeaders(): Record<string, string> {
   const key = typeof window !== 'undefined' ? localStorage.getItem('actora_admin_key') || '' : ''
@@ -85,6 +87,7 @@ export default function AdminPage() {
             { id: 'applications' as Tab, label: t('admin.tabApplications'), icon: Users },
             { id: 'integrations' as Tab, label: t('admin.tabIntegrations'), icon: Link2 },
             { id: 'entitlements' as Tab, label: t('admin.tabEntitlements'), icon: Ticket },
+            { id: 'skills' as Tab, label: t('admin.tabSkills'), icon: Sparkles },
           ].map(tb => (
             <button key={tb.id} onClick={() => setTab(tb.id)}
               className={`px-4 py-2 rounded-lg text-sm transition-colors flex items-center gap-2 ${tab === tb.id ? 'bg-white/10 text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}>
@@ -102,6 +105,8 @@ export default function AdminPage() {
         {tab === 'payments' && <PaymentsTab headers={getAdminHeaders()} />}
         {tab === 'applications' && <ApplicationsTab headers={getAdminHeaders()} />}
         {tab === 'integrations' && <IntegrationsTab headers={getAdminHeaders()} />}
+        {tab === 'entitlements' && <EntitlementsTab headers={getAdminHeaders()} />}
+        {tab === 'skills' && <SkillsTab headers={getAdminHeaders()} />}
       </div>
     </AppLayout>
   )

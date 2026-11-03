@@ -338,14 +338,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!data.IpfsHash) throw new Error(t('studioContext.ipfsMissingCid'))
         cid = data.IpfsHash
       } catch (err) {
-        console.warn('IPFS 上传失败，降级为 data URI 发布:', err)
-        cid = `local-${Date.now()}`
+        // 不做降级发布：`local-<ts>` CID 无法被订阅者拉取，百分号编码的 data URI
+        // 也不被 SDK `parseTokenURIJSON` 接受（只认 base64）。降级只会产出
+        // 「能上架、不能解密使用」的 Agent，宁可阻断让作者重试。
+        console.warn('IPFS 上传失败，已阻断发布:', err)
+        throw err instanceof Error ? err : new Error(String(err))
       }
       setIpfsHash(cid)
 
-      const tokenURI = cid.startsWith('local-')
-        ? `data:application/json,${encodeURIComponent(encrypted.data)}`
-        : `https://indigo-peaceful-mackerel-164.mypinata.cloud/ipfs/${cid}`
+      const tokenURI = `https://indigo-peaceful-mackerel-164.mypinata.cloud/ipfs/${cid}`
 
       const metadataPairs = [
         { key: 'name', value: `0x${Buffer.from(form.name, 'utf8').toString('hex')}` },
