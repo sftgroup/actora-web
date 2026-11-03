@@ -80,6 +80,10 @@ export function useAgentChat() {
   const pollRef = useRef<Set<string>>(new Set()) // task ids currently being polled
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const surfacedRef = useRef<Set<string>>(new Set()) // task ids already surfaced into the message list
+  // Spend-policy approval: keep the idempotency key of the rejected run so that
+  // resending the SAME message after approving consumes the approval instead of
+  // creating a new pending one.
+  const approvalRef = useRef<{ message: string; key: string } | null>(null)
 
   // Build / reuse a client for the given options (rebuild when the auth/BYOK config changes).
   const getClient = useCallback((options: AgentChatOptions): ConversationClient => {
@@ -197,6 +201,17 @@ export function useAgentChat() {
     setIsStreaming(true)
     setThinkingText('')
 
+    // 若上一条完全相同的消息触发了花费审批，重发时沿用同一个幂等键，
+    // 让网关消费已批准的审批而不是新建一条。
+    const priorApproval = approvalRef.current
+    const reuseKey = priorApproval != null && priorApproval.message === userInput
+    const idempotencyKey = reuseKey
+      ? priorApproval!.key
+      : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `chat:${crypto.randomUUID()}`
+          : `chat:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`)
+    if (!reuseKey) approvalRef.current = null
+
     // ── Parallel-task mode (R1) ────────────────────────────────────────
     // Enabled unless a capability probe (or a 403) told us the tenant/plan
     // disallows multi-task / sub-agent (P9).
@@ -249,6 +264,8 @@ export function useAgentChat() {
     })
 
     try {
+      // 已发布的 @actora/sdk@0.24.0 还没有 idempotencyKey 字段（本地 SDK 已加，
+      // 待发版）；网关同时接受 body.refId，先以 refId 透传，运行时等价。
       const stream = client.stream({
         agentId: options.agentId,
         message: userInput,
@@ -256,7 +273,8 @@ export function useAgentChat() {
         contextBudget: options.contextBudget,
         history,
         tenantKeyId: options.tenantKeyId,
-      }, { signal: abort.signal })
+        refId: idempotencyKey,
+      } as Parameters<ConversationClient['stream']>[0], { signal: abort.signal })
 
       for await (const event of stream) {
         switch (event.type) {
@@ -336,6 +354,7 @@ export function useAgentChat() {
             break
 
           case 'done':
+            approvalRef.current = null
             options.onComplete?.(event.usage)
             break
 
@@ -355,7 +374,18 @@ export function useAgentChat() {
       }
     } catch (err: any) {
       if (err.name === 'AbortError') return
-      const errorMsg = err.message || 'Unknown error'
+      let errorMsg = err.message || 'Unknown error'
+      // 402 = 花费策略要求审批。已发布的 SDK 只抛普通 Error（无 code），
+      // 因此同时按 HTTP 状态文本兜底。
+      const isApproval = err?.code === 'APPROVAL_REQUIRED'
+        || err?.code === 'APPROVAL_PENDING'
+        || err?.status === 402
+        || /\(HTTP 402\)/.test(errorMsg)
+      // 保留幂等键，用户批准后重发同一条消息即可消费审批。
+      if (isApproval) {
+        approvalRef.current = { message: userInput, key: idempotencyKey }
+        errorMsg += ' — approve it in Billing → Pending approvals, then resend the same message.'
+      }
       setMessages(prev => [...prev, {
         id: `err-${Date.now()}`,
         role: 'assistant',

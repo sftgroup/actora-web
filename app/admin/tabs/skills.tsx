@@ -20,16 +20,22 @@ export default function SkillsTab({ headers }: { headers: Record<string, string>
   const { t } = useTranslation()
   const [skills, setSkills] = useState<PendingSkill[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [busy, setBusy] = useState<number | null>(null)
   const [note, setNote] = useState<Record<number, string>>({})
 
   const fetchSkills = useCallback(async () => {
     setLoading(true)
+    setError('')
     try {
       const r = await fetch(`${GATEWAY}/api/v1/skills/pending?limit=100`, { headers })
       const d = await r.json()
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`)
       setSkills(d.skills || [])
-    } catch { /* 保持当前列表 */ }
+    } catch (e) {
+      // 静默失败会让 401/500 显示成「暂无待审核」，这里显式暴露。
+      setError((e as Error).message)
+    }
     finally { setLoading(false) }
   }, [headers])
 
@@ -61,6 +67,10 @@ export default function SkillsTab({ headers }: { headers: Record<string, string>
           <RefreshCw className="w-3 h-3" /> {t('adminSkills.refresh')}
         </button>
       </div>
+
+      {error && (
+        <div className="glass-card p-3 text-xs text-red-400 border border-red-400/20">{error}</div>
+      )}
 
       {loading ? (
         <Loader2 className="w-6 h-6 animate-spin mx-auto text-text-muted" />
