@@ -26,13 +26,27 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
   onPurchased?: () => void
 }) {
   const { t } = useTranslation()
-  const { plans, payTo, fiatEnabled, purchasing, error, purchase, purchaseFiat } = useTenantPlanPurchase({ accessToken, walletClient })
+  const {
+    plans, allPlans, pendingRequest, payTo, fiatEnabled,
+    purchasing, requesting, error, purchase, purchaseFiat, requestPlan,
+  } = useTenantPlanPurchase({ accessToken, walletClient })
   const [selected, setSelected] = useState<TenantPlanOption | null>(null)
   const [done, setDone] = useState<TenantPlanOption | null>(null)
   const [rail, setRail] = useState<'x402' | 'fiat'>('x402')
   const byCard = rail === 'fiat' && fiatEnabled
+  // 在线轨都不可用时退化为「线下开通申请」（T9-2）。
+  const offline = !byCard && !payTo
+  const visiblePlans = byCard
+    ? allPlans.filter((p) => Number(p.price_monthly) > 0)
+    : offline ? allPlans : plans
 
   async function handleBuy(plan: TenantPlanOption) {
+    if (offline) {
+      setSelected(plan)
+      await requestPlan(plan, subscriber)
+      setSelected(null)
+      return
+    }
     setSelected(plan)
     // 法币：成功即跳转 Stripe，页面卸载，无需本地成功态。
     const result = byCard ? await purchaseFiat(plan, subscriber) : await purchase(plan, subscriber)
@@ -81,7 +95,7 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
           </span>
         ) : (
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">
-            {t('billing.x402Disabled')}
+            {offline ? t('billing.offlineRail') : t('billing.x402Disabled')}
           </span>
         )}
       </div>
@@ -92,12 +106,18 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
         </div>
       )}
 
+      {pendingRequest && (
+        <div className="rounded-xl bg-accent-cyan/10 border border-accent-cyan/20 p-3 text-xs text-accent-cyan">
+          {t('billing.requestBanner', { name: pendingRequest.plan_name })}
+        </div>
+      )}
+
       <div className="grid sm:grid-cols-3 gap-3">
-        {plans.map((plan) => (
+        {visiblePlans.map((plan) => (
           <button
             key={plan.id}
             onClick={() => handleBuy(plan)}
-            disabled={purchasing || !payTo}
+            disabled={purchasing || requesting || Boolean(pendingRequest) || (!offline && !payTo && !byCard)}
             className="glass-card p-5 rounded-2xl text-left transition-all hover:border-accent-purple/40 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 group"
           >
             <div className="text-sm font-semibold">{plan.name}</div>
@@ -112,7 +132,13 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
               <li className="flex items-center gap-1.5"><CreditCard className="w-3 h-3 text-accent-cyan" /> {t('billing.platformModels', { count: plan.platform_models?.length ?? 0 })}</li>
             </ul>
             <div className="mt-4 flex items-center gap-1.5 text-xs font-medium text-accent-cyan">
-              {purchasing && selected?.id === plan.id ? (
+              {requesting && selected?.id === plan.id ? (
+                <><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('billing.requesting')}</>
+              ) : pendingRequest?.plan_id === plan.id ? (
+                <>{t('billing.requestPending')}</>
+              ) : offline ? (
+                <>{t('billing.requestPlan')} <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" /></>
+              ) : purchasing && selected?.id === plan.id ? (
                 <><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('billing.paying')}</>
               ) : (
                 <>{t('billing.payWithX402')} <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" /></>
@@ -121,9 +147,9 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
           </button>
         ))}
       </div>
-      {plans.length === 0 && (
+      {visiblePlans.length === 0 && (
         <p className="text-sm text-text-muted text-center py-6">
-          {byCard || payTo ? t('billing.noPlans') : t('billing.x402NotEnabled')}
+          {offline || byCard || payTo ? t('billing.noPlans') : t('billing.x402NotEnabled')}
         </p>
       )}
     </div>
