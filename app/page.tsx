@@ -183,7 +183,7 @@ export default function HomePage() {
                   <Zap className="w-4 h-4" />
                   {t('home.startBuilding')}
                 </Link>
-                <a href="https://github.com/sftgroup/Agentx" target="_blank" rel="noopener" className="btn-secondary text-base px-8 py-3.5">
+                <a href="https://github.com/sftgroup" target="_blank" rel="noopener" className="btn-secondary text-base px-8 py-3.5">
                   <Terminal className="w-4 h-4" />
                   {t('home.readDocs')}
                 </a>
@@ -201,7 +201,7 @@ export default function HomePage() {
             <span>{t('home.footer')}</span>
           </div>
           <div className="flex items-center gap-6 text-xs text-text-muted">
-            <a href="https://github.com/sftgroup/Agentx" className="hover:text-text-secondary transition-colors">{t('home.footerGithub')}</a>
+            <a href="https://github.com/sftgroup" className="hover:text-text-secondary transition-colors">{t('home.footerGithub')}</a>
             <span>{supportedChains.map(c => c.name).join(' · ')}</span>
           </div>
         </div>

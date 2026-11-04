@@ -503,7 +503,7 @@
     "fullSource": "完整原始碼",
     "github": "GitHub",
     "onThisPage": "本頁目錄",
-    "readmeNotFound": "# SDK 文件\\n\\nREADME 未找到。請確認倉庫結構包含 ，或訪問 [GitHub](https://github.com/sftgroup/Agentx/tree/main/sdk) 查看。",
+    "readmeNotFound": "# SDK 文件\\n\\nREADME 未找到。請確認倉庫結構包含 ，或訪問 [GitHub](https://github.com/sftgroup/actora-sdk) 查看。",
     "renderedLiveFrom": "即時渲染自",
     "title": "SDK 文件"
   },

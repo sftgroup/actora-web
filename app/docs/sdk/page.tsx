@@ -52,7 +52,7 @@ export default function SdkDocsPage() {
               <h1 className="heading-md">{i18n.t('docsSdk.title')}</h1>
               <p className="body text-text-secondary mt-1">
                 {i18n.t('docsSdk.renderedLiveFrom')} <code className="text-[13px] bg-bg-card px-1.5 py-0.5 rounded">sdk/README.md</code> {i18n.t('docsSdk.alwaysReflects')} {i18n.t('docsSdk.fullSource')}{' '}
-                <a href="https://github.com/sftgroup/Agentx/tree/main/sdk" className="text-accent-purple hover:underline" target="_blank" rel="noreferrer">{i18n.t('docsSdk.github')}</a>
+                <a href="https://github.com/sftgroup/actora-sdk" className="text-accent-purple hover:underline" target="_blank" rel="noreferrer">{i18n.t('docsSdk.github')}</a>
               </p>
               <nav className="mt-4 flex gap-2 text-sm">
                 <span className="px-3 py-1.5 rounded-lg bg-accent-purple/15 text-accent-purple">{i18n.t('docsTabs.sdk')}</span>

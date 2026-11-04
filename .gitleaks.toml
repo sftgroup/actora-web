@@ -1,0 +1,38 @@
+# gitleaks 配置 —— 用于 CI 的「当前工作树」密钥扫描（gitleaks dir）
+#
+# 说明：
+# - 历史提交中的密钥问题见 SECURITY.md「Git 历史密钥扫描」；公开仓前须先处理历史。
+# - 本配置只忽略构建产物、第三方依赖与**已核实的测试夹具/文档占位符**，
+#   不忽略 `src/`、`test/` 之外的任何业务代码。
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "构建产物、第三方依赖、子模块与可再生产物"
+regexTarget = "match"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)dist/''',
+  '''(^|/)\.ua/''',
+  '''(^|/)test-reports/''',
+  '''(^|/)contracts/lib/''',
+  '''(^|/)mobile/android/app/build/''',
+  '''(^|/)gateway/deploy/\.env\.deploy$''',
+]
+
+regexes = [
+  # Hardhat / Anvil 公开测试私钥（#1 / #2）与账户 #3 地址，仅用于 golden vectors 与单测
+  '''0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d''',
+  '''0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a''',
+  '''0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC''',
+  # Base USDC 合约地址（公开链上常量，非密钥）
+  '''0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913''',
+  # 测试用 webhook 签名密钥
+  '''whsec_(publisher|attacker)_secret_[0-9]+''',
+  # 文档中的本地调试占位符
+  '''actora-conv-internal-token-2026''',
+  # .env.example 中的空占位（generic-api-key 跨行误报）
+  '''AA_RELAY_API_KEY=\s*''',
+]
