@@ -27,6 +27,8 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/studio', destination: '/studio/basics', permanent: false },
+      // 文档入口：/docs 无独立首页，统一先落到 SDK 文档（页内可切换 MCP）
+      { source: '/docs', destination: '/docs/sdk', permanent: false },
     ]
   },
 }
