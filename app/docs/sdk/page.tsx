@@ -5,6 +5,7 @@
 // dependency graph that crashes the Next webpack build on Node 20).
 import fs from 'fs'
 import path from 'path'
+import Link from 'next/link'
 import { marked } from 'marked'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { DocToc, DocTocItem } from '@/components/docs/DocToc'
@@ -53,6 +54,12 @@ export default function SdkDocsPage() {
                 {i18n.t('docsSdk.renderedLiveFrom')} <code className="text-[13px] bg-bg-card px-1.5 py-0.5 rounded">sdk/README.md</code> {i18n.t('docsSdk.alwaysReflects')} {i18n.t('docsSdk.fullSource')}{' '}
                 <a href="https://github.com/sftgroup/Agentx/tree/main/sdk" className="text-accent-purple hover:underline" target="_blank" rel="noreferrer">{i18n.t('docsSdk.github')}</a>
               </p>
+              <nav className="mt-4 flex gap-2 text-sm">
+                <span className="px-3 py-1.5 rounded-lg bg-accent-purple/15 text-accent-purple">{i18n.t('docsTabs.sdk')}</span>
+                <Link href="/docs/mcp" className="px-3 py-1.5 rounded-lg border border-white/10 text-text-secondary hover:text-text-primary">
+                  {i18n.t('docsTabs.mcp')}
+                </Link>
+              </nav>
             </div>
             <div className="glass-card p-6 md:p-10">
               <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />

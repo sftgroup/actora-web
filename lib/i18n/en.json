@@ -515,6 +515,17 @@
     "listingPaymentLinkHttps": "The payment link must use https://",
     "listingWebhookSecretLength": "The webhook secret must be 16–200 characters"
   },
+  "docsMcp": {
+    "readmeNotFound": "MCP README not found. Please check the repository layout.",
+    "title": "MCP Server Documentation",
+    "renderedLiveFrom": "Rendered live from",
+    "alwaysReflects": "Always matches the deployed gateway",
+    "registry": "Official MCP Registry"
+  },
+  "docsTabs": {
+    "sdk": "SDK",
+    "mcp": "MCP"
+  },
   "docsSdk": {
     "readmeNotFound": "README.md not found",
     "title": "SDK Documentation",

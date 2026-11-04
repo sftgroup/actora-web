@@ -487,6 +487,17 @@
     "usdSaveFailed": "保存失败：{{message}}",
     "usdInputHint": "USD / 周期，上限 ${{max}}"
   },
+  "docsMcp": {
+    "readmeNotFound": "未找到 MCP README，请确认仓库结构。",
+    "title": "MCP Server 文档",
+    "renderedLiveFrom": "实时渲染自",
+    "alwaysReflects": "始终与线上网关一致",
+    "registry": "官方 MCP Registry"
+  },
+  "docsTabs": {
+    "sdk": "SDK",
+    "mcp": "MCP"
+  },
   "docsSdk": {
     "alwaysReflects": "始终反映最新的",
     "fullSource": "完整源码",

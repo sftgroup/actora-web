@@ -487,6 +487,17 @@
     "usdSaveFailed": "儲存失敗：{{message}}",
     "usdInputHint": "USD / 週期，上限 ${{max}}"
   },
+  "docsMcp": {
+    "readmeNotFound": "未找到 MCP README，請確認倉庫結構。",
+    "title": "MCP Server 文件",
+    "renderedLiveFrom": "即時渲染自",
+    "alwaysReflects": "始終與線上閘道一致",
+    "registry": "官方 MCP Registry"
+  },
+  "docsTabs": {
+    "sdk": "SDK",
+    "mcp": "MCP"
+  },
   "docsSdk": {
     "alwaysReflects": "始終反映最新的",
     "fullSource": "完整原始碼",
