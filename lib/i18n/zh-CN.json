@@ -392,6 +392,7 @@
     "perMonth": "/月",
     "tokensPerDay": "每日 {{count}}k tokens",
     "rpmConcurrent": "{{rpm}} RPM · {{conc}} 并行",
+    "hostedAgents": "{{count}} 个托管 Agent",
     "platformModels": "{{count}} 个平台模型",
     "paying": "付款中…",
     "payWithX402": "使用 x402 付款",
@@ -515,6 +516,7 @@
   },
   "studioContext": {
     "centralPublishFailed": "中央发布失败: HTTP {{status}}",
+    "agentLimitReached": "托管数量已达上限（{{plan}} 档 {{limit}} 个）。升级套餐可托管更多 Agent。",
     "gatewayAuthRequired": "请先完成钱包签名（Gateway 认证）后再发布",
     "ipfsMissingCid": "IPFS 返回数据缺少 CID",
     "ipfsUploadFailed": "IPFS 上传失败: HTTP {{status}}",
@@ -1413,6 +1415,7 @@
     "priceField": "价格（$/月）",
     "dailyQuota": "每日额度",
     "monthlyQuota": "每月额度",
+    "maxAgents": "托管上限",
     "rpm": "RPM",
     "concurrent": "并发数",
     "monthly": "每月",

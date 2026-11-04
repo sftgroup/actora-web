@@ -15,6 +15,7 @@ interface PlanRow {
   price_monthly: number
   quota_daily: number
   quota_monthly: number
+  max_agents: number
   rate_limit_rpm: number
   max_concurrent: number
   byok_enabled: boolean
@@ -49,7 +50,7 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
 
   const startEdit = (p: PlanRow) => {
     setEditing(p.id)
-    setDraft({ price_monthly: p.price_monthly, quota_daily: p.quota_daily, quota_monthly: p.quota_monthly, rate_limit_rpm: p.rate_limit_rpm, max_concurrent: p.max_concurrent })
+    setDraft({ price_monthly: p.price_monthly, quota_daily: p.quota_daily, quota_monthly: p.quota_monthly, max_agents: p.max_agents, rate_limit_rpm: p.rate_limit_rpm, max_concurrent: p.max_concurrent })
     setError(null)
   }
 
@@ -100,11 +101,12 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
           </div>
 
           {editing === p.id ? (
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
               {([
                 ['price_monthly', t('adminPlans.priceField')],
                 ['quota_daily', t('adminPlans.dailyQuota')],
                 ['quota_monthly', t('adminPlans.monthlyQuota')],
+                ['max_agents', t('adminPlans.maxAgents')],
                 ['rate_limit_rpm', t('adminPlans.rpm')],
                 ['max_concurrent', t('adminPlans.concurrent')],
               ] as const).map(([key, label]) => (
@@ -125,6 +127,7 @@ export default function PlansTab({ headers }: { headers: Record<string, string> 
               <div>{t('adminPlans.rpm')}: {p.rate_limit_rpm}</div>
               <div>{t('adminPlans.concurrent')}: {p.max_concurrent}</div>
               <div>{t('adminPlans.monthly')}: {p.quota_monthly.toLocaleString()}</div>
+              <div>{t('adminPlans.maxAgents')}: {p.max_agents}</div>
               <div>{t('adminPlans.byok')}: {p.byok_enabled ? <Check className="w-3 h-3 text-green-400 inline" /> : <X className="w-3 h-3 text-red-400 inline" />}</div>
               <div>{t('adminPlans.active')}: {p.is_active ? <Check className="w-3 h-3 text-green-400 inline" /> : <X className="w-3 h-3 text-red-400 inline" />}</div>
               <div className="flex items-center gap-1.5">

@@ -392,6 +392,7 @@
     "perMonth": "/mo",
     "tokensPerDay": "{{count}}k tokens / day",
     "rpmConcurrent": "{{rpm}} RPM · {{conc}} concurrent",
+    "hostedAgents": "{{count}} hosted agents",
     "platformModels": "{{count}} platform models",
     "paying": "Paying…",
     "payWithX402": "Pay with x402",
@@ -583,6 +584,7 @@
   },
   "studioContext": {
     "centralPublishFailed": "Central publish failed: HTTP {{status}}",
+    "agentLimitReached": "Hosted agent limit reached ({{plan}} plan allows {{limit}}). Upgrade your plan to host more agents.",
     "gatewayAuthRequired": "Please complete the wallet signature (Gateway authentication) before publishing",
     "ipfsMissingCid": "IPFS response is missing the CID",
     "ipfsUploadFailed": "IPFS upload failed: HTTP {{status}}",
@@ -1413,6 +1415,7 @@
     "priceField": "Price ($/mo)",
     "dailyQuota": "Daily quota",
     "monthlyQuota": "Monthly quota",
+    "maxAgents": "Hosted agents",
     "rpm": "RPM",
     "concurrent": "Concurrent",
     "monthly": "Monthly",

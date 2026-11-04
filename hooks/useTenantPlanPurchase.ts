@@ -26,6 +26,8 @@ export interface TenantPlanOption {
   currency: string
   quota_daily: number
   quota_monthly: number
+  /** T6：托管（在架中心化 Agent）数量上限 */
+  max_agents: number
   byok_enabled: boolean
   rate_limit_rpm: number
   max_concurrent: number

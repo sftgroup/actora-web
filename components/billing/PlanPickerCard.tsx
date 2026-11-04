@@ -14,7 +14,7 @@
 
 import { useState } from 'react'
 import type { Address } from 'viem'
-import { AlertTriangle, ArrowRight, Check, CreditCard, Loader2, Sparkles, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Boxes, Check, CreditCard, Loader2, Sparkles, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useTenantPlanPurchase, type TenantPlanOption } from '@/hooks/useTenantPlanPurchase'
 import type { WalletClient } from 'viem'
@@ -108,6 +108,7 @@ export function PlanPickerCard({ accessToken, subscriber, walletClient, onPurcha
             <ul className="mt-3 space-y-1.5 text-xs text-text-muted">
               <li className="flex items-center gap-1.5"><Zap className="w-3 h-3 text-accent-cyan" /> {t('billing.tokensPerDay', { count: Math.round(plan.quota_daily / 1000) })}</li>
               <li className="flex items-center gap-1.5"><Zap className="w-3 h-3 text-accent-cyan" /> {t('billing.rpmConcurrent', { rpm: plan.rate_limit_rpm, conc: plan.max_concurrent })}</li>
+              <li className="flex items-center gap-1.5"><Boxes className="w-3 h-3 text-accent-cyan" /> {t('billing.hostedAgents', { count: plan.max_agents ?? 0 })}</li>
               <li className="flex items-center gap-1.5"><CreditCard className="w-3 h-3 text-accent-cyan" /> {t('billing.platformModels', { count: plan.platform_models?.length ?? 0 })}</li>
             </ul>
             <div className="mt-4 flex items-center gap-1.5 text-xs font-medium text-accent-cyan">

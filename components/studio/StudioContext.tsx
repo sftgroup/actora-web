@@ -206,9 +206,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         category: form.category || 'other',
       },
     })
-    const data = await res.json().catch(() => null) as { agent?: { id: number } } | null
+    const data = await res.json().catch(() => null) as {
+      agent?: { id: number }
+      error?: string
+      code?: string
+      limit?: number
+      plan?: string
+    } | null
     if (!res.ok || !data?.agent) {
-      throw new Error((data as unknown as { error?: string } | null)?.error || t('studioContext.centralPublishFailed', { status: res.status }))
+      // T6：托管额度用尽 → 提示升级套餐（而不是展示错误码）。
+      if (data?.code === 'AGENT_LIMIT_REACHED') {
+        throw new Error(t('studioContext.agentLimitReached', { limit: data.limit ?? 0, plan: data.plan ?? 'free' }))
+      }
+      throw new Error(data?.error || t('studioContext.centralPublishFailed', { status: res.status }))
     }
     const agentId = data.agent.id
     // 默认周期计划（与链上订阅同一付费通道：x402 周期支付）。
