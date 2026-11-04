@@ -1713,6 +1713,31 @@
     "errNetwork": "網路錯誤，請重試",
     "errGeneric": "操作失敗（{{error}}）"
   },
+  "agentEndpoints": {
+    "title": "端點健康度",
+    "subtitle": "你名下所有 Agent 的端點探活結果；掉線會按後台排程自動重探。",
+    "loginHint": "登入錢包後可查看自己的端點健康度。",
+    "refresh": "重新整理",
+    "counts": "共 {{total}} 個端點",
+    "live": "在線",
+    "failed": "掉線",
+    "pending": "待探活",
+    "delisted": "已下架",
+    "lastProbe": "最近探活：{{time}}",
+    "neverProbed": "尚未探活",
+    "probedAt": "探活於 {{time}}",
+    "retryAfter": "下次重試：{{time}}",
+    "empty": "還沒有登記任何端點。上架自託管 Agent 時會自動登記並探活。",
+    "agent": "{{chain}} #{{id}}",
+    "status": {
+      "live": "在線",
+      "failed": "掉線",
+      "pending": "待探活",
+      "delisted": "已下架"
+    },
+    "webhookHint": "有 {{count}} 個端點掉線。可在下方 Webhook 訂閱中勾選「端點掉線」接收通知。",
+    "errLoad": "端點狀態載入失敗，請重試"
+  },
   "agentPublish": {
     "title": "一源多發",
     "subtitle": "用同一份描述與端點產生各平台可直接使用的物料；平台不代發。",

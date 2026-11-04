@@ -1713,6 +1713,31 @@
     "errNetwork": "Network error, please retry",
     "errGeneric": "Action failed ({{error}})"
   },
+  "agentEndpoints": {
+    "title": "Endpoint health",
+    "subtitle": "Liveness of every endpoint you own; failures are re-probed by the background scheduler.",
+    "loginHint": "Sign in with your wallet to see your endpoint health.",
+    "refresh": "Refresh",
+    "counts": "{{total}} endpoints",
+    "live": "Live",
+    "failed": "Down",
+    "pending": "Pending",
+    "delisted": "Delisted",
+    "lastProbe": "Last probe: {{time}}",
+    "neverProbed": "Never probed",
+    "probedAt": "Probed at {{time}}",
+    "retryAfter": "Next retry: {{time}}",
+    "empty": "No endpoints yet. Publishing a self-hosted agent registers and probes one automatically.",
+    "agent": "{{chain}} #{{id}}",
+    "status": {
+      "live": "Live",
+      "failed": "Down",
+      "pending": "Pending",
+      "delisted": "Delisted"
+    },
+    "webhookHint": "{{count}} endpoint(s) are down. Tick \"Endpoint down\" in the Webhooks card below to get notified.",
+    "errLoad": "Failed to load endpoint status, please retry"
+  },
   "agentPublish": {
     "title": "Publish everywhere",
     "subtitle": "Turn one description and set of endpoints into ready-to-use artifacts. The platform does not post on your behalf.",

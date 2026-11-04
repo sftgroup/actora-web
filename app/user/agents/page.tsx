@@ -22,6 +22,7 @@ import { AgentPayoutCard } from '@/components/agent/AgentPayoutCard'
 import { AgentPublishCard } from '@/components/agent/AgentPublishCard'
 import { AgentPricingCard } from '@/components/agent/AgentPricingCard'
 import { AgentWebhooksCard } from '@/components/agent/AgentWebhooksCard'
+import { AgentEndpointHealthCard } from '@/components/agent/AgentEndpointHealthCard'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
 import { PUBLIC_CHAINS, type SubscriptionChainKey } from '@/lib/contract-addresses'
@@ -61,6 +62,9 @@ export default function AgentConsolePage() {
           <h1 className="heading-md">{t('agentConsole.title')}</h1>
           <p className="body text-text-secondary mt-1">{t('agentConsole.subtitle')}</p>
         </div>
+
+        {/* T7：owner 维度端点健康度（跨所有 agent，不需要先选 agent） */}
+        <AgentEndpointHealthCard accessToken={accessToken} />
 
         {/* 选择 agent */}
         <div className="glass-card p-6 space-y-4">
