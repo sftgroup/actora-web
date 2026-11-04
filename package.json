@@ -1,5 +1,5 @@
 {
-  "name": "erc8000-platform",
+  "name": "@actora/web",
   "version": "1.0.0",
   "description": "ERC-8004 AI Agent Platform",
   "license": "MIT",
