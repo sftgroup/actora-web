@@ -73,7 +73,9 @@
     "startBuilding": "开始构建",
     "readDocs": "阅读文档",
     "footer": "Actora — 去中心化 AI 代理协议",
-    "footerGithub": "GitHub"
+    "footerGithub": "GitHub",
+    "footerPrivacy": "隐私政策",
+    "footerTerms": "服务条款"
   },
   "marketplaceSkills": {
     "title": "技能市场",

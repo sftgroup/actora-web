@@ -73,7 +73,9 @@
     "startBuilding": "Start Building",
     "readDocs": "Read the Docs",
     "footer": "Actora — Decentralized AI Agent Protocol",
-    "footerGithub": "GitHub"
+    "footerGithub": "GitHub",
+    "footerPrivacy": "Privacy",
+    "footerTerms": "Terms"
   },
   "marketplaceSkills": {
     "title": "Skills Marketplace",

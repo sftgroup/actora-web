@@ -201,6 +201,8 @@ export default function HomePage() {
             <span>{t('home.footer')}</span>
           </div>
           <div className="flex items-center gap-6 text-xs text-text-muted">
+            <Link href="/privacy" className="hover:text-text-secondary transition-colors">{t('home.footerPrivacy')}</Link>
+            <Link href="/terms" className="hover:text-text-secondary transition-colors">{t('home.footerTerms')}</Link>
             <a href="https://github.com/sftgroup" className="hover:text-text-secondary transition-colors">{t('home.footerGithub')}</a>
             <span>{supportedChains.map(c => c.name).join(' · ')}</span>
           </div>
