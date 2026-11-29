@@ -17,6 +17,11 @@ npm test
 npm run lint
 ```
 
+> **Public mirror notice.** This repository is a public mirror of a private
+> monorepo; sourced files are overwritten on the next sync. Its CI is a public
+> subset of the upstream gate, so a green check here does **not** guarantee the
+> upstream (private) pipeline passes. Deployment runs only upstream; see README.
+
 UI changes should keep the existing component structure; new pages or flows need
 Vitest coverage under `test/`.
 
