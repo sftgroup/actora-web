@@ -44,6 +44,11 @@ npm start         # 以生产模式启动（或自行用 pm2 / 容器托管）
 `gateway/deploy/` 与 `ecosystem.config.js`，不随本仓分发），在本仓执行会明确报错退出。
 自建部署请直接用上面的 `next build` + `next start`，按自己的托管方式配置。
 
+### 发布契约（只读消费）
+主仓是唯一发布编排点：CI 预检产出不可变制品 `build-cache/actora/fe-<sha12>.tgz`
+（首层 `.next/`），生产用 `fe_deploy.py --from-artifact` 复用该制品，不在生产机重复构建。
+发布/部署凭据只在私有主仓。本仓可自行构建 `.next` 用于自建部署，但**官方发布与部署只在私有主仓**。
+
 ## 许可
 
 MIT，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。“Actora” 名称与 Logo 不随 MIT 授权，
