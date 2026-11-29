@@ -4,8 +4,15 @@
  *  - 静态资源(同源、非导航 GET): cache-first,失败时回源并写入缓存
  *  - 导航请求: network-first,不写缓存（HTML 现在含钱包状态，缓存会串状态）,
  *    离线时回退到预缓存的通用首页
+ *
+ * 版本失效:
+ *  - 注册 URL 由 PwaRegister 传入 ?v=<build id>，每次部署都会变化；
+ *  - CACHE_NAME 基于该版本号，activate 时清理所有旧版本 cache；
+ *  - 同一构建内重复注册（同 ?v=）不会产生新 cache。
  */
-const CACHE_NAME = 'actora-cache-v2'
+const SW_VERSION = new URL(self.location.href).searchParams.get('v') || 'v2'
+const CACHE_NAME = `actora-cache-${SW_VERSION}`
+const CACHE_PREFIX = 'actora-cache-'
 
 const PRECACHE_URLS = [
   // 不带 cookie：页面 HTML 现在由 SSR 按 cookie 渲染钱包状态，缓存带状态的页面
@@ -31,7 +38,9 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
         )
       )
       .then(() => self.clients.claim())

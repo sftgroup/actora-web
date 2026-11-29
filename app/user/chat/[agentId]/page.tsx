@@ -14,8 +14,7 @@ import { useAgentRunner } from '@actora/sdk/react'
 import { AgentLoop, OpenAIProvider } from '@actora/sdk'
 import type { RunnableSkill, ToolCallStart, ToolCallResult } from '@actora/sdk'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
-import { useAgentChat, type ChatMessage, type OnChainApprovalPayload } from '@/hooks/useAgentChat'
-import { OnchainApprovalModal } from '@/components/a2a/OnchainApprovalModal'
+import { useAgentChat, type ChatMessage } from '@/hooks/useAgentChat'
 import { Send, Brain, AlertCircle, ArrowLeft, ArrowRight, Loader2, Trash2, Square, Wrench, Terminal } from 'lucide-react'
 import Link from 'next/link'
 import { ModelOption, HISTORY_KEY_PREFIX, llmApiKeyFromLocalStorage } from './chat-utils'
@@ -40,7 +39,6 @@ export default function ChatPage() {
   const [useSseStreaming, setUseSseStreaming] = useState(true) // SSE via Gateway (primary) or AgentLoop (fallback)
   const [clarification, setClarification] = useState<string | null>(null) // pending clarifying question from Conversation Service
   const [clarificationAnswer, setClarificationAnswer] = useState('')
-  const [onchainApproval, setOnchainApproval] = useState<OnChainApprovalPayload | null>(null) // pending on-chain delegation approval
   const [quotaExceeded, setQuotaExceeded] = useState(false) // R19.4 (G8): daily quota exhausted → upgrade CTA
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -153,22 +151,22 @@ export default function ChatPage() {
   }, [gatewayCtx, t])
 
   // ── Init chat session (R1): capability probe (P9) + session/task restore ──
-  const sessionKey = gatewayCtx?.tenant?.wallet_address
+  const chatSessionKey = gatewayCtx?.tenant?.wallet_address
     ? `actora-chat-session-${agentId}-${gatewayCtx.tenant.wallet_address.toLowerCase()}`
     : undefined
 
   useEffect(() => {
-    if (!gatewayUrl || !gatewayCtx || !sessionKey) return
+    if (!gatewayUrl || !gatewayCtx || !chatSessionKey) return
     initChatSession({
       agentId,
       gatewayUrl,
       accessToken: gatewayCtx.accessToken,
-      sessionKey,
+      sessionKey: chatSessionKey,
       enableMemory: true,
       onError: (e) => console.warn('[chat] session init:', e),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gatewayUrl, gatewayCtx, sessionKey, agentId])
+  }, [gatewayUrl, gatewayCtx, chatSessionKey, agentId])
 
   const handleCancelTask = useCallback(async (taskId: string) => {
     await cancelChatTask(taskId)
@@ -204,7 +202,6 @@ export default function ChatPage() {
             // Optional: track usage
           },
           onClarification: (question) => setClarification(question),
-          onOnchainApproval: (approval) => setOnchainApproval(approval),
         }, history)
         return
       }
@@ -382,7 +379,7 @@ export default function ChatPage() {
   return (
     <AppLayout>
     <SubscriptionGuard agentId={agentId} chain={chain}>
-        <div className="max-w-6xl mx-auto h-[calc(100vh-5rem)] flex flex-col">
+        <div className="max-w-6xl mx-auto h-[calc(100dvh-7rem)] flex flex-col min-h-0">
           {/* Header */}
           <div className="p-5 border-b border-white/5 flex items-center justify-between">
             <div className="flex items-center gap-4 min-w-0">
@@ -508,7 +505,7 @@ export default function ChatPage() {
               <div className="flex justify-start">
                 <div className="max-w-2xl rounded-2xl px-4 py-3 bg-accent-cyan/10 border border-accent-cyan/20">
                   <div className="text-sm font-medium text-accent-cyan mb-1">{t('userChat.clarificationNeeded')}</div>
-                  <div className="whitespace-pre-wrap text-sm leading-relaxed mb-3">{clarification}</div>
+                  <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed mb-3">{clarification}</div>
                   <div className="flex gap-2">
                     <input value={clarificationAnswer} onChange={e => setClarificationAnswer(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && handleClarificationSubmit()}
@@ -570,14 +567,6 @@ export default function ChatPage() {
           </div>
         </div>
     </SubscriptionGuard>
-    {onchainApproval && (
-      <OnchainApprovalModal
-        approval={onchainApproval}
-        gatewayUrl={gatewayUrl}
-        accessToken={gatewayCtx?.accessToken ?? null}
-        onClose={() => setOnchainApproval(null)}
-      />
-    )}
     </AppLayout>
   )
 }

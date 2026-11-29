@@ -4,7 +4,7 @@
 import { useState, useMemo, useCallback } from 'react'
 import { AgentInfo } from './useAgentRegistry'
 
-export interface SearchFilters {
+interface SearchFilters {
   query: string
   tags: string[]
   category: string // '' = all
@@ -13,7 +13,7 @@ export interface SearchFilters {
   sortBy: 'newest' | 'oldest' | 'name' | 'name_desc'
 }
 
-export interface UseAgentSearchReturn {
+interface UseAgentSearchReturn {
   filteredAgents: AgentInfo[]
   filters: SearchFilters
   availableTags: string[]

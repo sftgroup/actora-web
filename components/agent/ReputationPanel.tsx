@@ -38,7 +38,7 @@ function formatScore(value: number | null): string {
   return `${(value * 100).toFixed(1)} / 100`
 }
 
-export interface ReputationPanelProps {
+interface ReputationPanelProps {
   chain: SubscriptionChainKey
   agentId: number | string
 }

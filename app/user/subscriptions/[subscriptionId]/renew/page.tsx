@@ -8,7 +8,9 @@ import { useAccount } from 'wagmi'
 import { formatUnits } from 'viem'
 import { useSubscriptionDetail, useUserSubscriptions } from '@/hooks/user/useUserSubscriptions'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
-import { parseSubscriptionChain, resolvePayTokenMeta } from '@/lib/contract-addresses'
+import { resolvePayTokenMeta } from '@/lib/contract-addresses'
+import { parseChainParam, type PublicChainKey } from '@/lib/chains'
+import { InvalidChainNotice } from '@/components/chain/InvalidChainNotice'
 import { CreditCard, AlertCircle, CheckCircle, Clock, ArrowLeft, Sparkles, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import Link from 'next/link'
@@ -16,21 +18,32 @@ import Link from 'next/link'
 export default function RenewPage() {
   const { isConnected } = useAccount()
   const params = useParams(); const router = useRouter()
+  const searchParams = useSearchParams()
   const subscriptionId = Number(params.subscriptionId)
 
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
-  if (!mounted) return <AppLayout><div className="flex items-center justify-center py-32"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div></AppLayout>
 
-  return <AppLayout><RenewContent subscriptionId={subscriptionId} isConnected={isConnected} router={router} /></AppLayout>
+  // 业务链只来自 URL；非法 / 缺失时直接给终止态，不挂载任何数据 hook（I3）。
+  const rawChain = searchParams?.get('chain')
+  const chain = parseChainParam(rawChain)
+
+  if (!mounted) return <AppLayout><div className="flex items-center justify-center py-32"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div></AppLayout>
+  if (!chain) {
+    return (
+      <AppLayout>
+        <InvalidChainNotice raw={rawChain} basePath={`/user/subscriptions/${subscriptionId}`} />
+      </AppLayout>
+    )
+  }
+
+  return <AppLayout><RenewContent subscriptionId={subscriptionId} isConnected={isConnected} router={router} chain={chain} /></AppLayout>
 }
 
-function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId: number; isConnected: boolean; router: any }) {
+function RenewContent({ subscriptionId, isConnected, router, chain }: { subscriptionId: number; isConnected: boolean; router: any; chain: PublicChainKey }) {
   const { t } = useTranslation()
-  const searchParams = useSearchParams()
-  // 多链：?chain=bsc → 详情 / 续费都按订阅所在链路由（与详情页同口径）。
+  // 多链：`?chain=bsc` 由外层严格解析后传入（与详情页同口径）。
   // subscriptionId 只在链内唯一，不带链会读到别的链上的同号订阅。
-  const chain = parseSubscriptionChain(searchParams?.get('chain'))
   // hook 必须无条件调用（rules-of-hooks）。此前用 require() 取 hook + 三元短路调用，
   // 既触发 lint error，又让 hook 调用顺序在渲染间漂移。
   const { data: subscription, isLoading } = useSubscriptionDetail(subscriptionId, chain)
@@ -68,7 +81,7 @@ function RenewContent({ subscriptionId, isConnected, router }: { subscriptionId:
   }
 
   return (
-    <div className="max-w-2xl mx-auto py-8 px-6 space-y-6">
+    <div className="max-w-3xl mx-auto py-8 px-6 space-y-6">
       <Link href="/user/dashboard" className="flex items-center gap-2 text-sm text-text-muted hover:text-text-secondary w-fit"><ArrowLeft className="w-4 h-4" /> {t('userRenew.back')}</Link>
 
       <div className="glass-card p-8 text-center">

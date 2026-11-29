@@ -8,20 +8,20 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { gatewayFetch } from '@/lib/gateway'
 
-export interface AgentRatingRef {
+interface AgentRatingRef {
   id: number
   chain: string
-  /** 中心化 agent 没有链上声誉，直接显示「—」。 */
-  source?: 'chain' | 'central'
+  /** 中心化 / 沙盒 agent 没有链上声誉，直接显示「—」。 */
+  source?: 'chain' | 'central' | 'sandbox'
 }
 
-export interface AgentRating {
+interface AgentRating {
   count: number
   /** 百分制分数字符串，无数据时为 "—" */
   rating: string
 }
 
-export interface UseAgentRatingsReturn {
+interface UseAgentRatingsReturn {
   ratings: Record<number, AgentRating>
   isLoading: boolean
 }

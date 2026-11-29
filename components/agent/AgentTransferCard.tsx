@@ -4,7 +4,7 @@
 // 仅 owner 可见。两步确认后调用 canonical IdentityRegistry 的
 // `safeTransferFrom` 转移 agent NFT。
 // 转移会触发两件事（UI 必须显式告知）：
-//   1. `agentWallet` 被合约清空 → 新 owner 必须重绑，否则上架/自动续订失效；
+//   1. `agentWallet` 被合约清空 → 新 owner 必须重绑，否则上架与订阅收款地址解析失效；
 //   2. 声誉、订阅、A2A 任务绑 agentId，随 NFT 一起转移。
 // 成功后给出「去重绑」入口（带 chain / agentId 预填），由新 owner 自行连接。
 // ---------------------------------------------------------------------------

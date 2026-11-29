@@ -37,7 +37,7 @@ export interface TenantPlanOption {
 }
 
 /** T9-2 链下开通申请单。 */
-export interface TenantPlanRequest {
+interface TenantPlanRequest {
   id: string
   plan_id: string
   plan_slug: string
@@ -52,22 +52,9 @@ interface X402Info {
   enabled: boolean
   priceWei?: string
   payTo?: string
-  /** OE-5: escrow 金库地址（配置时存在）。支付应调 escrow.deposit()。 */
-  escrowAddress?: string
   /** x402 实际所在链（网关 resolveChain 结果：sepolia | bsc | ethereum | base）。 */
   chain?: string
 }
-
-// InfraXEscrow.deposit()（payable，无参，emit Deposited 事件）— 金库支付调用。
-const ESCROW_DEPOSIT_ABI = [
-  {
-    name: 'deposit',
-    type: 'function',
-    stateMutability: 'payable',
-    inputs: [],
-    outputs: [],
-  },
-] as const
 
 export function useTenantPlanPurchase(opts: { accessToken: string | null; walletClient?: WalletClient }) {
   const { accessToken, walletClient } = opts
@@ -78,7 +65,6 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
   const [requests, setRequests] = useState<TenantPlanRequest[]>([])
   const [requesting, setRequesting] = useState(false)
   const [payTo, setPayTo] = useState<string>('')
-  const [escrowAddress, setEscrowAddress] = useState<string>('')
   /** 平台 Stripe 已配置（`rails.fiat.enabled`）时展示银行卡入口。 */
   const [fiatEnabled, setFiatEnabled] = useState(false)
   // x402 实际所在链（来自 /api/v1/payments/info 的 x402.chain），默认兜底 bsc。
@@ -104,7 +90,6 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
       setRequests(requestsData.requests ?? [])
       setFiatEnabled(Boolean(infoData.rails?.fiat?.enabled))
       setPayTo(infoData.x402?.payTo ?? '')
-      setEscrowAddress(infoData.x402?.escrowAddress ?? '')
       setX402Chain(infoData.x402?.chain || 'bsc')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load plans')
@@ -121,23 +106,13 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
       if (!walletClient) throw new Error('Wallet not connected')
       if (!payTo) throw new Error('x402 is not enabled on the Gateway (X402_PAY_TO missing)')
       if (!plan.price_wei) throw new Error('On-chain pricing is not configured for this plan (FIAT_TOKEN_USD_PRICE)')
-      // 支付路径：escrow 金库已配置 → 调 escrow.deposit()（emit Deposited 事件，
-      // verify 走金库判定入账）；否则原生币直转 payTo（EOA）。
-      const hash = escrowAddress
-        ? await walletClient.writeContract({
-            address: escrowAddress as Address,
-            abi: ESCROW_DEPOSIT_ABI,
-            functionName: 'deposit',
-            value: BigInt(plan.price_wei),
-            chain: undefined,
-            account: walletClient.account!,
-          })
-        : await walletClient.sendTransaction({
-            to: payTo as Address,
-            value: BigInt(plan.price_wei),
-            chain: undefined,
-            account: walletClient.account!,
-          })
+      // 平台套餐走 x402 直付：原生币直接转给 payTo（escrow 金库已于 2026-11-08 下线）。
+      const hash = await walletClient.sendTransaction({
+        to: payTo as Address,
+        value: BigInt(plan.price_wei),
+        chain: undefined,
+        account: walletClient.account!,
+      })
       const res = await gatewayFetchAuthed('/api/v1/payments', {
         method: 'POST',
         body: {
@@ -159,7 +134,7 @@ export function useTenantPlanPurchase(opts: { accessToken: string | null; wallet
     } finally {
       setPurchasing(false)
     }
-  }, [walletClient, payTo, escrowAddress, x402Chain, loadPlans])
+  }, [walletClient, payTo, x402Chain, loadPlans])
 
   /**
    * Fiat purchase: create a Stripe Checkout Session for the plan, then hand the

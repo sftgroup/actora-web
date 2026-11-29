@@ -25,7 +25,7 @@ type ExportedPayloadKey = HostedPayloadKey & { privateKey: string }
 
 export default function EncryptPage() {
   const { t } = useTranslation()
-  const { form, setForm, fieldErrors, publishCurrency } = useStudio()
+  const { form, setForm, fieldErrors, clearFieldError, publishCurrency, publishChain } = useStudio()
   // 导出需要网关身份（密钥归属登录钱包）；lazy 触发，避免进页面就弹签名。
   const { accessToken, isLoading: authLoading, isAuthenticated, authenticate } = useGatewayAuth(GATEWAY_URL, { lazy: true })
 
@@ -121,11 +121,18 @@ export default function EncryptPage() {
             <label className="text-sm text-text-secondary mb-1.5 block">
               {form.pricingType === 'subscription'
                 ? t('studio.monthlyPrice', { symbol: publishCurrency })
-                : t('studio.pricePerUse', { symbol: publishCurrency })}
+                : t('studio.pricePerUseUsd')}
             </label>
-            <input value={form.price} onChange={e => setForm({...form, price: e.target.value})} placeholder={t('studio.pricePlaceholder')}
+            <input value={form.price} onChange={e => { setForm({...form, price: e.target.value}); clearFieldError('price') }} placeholder={t('studio.pricePlaceholder')}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none transition-colors ${fieldErrors.price ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`} />
             {fieldErrors.price && <p className="text-xs text-red-400 mt-1">{fieldErrors.price}</p>}
+            {/* 按次调用以 USDC 结算，单位是美元；`priceUsdCents` 直接取这里 ×100。
+                但 x402 仅在 Base 提供，其它链的按次价不会产生 402 收款。 */}
+            {form.pricingType === 'per-use' && (
+              <p className="text-xs text-text-muted mt-1">
+                {t(publishChain === 'base' ? 'studio.pricePerUseUsdHint' : 'studio.pricePerUseUsdHintNonBase')}
+              </p>
+            )}
           </div>
           {/* 市场分发配置：只决定「上架」时市场如何调用与展示；发布本身不会上架。 */}
           <div className="p-4 rounded-xl bg-white/3 border border-white/5 space-y-3">

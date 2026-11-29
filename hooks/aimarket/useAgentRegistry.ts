@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { GATEWAY_URL } from '@/lib/gateway'
 
-export interface AgentPlan {
+interface AgentPlan {
   planId: number
   price: string
   period: string
@@ -71,7 +71,8 @@ export interface AgentInfo {
   updated_at?: string
   token_uri?: string
   metadata_json?: Record<string, unknown>
-  source?: 'chain' | 'central'
+  /** 沙盒（D1）：未上链、只在工作台里的 Agent，不参与主目录搜索与排名。 */
+  source?: 'chain' | 'central' | 'sandbox'
   subscriptionPlans?: AgentPlan[]
   /** 064：AgentSpec 快照（单一描述源）。 */
   spec?: AgentSpecInfo | null
@@ -79,6 +80,8 @@ export interface AgentInfo {
   endpoints?: AgentEndpointInfo[]
   /** 066：声誉三态。 */
   reputation?: AgentReputationBucket | null
+  /** 游客（无 token）是否可调用：取决于开发者是否配置了 active LLM Key。 */
+  guest_call_available?: boolean
   // compatibility
   metadata?: { name: string; description: string; tags: string[]; category?: string; capabilities: string[]; pricing?: { type: string; amount: string; currency?: string; usdCents?: number } }
   isLoaded: boolean
@@ -176,11 +179,12 @@ export function mapAgent(row: any): AgentInfo {
     updated_at: row.updated_at,
     token_uri: row.token_uri,
     metadata_json: row.metadata_json,
-    source: row.source === 'central' ? 'central' : 'chain',
+    source: row.source === 'central' ? 'central' : row.source === 'sandbox' ? 'sandbox' : 'chain',
     subscriptionPlans: plans,
     spec: mapSpec(row.spec),
     endpoints: Array.isArray(row.endpoints) ? row.endpoints.map(mapEndpoint) : [],
     reputation: mapReputationBucket(row.reputation),
+    guest_call_available: typeof row.guest_call_available === 'boolean' ? row.guest_call_available : undefined,
     metadata: {
       name: row.name,
       description: row.description,
@@ -207,15 +211,20 @@ const MAX_PAGE_SIZE = 100
 
 /**
  * 市场 Agent 列表。
- * `chain` 为 '' 时表示全部链。
+ * `chain` 为 '' 时表示全部链；`sort='reputation'` 时按成功率×置信度加权排序。
  */
-export function useAgentRegistry(batchSize: number = 12, page: number = 1, chain: string = ''): UseAgentRegistryReturn {
+export function useAgentRegistry(
+  batchSize: number = 12,
+  page: number = 1,
+  chain: string = '',
+  sort: '' | 'reputation' = '',
+): UseAgentRegistryReturn {
   // Legacy callers pass a large batchSize (e.g. 200) to load as many agents as
   // possible; the marketplace passes (pageSize, page) for server-side paging.
   const loadAll = batchSize > MAX_PAGE_SIZE
 
   const { data, isLoading, isError, error, refetch: refetchQuery } = useQuery({
-    queryKey: ['agents', 'gateway', page, batchSize, chain],
+    queryKey: ['agents', 'gateway', page, batchSize, chain, sort],
     queryFn: async () => {
       const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(batchSize)))
       const collected: any[] = []
@@ -225,6 +234,7 @@ export function useAgentRegistry(batchSize: number = 12, page: number = 1, chain
       for (;;) {
         const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) })
         if (chain) params.set('chain', chain)
+        if (sort) params.set('sort', sort)
         const res = await fetch(`${GATEWAY_URL}/api/v1/agents?${params.toString()}`)
         if (!res.ok) throw new Error(`Gateway returned ${res.status}`)
         const json = await res.json()
@@ -262,15 +272,47 @@ export function useAgentRegistry(batchSize: number = 12, page: number = 1, chain
   }
 }
 
+// ── Sandbox 分区（D1） ──────────────────────────────────────────────────────
+
+/**
+ * 未上链的沙盒 Agent（只读）。
+ *
+ * 与主目录分离：`?source=sandbox` 是独立可见性分支，沙盒不参与搜索、排序与
+ * 排名。调用方不要把返回数组交给 `useAgentSearch`，否则搜索框会命中沙盒。
+ */
+export function useSandboxRegistry(limit: number = 6) {
+  return useQuery({
+    queryKey: ['agents', 'gateway', 'sandbox', limit],
+    queryFn: async () => {
+      const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(limit)))
+      const params = new URLSearchParams({ source: 'sandbox', page: '1', pageSize: String(pageSize) })
+      const res = await fetch(`${GATEWAY_URL}/api/v1/agents?${params.toString()}`)
+      if (!res.ok) throw new Error(`Gateway returned ${res.status}`)
+      const json = await res.json()
+      const rows: any[] = json.agents || []
+      return { agents: rows.map(mapAgent), total: Number(json.total || 0) }
+    },
+    staleTime: 60_000,
+    retry: 1,
+  })
+}
+
 // ── useAgentDetail ──────────────────────────────────────────────────────────
 
-export function useAgentDetail(agentId: number, chain: string = '') {
+export function useAgentDetail(
+  agentId: number,
+  chain: string = '',
+  opts: { withGuestCall?: boolean } = {},
+) {
   return useQuery({
-    queryKey: ['agent', 'gateway', 'detail', agentId, chain],
+    queryKey: ['agent', 'gateway', 'detail', agentId, chain, opts.withGuestCall === true],
     queryFn: async () => {
       if (agentId === 0) return null
-      const params = chain ? `?chain=${encodeURIComponent(chain)}` : ''
-      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/${agentId}${params}`)
+      const params = new URLSearchParams()
+      if (chain) params.set('chain', chain)
+      // 仅市场详情页需要游客可调用状态；聊天等页面不额外查询 BYOK。
+      if (opts.withGuestCall) params.set('with_guest_call', '1')
+      const res = await fetch(`${GATEWAY_URL}/api/v1/agents/${agentId}?${params.toString()}`)
       if (!res.ok) {
         if (res.status === 404) return null
         throw new Error(`Gateway returned ${res.status}`)

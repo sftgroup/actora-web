@@ -19,14 +19,22 @@ const state = vi.hoisted(() => ({
   owner: '0x1111111111111111111111111111111111111111' as `0x${string}`,
   ownerThrows: false,
   writeContractAsync: vi.fn(),
+  switchChain: vi.fn(),
   publicClient: {} as any,
 }))
 
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: state.address, isConnected: true }),
   usePublicClient: () => state.publicClient,
-  useWriteContract: () => ({ writeContractAsync: state.writeContractAsync }),
+  useWriteContract: () => ({ mutateAsync: state.writeContractAsync }),
   useWaitForTransactionReceipt: () => ({ isLoading: false, isSuccess: false, data: undefined }),
+  useConfig: () => ({}),
+}))
+
+vi.mock('wagmi/actions', () => ({
+  getAccount: () => ({ address: state.address, isConnected: true }),
+  getChainId: () => 56,
+  switchChain: state.switchChain,
 }))
 
 import { useAgentTransfer } from '@/hooks/useAgentTransfer'
@@ -38,6 +46,8 @@ beforeEach(() => {
   state.ownerThrows = false
   state.writeContractAsync.mockReset()
   state.writeContractAsync.mockImplementation(async () => TX)
+  state.switchChain.mockReset()
+  state.switchChain.mockImplementation(async () => undefined)
   state.publicClient = {
     readContract: vi.fn(async () => {
       if (state.ownerThrows) throw new Error('reverted')

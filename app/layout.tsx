@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import './globals.css'
 import { CustomWagmiProvider } from '@/components/providers/WagmiProvider'
+import { AuthProvider } from '@/components/providers/AuthProvider'
 import { I18nProvider } from '@/components/providers/I18nProvider'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { PwaRegister } from '@/components/PwaRegister'
@@ -36,23 +37,26 @@ export const viewport: Viewport = {
   themeColor: '#0a0a0f',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
   // 读 cookie 会把路由转为动态渲染：服务端必须拿到上一份钱包状态，才能让首屏
   // HTML 与客户端一致（否则回访用户会命中 React #425 / #418 / #423）。
-  const cookie = headers().get('cookie')
+  // Next 15：headers() 改为异步 API。
+  const cookie = (await headers()).get('cookie')
   return (
     <html lang="en" className="dark">
       <body className="font-sans antialiased">
         <PwaRegister />
         <I18nProvider>
           <CustomWagmiProvider cookie={cookie}>
-            <ErrorBoundary>
-              {children}
-            </ErrorBoundary>
+            <AuthProvider>
+              <ErrorBoundary>
+                {children}
+              </ErrorBoundary>
+            </AuthProvider>
           </CustomWagmiProvider>
         </I18nProvider>
       </body>

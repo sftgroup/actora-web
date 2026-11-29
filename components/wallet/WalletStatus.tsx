@@ -24,10 +24,10 @@ export function WalletStatus() {
   }
 
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
       <Wallet className="w-3.5 h-3.5 text-text-muted" />
-      <span className="text-text-secondary">{shortAddress(address)}</span>
-      <span className="px-1.5 py-0.5 bg-accent-purple/10 text-accent-purple rounded text-[10px] font-medium">{getChainName(chainId)}</span>
+      <span className="truncate min-w-0 text-text-secondary">{shortAddress(address)}</span>
+      <span className="whitespace-nowrap shrink-0 px-1.5 py-0.5 bg-accent-purple/10 text-accent-purple rounded text-[10px] font-medium">{getChainName(chainId)}</span>
     </div>
   )
 }

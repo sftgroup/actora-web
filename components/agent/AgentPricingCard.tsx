@@ -100,7 +100,9 @@ export function AgentPricingCard({
             {currentPerCall ?? t('agentPricing.effectiveUnset')}
           </span>
         </div>
-        <p className="text-xs text-text-muted">{t('agentPricing.perCallHint')}</p>
+        <p className="text-xs text-text-muted">
+          {t(chain === 'base' ? 'agentPricing.perCallHint' : 'agentPricing.perCallHintNonBase')}
+        </p>
       </div>
 
       {!isLoading && !listing ? (

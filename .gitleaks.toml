@@ -35,4 +35,6 @@ regexes = [
   '''actora-conv-internal-token-2026''',
   # .env.example 中的空占位（generic-api-key 跨行误报）
   '''AA_RELAY_API_KEY=\s*''',
+  # i18n 徽章 key（generic-api-key 误报）
+  '''billing\.x402PayeeBadge[A-Za-z]*''',
 ]

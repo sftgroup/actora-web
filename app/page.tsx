@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Hexagon, Shield, Key, Users, Terminal, ArrowRight, Sparkles, Cpu, Lock, Globe, Zap, Coins } from 'lucide-react'
+import { Hexagon, Shield, Key, Users, Terminal, ArrowRight, Sparkles, Cpu, Lock, Globe, Zap, Coins, Boxes } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Header } from '@/components/layout/Header'
 import { supportedChains } from '@/lib/wagmi/config'
@@ -54,17 +54,25 @@ export default function HomePage() {
             {t('home.heroDesc')}
           </p>
 
+          {/* 两条发布路径：沙盒先试 / 直接上链；身份选择入口另见 /start */}
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/studio" className="btn-primary text-base px-8 py-3.5">
-              <Sparkles className="w-4 h-4" />
-              {t('home.createAgent')}
+            <Link href="/sandbox" className="btn-primary text-base px-8 py-3.5">
+              <Boxes className="w-4 h-4" />
+              {t('home.pathSandbox')}
               <ArrowRight className="w-4 h-4" />
             </Link>
-            <Link href="/marketplace" className="btn-secondary text-base px-8 py-3.5">
-              <Globe className="w-4 h-4" />
-              {t('home.exploreMarket')}
+            <Link href="/studio" className="btn-secondary text-base px-8 py-3.5">
+              <Sparkles className="w-4 h-4" />
+              {t('home.pathStudio')}
             </Link>
           </div>
+          <p className="mt-5 text-sm text-text-muted">
+            <Link href="/start" className="text-accent-cyan hover:underline">{t('home.chooseRole')}</Link>
+            <span className="mx-2">·</span>
+            <Link href="/marketplace" className="hover:text-text-secondary transition-colors">{t('home.exploreMarket')}</Link>
+            <span className="mx-2">·</span>
+            <Link href="/plans" className="hover:text-text-secondary transition-colors">{t('home.plansCta')}</Link>
+          </p>
 
           {/* Stats row */}
           <div className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-8">
@@ -179,7 +187,7 @@ export default function HomePage() {
                 {t('home.ctaDesc')}
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href="/studio" className="btn-primary text-base px-8 py-3.5">
+                <Link href="/start" className="btn-primary text-base px-8 py-3.5">
                   <Zap className="w-4 h-4" />
                   {t('home.startBuilding')}
                 </Link>

@@ -4,7 +4,7 @@
 // legacy scoped-key JWT 会被 v3 拒绝（401 Not Authorized），而 legacy
 // pinning API（pinJSONToIPFS）接受。
 import { NextRequest, NextResponse } from 'next/server'
-import i18n from '@/lib/i18n'
+import i18n from '@/lib/i18n/server'
 
 const PINATA_PIN_JSON = 'https://api.pinata.cloud/pinning/pinJSONToIPFS'
 

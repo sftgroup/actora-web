@@ -5,6 +5,7 @@
 //   · 护照（描述来源 / 端点 / 探活 / 声誉三态）       —— 064 / 066 / 071
 //   · 最近调用回执（公开可回查）                      —— 065
 //   · 收款地址（置空 = 撤回收款意图）                 —— 062 / 072
+//   · 平台模型兜底（无 BYOK 时由平台执行）            —— P6
 //   · 定价（按次单价即 402 实际报价）                 —— agentPricing
 //   · Webhook 订阅（回执与端点状态事件）              —— 065 / 070
 //
@@ -12,21 +13,41 @@
 // ---------------------------------------------------------------------------
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useAccount } from 'wagmi'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Loader2, Search, ShieldCheck, Tag, Wallet } from 'lucide-react'
+import { AlertCircle, Cpu, Loader2, Search, ShieldCheck, Tag, Wallet } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AgentPassport, AgentReceiptsCard } from '@/components/agent/AgentPassport'
 import { AgentPayoutCard } from '@/components/agent/AgentPayoutCard'
+import { AgentPlatformLlmCard } from '@/components/agent/AgentPlatformLlmCard'
 import { AgentPublishCard } from '@/components/agent/AgentPublishCard'
 import { AgentPricingCard } from '@/components/agent/AgentPricingCard'
 import { AgentWebhooksCard } from '@/components/agent/AgentWebhooksCard'
 import { AgentEndpointHealthCard } from '@/components/agent/AgentEndpointHealthCard'
+import { InvalidChainNotice } from '@/components/chain/InvalidChainNotice'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { useAgentDetail } from '@/hooks/aimarket/useAgentRegistry'
-import { PUBLIC_CHAINS, type SubscriptionChainKey } from '@/lib/contract-addresses'
+import { PUBLIC_CHAINS, parseChainParam, type SubscriptionChainKey } from '@/lib/chains'
 import { GATEWAY_URL } from '@/lib/gateway'
+
+/** 控制台可管理的 Agent：三条市场链 + 平台库（central，负 ID）。 */
+type ConsoleChain = SubscriptionChainKey | 'central'
+const CONSOLE_CHAINS: readonly ConsoleChain[] = ['central', ...PUBLIC_CHAINS]
+
+/** 严格解析控制台链参数；central 专指平台库里的中心化 Agent（负 ID）。 */
+function parseConsoleChain(v: unknown): ConsoleChain | null {
+  const s = String(v ?? '').trim().toLowerCase()
+  if (s === 'central') return 'central'
+  return parseChainParam(s)
+}
+
+/** 链与 ID 必须匹配：central 用负 ID，链上用正整数 ID。 */
+function idMatchesChain(chain: ConsoleChain, raw: string): boolean {
+  if (chain === 'central') return /^-\d+$/.test(raw) && Number(raw) < 0
+  return /^\d+$/.test(raw) && Number(raw) > 0
+}
 
 export default function AgentConsolePage() {
   const { t } = useTranslation()
@@ -35,17 +56,56 @@ export default function AgentConsolePage() {
     lazy: true,
   })
 
-  const [chain, setChain] = useState<SubscriptionChainKey>(PUBLIC_CHAINS[0])
+  const searchParams = useSearchParams()
+
+  const [chain, setChain] = useState<ConsoleChain>(PUBLIC_CHAINS[0])
   const [agentIdInput, setAgentIdInput] = useState('')
-  const [loaded, setLoaded] = useState<{ chain: SubscriptionChainKey; agentId: number } | null>(null)
+  const [loaded, setLoaded] = useState<{ chain: ConsoleChain; agentId: number } | null>(null)
   const [inputError, setInputError] = useState<string | null>(null)
+
+  // URL 里的 chain 非法时直接终止（I3：不静默回退），且不加载任何数据。
+  const rawChainParam = searchParams.get('chain')
+  const invalidChain = rawChainParam && !parseConsoleChain(rawChainParam) ? rawChainParam : null
+
+  // 深链：发布成功页 / 外部文档跳转过来时带 `?chain=base&agentId=1185330`，直接加载该 agent。
+  // 非法 chain 显式报错、不猜测（设计文档 I3）；effect 依赖 searchParams，手动换 agent 后不会被覆盖。
+  useEffect(() => {
+    const q = new URLSearchParams(searchParams.toString())
+    const rawChain = q.get('chain')
+    const rawAgentId = (q.get('agentId') ?? '').trim()
+    if (!rawChain && !rawAgentId) return
+
+    const parsedChain = rawChain ? parseConsoleChain(rawChain) : null
+    // 非法链由 InvalidChainNotice 统一展示，这里不再重复写错误文案。
+    if (rawChain && !parsedChain) return
+    const targetChain: ConsoleChain = parsedChain ?? PUBLIC_CHAINS[0]
+    if (parsedChain) setChain(parsedChain)
+
+    if (!rawAgentId) {
+      setInputError(null)
+      return
+    }
+    if (!idMatchesChain(targetChain, rawAgentId)) {
+      setInputError(t('agentConsole.invalidIdForChain', { chain: targetChain }))
+      return
+    }
+    const id = Number(rawAgentId)
+    if (!Number.isSafeInteger(id)) return
+    setInputError(null)
+    setAgentIdInput(rawAgentId)
+    setLoaded({ chain: targetChain, agentId: id })
+  }, [searchParams, t])
 
   const { data: agent, isLoading } = useAgentDetail(loaded?.agentId ?? 0, loaded?.chain ?? '')
 
   const handleLoad = () => {
     const raw = agentIdInput.trim()
+    if (!idMatchesChain(chain, raw)) {
+      setInputError(t('agentConsole.invalidIdForChain', { chain }))
+      return
+    }
     const id = Number(raw)
-    if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(id) || id === 0) {
+    if (!Number.isSafeInteger(id)) {
       setInputError(t('agentConsole.invalidId'))
       return
     }
@@ -54,6 +114,14 @@ export default function AgentConsolePage() {
   }
 
   const isOwner = Boolean(agent?.owner && address && agent.owner.toLowerCase() === address.toLowerCase())
+
+  if (invalidChain) {
+    return (
+      <AppLayout>
+        <InvalidChainNotice raw={invalidChain} basePath="/user/agents" />
+      </AppLayout>
+    )
+  }
 
   return (
     <AppLayout>
@@ -71,12 +139,12 @@ export default function AgentConsolePage() {
           <div className="flex flex-wrap gap-3">
             <select
               value={chain}
-              onChange={(e) => setChain(e.target.value as SubscriptionChainKey)}
+              onChange={(e) => setChain(e.target.value as ConsoleChain)}
               className="input text-sm"
             >
-              {PUBLIC_CHAINS.map((c) => (
+              {CONSOLE_CHAINS.map((c) => (
                 <option key={c} value={c}>
-                  {c.toUpperCase()}
+                  {c === 'central' ? t('agentConsole.chainCentral') : c.toUpperCase()}
                 </option>
               ))}
             </select>
@@ -154,9 +222,23 @@ export default function AgentConsolePage() {
 
             <section className="glass-card p-6 space-y-4">
               <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-accent-cyan" /> {t('agentPlatformLlm.title')}
+              </h2>
+              <p className="text-xs text-text-muted">{t('agentPlatformLlm.subtitle')}</p>
+              <AgentPlatformLlmCard
+                chain={loaded.chain}
+                agentId={loaded.agentId}
+                accessToken={accessToken}
+              />
+            </section>
+
+            <section className="glass-card p-6 space-y-4">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Tag className="w-4 h-4 text-accent-purple" /> {t('agentPricing.title')}
               </h2>
-              <p className="text-xs text-text-muted">{t('agentPricing.subtitle')}</p>
+              <p className="text-xs text-text-muted">
+                {t(loaded.chain === 'base' ? 'agentPricing.subtitle' : 'agentPricing.subtitleNonBase')}
+              </p>
               <AgentPricingCard
                 chain={loaded.chain}
                 agentId={loaded.agentId}

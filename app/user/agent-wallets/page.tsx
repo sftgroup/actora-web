@@ -14,11 +14,14 @@ import { AlertCircle, CheckCircle2, Link2, Loader2, RefreshCw, Wallet } from 'lu
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAgentWalletRebind } from '@/hooks/useAgentWalletRebind'
 import {
+  CHAINS as CHAIN_META,
+  DEFAULT_CHAIN_KEY,
   PUBLIC_CHAINS,
   getExplorerTxUrl,
-  parseSubscriptionChain,
+  parseChainParam,
   type SubscriptionChainKey,
-} from '@/lib/contract-addresses'
+} from '@/lib/chains'
+import { InvalidChainNotice } from '@/components/chain/InvalidChainNotice'
 
 /** hook / 合约错误码 → i18n key（未知错误按通用失败展示）。 */
 const ERROR_KEYS: Record<string, string> = {
@@ -30,17 +33,51 @@ const ERROR_KEYS: Record<string, string> = {
 }
 
 export default function AgentWalletsPage() {
-  const { t } = useTranslation()
   const { address, isConnected } = useAccount()
-
   const searchParams = useSearchParams()
+
   // 支持从 Agent 转移卡片跳转时预填（?chain=bsc&agentId=12）：
   // 转移会清空 agentWallet，新 owner 需立即重绑才能上架/收款。
-  const presetChain = parseSubscriptionChain(searchParams.get('chain') || 'bsc')
+  const rawChain = searchParams.get('chain')
+  // 缺失 chain → 页内默认 BSC（可用链选择器切换）；非法 → 终止态，不发起任何读请求（I3）。
+  const parsedChain = parseChainParam(rawChain)
   const presetAgentId = (searchParams.get('agentId') || '').trim()
+
+  if (rawChain && !parsedChain) {
+    return (
+      <AppLayout>
+        <InvalidChainNotice raw={rawChain} basePath="/user/agent-wallets" />
+      </AppLayout>
+    )
+  }
+
+  return (
+    <AppLayout>
+      <AgentWalletsContent
+        initialChain={parsedChain ?? DEFAULT_CHAIN_KEY}
+        presetAgentId={presetAgentId}
+        address={address}
+        isConnected={isConnected}
+      />
+    </AppLayout>
+  )
+}
+
+function AgentWalletsContent({
+  initialChain,
+  presetAgentId,
+  address,
+  isConnected,
+}: {
+  initialChain: SubscriptionChainKey
+  presetAgentId: string
+  address?: `0x${string}`
+  isConnected: boolean
+}) {
+  const { t } = useTranslation()
   const hasPreset = /^\d+$/.test(presetAgentId)
 
-  const [chain, setChain] = useState<SubscriptionChainKey>(presetChain)
+  const [chain, setChain] = useState<SubscriptionChainKey>(initialChain)
   const [agentIdInput, setAgentIdInput] = useState(hasPreset ? presetAgentId : '')
   const [committedId, setCommittedId] = useState(hasPreset ? presetAgentId : '')
   const [customWallet, setCustomWallet] = useState('')
@@ -88,8 +125,7 @@ export default function AgentWalletsPage() {
   }
 
   return (
-    <AppLayout>
-      <div className="max-w-3xl mx-auto py-8 px-6 space-y-6">
+    <div className="max-w-3xl mx-auto py-8 px-6 space-y-6">
         <div>
           <h1 className="heading-md">{t('agentWallet.title')}</h1>
           <p className="body text-text-secondary mt-1">{t('agentWallet.subtitle')}</p>
@@ -114,7 +150,7 @@ export default function AgentWalletsPage() {
                         : 'border-white/10 text-text-muted hover:text-text-secondary'
                     }`}
                   >
-                    {c === 'bsc' ? 'BSC' : c === 'ethereum' ? 'Ethereum' : 'Base'}
+                    {CHAIN_META[c].shortLabel}
                   </button>
                 ))}
               </div>
@@ -229,7 +265,7 @@ export default function AgentWalletsPage() {
                 )}
                 {transactionHash && (
                   <a
-                    href={getExplorerTxUrl(parseSubscriptionChain(chain), transactionHash)}
+                    href={getExplorerTxUrl(chain, transactionHash)}
                     target="_blank"
                     rel="noreferrer"
                     className="text-xs text-accent-cyan hover:underline break-all"
@@ -241,7 +277,6 @@ export default function AgentWalletsPage() {
             )}
           </>
         )}
-      </div>
-    </AppLayout>
+    </div>
   )
 }

@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
 import { GATEWAY_URL_OPTIONAL as gatewayUrl, gatewayFetchAuthed } from '@/lib/gateway'
 
-export interface SessionSummary {
+interface SessionSummary {
   session_id: string | number
   agent_id: number
   tenant_id: string

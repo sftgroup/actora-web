@@ -43,7 +43,7 @@ export default function AgentDetailPage() {
   const chainParam = searchParams.get('chain') || ''
   const { address, isConnected } = useAccount()
 
-  const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId, chainParam)
+  const { data: agentDetail, isLoading: isLoadingAgent } = useAgentDetail(agentId, chainParam, { withGuestCall: true })
   const chain = (agentDetail?.chain || chainParam || DEFAULT_CHAIN_KEY) as SubscriptionChain
   const { data: reputationLens } = useAgentReputation(chain, agentId)
   const { data: reviews, isLoading: reviewsLoading } = useAgentReviews(chain, agentId)
@@ -178,6 +178,24 @@ export default function AgentDetailPage() {
                 <span className="flex items-center gap-1 text-text-muted" title={t('reputation.legacyNote')}><Star className="w-3.5 h-3.5" /> {rating} ({count} {t('agentDetail.reviews')})</span>
                 {priceText && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{priceText}{pricePeriod}</span>}
                 {isCentral && <span className="px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">{t('agentDetail.central')}</span>}
+                {typeof agentDetail.guest_call_available === 'boolean' && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full ${
+                      agentDetail.guest_call_available
+                        ? 'bg-green-400/10 text-green-400'
+                        : 'bg-amber-400/10 text-amber-400'
+                    }`}
+                    title={
+                      agentDetail.guest_call_available
+                        ? t('agentDetail.guestCallAvailableHint')
+                        : t('agentDetail.guestCallUnavailableHint')
+                    }
+                  >
+                    {agentDetail.guest_call_available
+                      ? t('agentDetail.guestCallAvailable')
+                      : t('agentDetail.guestCallUnavailable')}
+                  </span>
+                )}
                 {publicChainLabel && <span className="px-2 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400">{publicChainLabel}</span>}
                 {tags.slice(0, 5).map((t: string) => <span key={t} className="px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{t}</span>)}
                 {hasActiveSub && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-400/10 text-green-400"><CheckCircle className="w-3 h-3" /> {t('agentDetail.subscribed')}</span>}

@@ -4,11 +4,12 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { Shield, Users, BarChart3, Activity, Wallet, CreditCard, Link2, Key, Ticket, Sparkles } from 'lucide-react'
+import { Shield, Users, BarChart3, Activity, Wallet, CreditCard, Link2, Key, Ticket, Sparkles, Terminal } from 'lucide-react'
 import PlatformKeysTab from './tabs/platform-keys'
 import PlansTab from './tabs/plans'
 import TenantsTab from './tabs/tenants'
 import UsageTab from './tabs/usage'
+import RunsTab from './tabs/runs'
 import SystemTab from './tabs/system'
 import RevenueTab from './tabs/revenue'
 import PaymentsTab from './tabs/payments'
@@ -17,7 +18,7 @@ import IntegrationsTab from './tabs/integrations'
 import EntitlementsTab from './tabs/entitlements'
 import SkillsTab from './tabs/skills'
 
-type Tab = 'keys' | 'plans' | 'tenants' | 'usage' | 'system' | 'revenue' | 'payments' | 'applications' | 'integrations' | 'entitlements' | 'skills'
+type Tab = 'keys' | 'plans' | 'tenants' | 'usage' | 'runs' | 'system' | 'revenue' | 'payments' | 'applications' | 'integrations' | 'entitlements' | 'skills'
 
 function getAdminHeaders(): Record<string, string> {
   const key = typeof window !== 'undefined' ? localStorage.getItem('actora_admin_key') || '' : ''
@@ -81,6 +82,7 @@ export default function AdminPage() {
             { id: 'plans' as Tab, label: t('admin.tabPlans'), icon: Shield },
             { id: 'tenants' as Tab, label: t('admin.tabTenants'), icon: Users },
             { id: 'usage' as Tab, label: t('admin.tabUsage'), icon: BarChart3 },
+            { id: 'runs' as Tab, label: t('admin.tabRuns'), icon: Terminal },
             { id: 'system' as Tab, label: t('admin.tabSystem'), icon: Activity },
             { id: 'revenue' as Tab, label: t('admin.tabRevenue'), icon: Wallet },
             { id: 'payments' as Tab, label: t('admin.tabPayments'), icon: CreditCard },
@@ -100,6 +102,7 @@ export default function AdminPage() {
         {tab === 'plans' && <PlansTab headers={getAdminHeaders()} />}
         {tab === 'tenants' && <TenantsTab headers={getAdminHeaders()} />}
         {tab === 'usage' && <UsageTab headers={getAdminHeaders()} />}
+        {tab === 'runs' && <RunsTab headers={getAdminHeaders()} />}
         {tab === 'system' && <SystemTab headers={getAdminHeaders()} />}
         {tab === 'revenue' && <RevenueTab headers={getAdminHeaders()} />}
         {tab === 'payments' && <PaymentsTab headers={getAdminHeaders()} />}

@@ -23,10 +23,16 @@ export default function TenantsTab({ headers }: { headers: Record<string, string
   }, [headers])
   useEffect(() => { fetch(page) }, [fetch, page])
 
-  const updateTenant = async (id: string, plan_slug?: string, status?: string, allow_parallel_tasks?: boolean | null) => {
+  const updateTenant = async (
+    id: string,
+    plan_slug?: string,
+    status?: string,
+    allow_parallel_tasks?: boolean | null,
+    x402_settlements_override?: number | null,
+  ) => {
     await globalThis.fetch(`${GATEWAY}/api/v1/admin/tenants/${id}`, {
       method: 'PATCH', headers,
-      body: JSON.stringify({ plan_slug, status, allow_parallel_tasks })
+      body: JSON.stringify({ plan_slug, status, allow_parallel_tasks, x402_settlements_override })
     })
     fetch(page)
   }
@@ -48,6 +54,27 @@ export default function TenantsTab({ headers }: { headers: Record<string, string
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="text-xs text-text-muted">{tn.quota_used}/{tn.quota_daily} {t('adminTenants.tokensUnit')}</div>
+                  {tn.x402_included != null && (
+                    <div className="text-xs text-text-muted">
+                      {t('adminTenants.x402Quota', { used: tn.x402_used ?? 0, included: tn.x402_included })}
+                    </div>
+                  )}
+                  {/* x402 月度结算额度覆盖：留空 = 继承套餐 */}
+                  <input
+                    type="number"
+                    min={0}
+                    defaultValue={tn.x402_settlements_override ?? ''}
+                    placeholder={tn.x402_included != null ? String(tn.x402_included) : t('adminTenants.x402OverridePlaceholder')}
+                    title={t('adminTenants.x402OverrideTitle')}
+                    onBlur={e => {
+                      const raw = e.target.value.trim()
+                      const next = raw === '' ? null : Number(raw)
+                      if (next !== null && (!Number.isInteger(next) || next < 0)) return
+                      if (next === (tn.x402_settlements_override ?? null)) return
+                      updateTenant(tn.id, undefined, undefined, undefined, next)
+                    }}
+                    className="w-20 text-xs px-2 py-1 bg-white/5 border border-white/5 rounded focus:outline-none"
+                  />
                   <select onChange={e => updateTenant(tn.id, e.target.value)} defaultValue={tn.plan_slug}
                     className="text-xs px-2 py-1 bg-white/5 border border-white/5 rounded focus:outline-none">
                     <option value="free">{t('adminTenants.planFree')}</option>

@@ -2,12 +2,12 @@
 'use client'
 
 import { AppLayout } from '@/components/layout/AppLayout'
-import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
+import { useAgentRegistry, useSandboxRegistry } from '@/hooks/aimarket/useAgentRegistry'
 import { useAgentSearch } from '@/hooks/aimarket/useAgentSearch'
 import { useAgentRatings } from '@/hooks/aimarket/useAgentRatings'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Brain, Search, Tag, ArrowRight, Star, X, ChevronDown, Check, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
+import { Brain, Search, Tag, ArrowRight, Star, X, ChevronDown, Check, ChevronLeft, ChevronRight, Wrench, FlaskConical } from 'lucide-react'
 import Link from 'next/link'
 import { formatUnits } from 'viem'
 import { PUBLIC_CHAINS, DEFAULT_CHAIN_KEY, NATIVE_SYMBOL } from '@/lib/contract-addresses'
@@ -50,7 +50,12 @@ export default function MarketplacePage() {
     pageSize,
     currentPage,
     chainFilter === 'all' ? '' : chainFilter,
+    'reputation',
   )
+
+  // Sandbox 是独立分区（D1）：不并入 agents，因此不参与搜索 / 排序 / 排名。
+  const { data: sandboxData } = useSandboxRegistry(6)
+  const sandboxAgents = sandboxData?.agents ?? []
 
   const { filteredAgents, availableTags, filters, setQuery, setTags, setSortBy, resetFilters, hasActiveFilters } = useAgentSearch(agents)
   const { ratings } = useAgentRatings(
@@ -166,12 +171,12 @@ export default function MarketplacePage() {
           </div>
 
           {/* 链过滤（全部 + PUBLIC_CHAINS + 中心化） */}
-          <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/5 rounded-2xl">
+          <div className="flex flex-wrap items-center justify-center gap-1 p-1 max-w-full bg-white/5 border border-white/5 rounded-2xl">
             {(['all', ...PUBLIC_CHAINS, CENTRAL_CHAIN] as const).map(c => (
               <button
                 key={c}
                 onClick={() => { setChainFilter(c); setCurrentPage(1) }}
-                className={`px-3 py-2 text-xs rounded-xl transition-all whitespace-nowrap ${
+                className={`px-2.5 sm:px-3 py-2 text-xs rounded-xl transition-all whitespace-nowrap ${
                   chainFilter === c ? 'bg-accent-purple/20 text-accent-purple font-medium' : 'text-text-muted hover:text-text-secondary'
                 }`}
               >
@@ -261,7 +266,22 @@ export default function MarketplacePage() {
                   ))}
                 </div>
                 <div className="flex items-center justify-between text-xs text-text-muted pt-3 border-t border-white/5">
-                  <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-400/70" /> {ratings[agent.id]?.rating ?? '—'}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="flex items-center gap-1"><Star className="w-3 h-3 text-yellow-400/70" /> {ratings[agent.id]?.rating ?? '—'}</span>
+                    {/* 声誉徽章：付费调用成功率（付款后执行失败也计入，不补偿只降权） */}
+                    {agent.reputation && agent.reputation.state !== 'unobserved' && agent.reputation.successRate !== null && (
+                      <span
+                        title={t('passport.successRate')}
+                        className={`px-2 py-0.5 rounded-full ${
+                          agent.reputation.state === 'verified'
+                            ? 'bg-green-400/10 text-green-400'
+                            : 'bg-yellow-400/10 text-yellow-400'
+                        }`}
+                      >
+                        {(agent.reputation.successRate * 100).toFixed(0)}%
+                      </span>
+                    )}
+                  </span>
                   <span className="flex items-center gap-1">
                     {pricing.amount ?? '—'}
                     <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -294,6 +314,48 @@ export default function MarketplacePage() {
               {t('marketplace.nextPage')} <ChevronRight className="w-4 h-4" />
             </button>
           </div>
+        )}
+        {/* Sandbox 分区（D1）：未上链，独立展示，不进主目录搜索与排名 */}
+        {sandboxAgents.length > 0 && (
+          <section className="space-y-4 pt-6 border-t border-white/5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-semibold flex items-center gap-2">
+                  <FlaskConical className="w-4 h-4 text-accent-cyan" />
+                  {t('marketplace.sandboxSection')}
+                </h2>
+                <p className="text-xs text-text-muted mt-1">{t('marketplace.sandboxSectionHint')}</p>
+              </div>
+              <Link href="/sandbox" className="text-xs text-accent-purple hover:underline flex items-center gap-1">
+                {t('marketplace.sandboxManage')} <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {sandboxAgents.map(agent => (
+                <Link key={`sandbox-${agent.id}`} href="/sandbox" className="glass-card glass-card-hover p-5 group block">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-accent-cyan/10 border border-white/5 flex items-center justify-center">
+                      <FlaskConical className="w-5 h-5 text-accent-cyan" />
+                    </div>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">
+                      {t('marketplace.sandboxBadge')}
+                    </span>
+                  </div>
+                  <h3 className="font-medium mb-1 truncate group-hover:text-accent-purple transition-colors">
+                    {agent.metadata?.name || `Agent #${agent.id}`}
+                  </h3>
+                  <p className="text-sm text-text-secondary line-clamp-2 mb-3 min-h-[40px]">
+                    {agent.metadata?.description || t('marketplace.noDescription')}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(agent.metadata?.tags || []).slice(0, 4).map((tag: string) => (
+                      <span key={tag} className="text-xs px-2 py-0.5 rounded-full bg-white/5 text-text-muted">{tag}</span>
+                    ))}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </AppLayout>

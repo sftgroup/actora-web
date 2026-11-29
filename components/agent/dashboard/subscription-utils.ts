@@ -82,7 +82,7 @@ export const formatPrice = (price: bigint, tokenAddress: string | null | undefin
   return `${formattedPrice} ${symbol}`
 }
 
-export const getBillingPeriodLabel = (billingPeriod: BillingPeriod): string => {
+const getBillingPeriodLabel = (billingPeriod: BillingPeriod): string => {
   const period = BILLING_PERIODS.find(p => p.value === billingPeriod)
   return period ? i18n.t(period.label) : i18n.t('subscriptionUtils.periodDays', { count: billingPeriod })
 }

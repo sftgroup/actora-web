@@ -11,7 +11,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { GATEWAY_URL } from '@/lib/gateway'
 
-export interface AgentReceiptSummary {
+interface AgentReceiptSummary {
   receiptId: string
   chain: string
   agentId: number
@@ -25,7 +25,7 @@ export interface AgentReceiptSummary {
   signature: string
 }
 
-export interface UseAgentReceiptsReturn {
+interface UseAgentReceiptsReturn {
   receipts: AgentReceiptSummary[]
   isLoading: boolean
   isError: boolean

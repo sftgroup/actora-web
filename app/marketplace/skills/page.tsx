@@ -162,12 +162,12 @@ export default function SkillsPage() {
     <AppLayout>
       <div className="max-w-6xl mx-auto py-8 px-4">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="heading-md mb-2">{t('marketplaceSkills.title')}</h1>
             <p className="body text-text-secondary">{t('marketplaceSkills.subtitle')}</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 flex-wrap">
             <button
               onClick={() => { setShowMySkills(!showMySkills); setShowSubmit(false) }}
               className={`btn-secondary text-sm ${showMySkills ? 'bg-accent-cyan/10 border-accent-cyan/20' : ''}`}>

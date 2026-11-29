@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   owner: '0x1111111111111111111111111111111111111111' as `0x${string}`,
   agentWallet: '0x0000000000000000000000000000000000000000' as `0x${string}`,
   writeContractAsync: vi.fn(),
+  switchChain: vi.fn(),
   signTypedData: vi.fn(),
   publicClient: {} as any,
 }))
@@ -29,9 +30,17 @@ const state = vi.hoisted(() => ({
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: state.address, isConnected: true }),
   usePublicClient: () => state.publicClient,
-  useWalletClient: () => ({ data: { signTypedData: state.signTypedData } }),
-  useWriteContract: () => ({ writeContractAsync: state.writeContractAsync }),
+  useWriteContract: () => ({ mutateAsync: state.writeContractAsync }),
   useWaitForTransactionReceipt: () => ({ isLoading: false, isSuccess: false, data: undefined }),
+  useConfig: () => ({}),
+}))
+
+vi.mock('wagmi/actions', () => ({
+  getAccount: () => ({ address: state.address, isConnected: true }),
+  getChainId: () => 56,
+  switchChain: state.switchChain,
+  // EIP-712 签名由目标链的 wallet client 产生（写前已由 useEnsureChain 校正网络）
+  getWalletClient: async () => ({ signTypedData: state.signTypedData }),
 }))
 
 import { useAgentWalletRebind, isWalletBound, parseAgentId } from '@/hooks/useAgentWalletRebind'
@@ -45,6 +54,8 @@ beforeEach(() => {
   state.signTypedData.mockImplementation(async () => SIG)
   state.writeContractAsync.mockReset()
   state.writeContractAsync.mockImplementation(async () => TX)
+  state.switchChain.mockReset()
+  state.switchChain.mockImplementation(async () => undefined)
   state.publicClient = {
     getBlock: vi.fn(async () => ({ timestamp: BLOCK_TS })),
     readContract: vi.fn(async ({ functionName }: { functionName: string }) => {

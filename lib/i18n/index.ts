@@ -10,7 +10,7 @@ const resources = {
   'zh-CN': { translation: zhCNTranslation },
 }
 
-export const SUPPORTED_LANGS = ['en', 'zh-Hant', 'zh-CN'] as const
+const SUPPORTED_LANGS = ['en', 'zh-Hant', 'zh-CN'] as const
 export type SupportedLang = (typeof SUPPORTED_LANGS)[number]
 
 const STORAGE_KEY = 'i18nextLng'

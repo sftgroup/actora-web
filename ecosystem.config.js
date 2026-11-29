@@ -4,7 +4,7 @@ module.exports = {
   // 权威说明见 DEPLOYMENT.md §2.2（服务托管）/ §3.1（前端部署）。
   // 生产实际启动形式（2026-09-19 加固后，`pm2 describe actora-frontend` 实测）：
   //   pm2 start /usr/bin/bash --name actora-frontend \
-  //     --cwd /home/ubuntu/Actora/frontend --max-memory-restart 600M \
+  //     --cwd /home/<user>/<repo>/frontend --max-memory-restart 600M \
   //     -- -c 'npx next start -p 3100 -H 127.0.0.1'
   //
   // 历史命名已废弃：应用名 erc8000-platform（现为 actora-frontend）、端口 3000（现为 3100）。
@@ -17,7 +17,7 @@ module.exports = {
       name: 'actora-frontend',
       script: '/usr/bin/bash',
       args: '-c "npx next start -p 3100 -H 127.0.0.1"',
-      cwd: '/home/ubuntu/Actora/frontend',
+      cwd: '/home/<user>/<repo>/frontend',
       instances: 1,
       exec_mode: 'fork',
       // 基线内存 ~86 MB；600 MB 上限用于防 next-server 失控（DEPLOYMENT.md §2.2）

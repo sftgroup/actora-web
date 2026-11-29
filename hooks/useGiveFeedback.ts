@@ -13,19 +13,19 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { useAccount, useWriteContract } from 'wagmi'
+import { useAccount } from 'wagmi'
 import { keccak256, toBytes, type Hex } from 'viem'
 import { REPUTATION_REGISTRY_CANONICAL_ABI } from '@/abis/ReputationRegistryCanonical'
 import {
-  CHAIN_ID_BY_CHAIN,
   canonicalReputationRegistryFor,
   type SubscriptionChainKey,
 } from '@/lib/contract-addresses'
+import { useChainWrite, ChainWriteError } from '@/hooks/useChainWrite'
 import { useContractTx } from './useContractTx'
 
-export const ZERO_FEEDBACK_HASH: Hex = `0x${'0'.repeat(64)}`
+const ZERO_FEEDBACK_HASH: Hex = `0x${'0'.repeat(64)}`
 
-export interface GiveFeedbackParams {
+interface GiveFeedbackParams {
   chain: SubscriptionChainKey
   agentId: number | string | bigint
   rating: number
@@ -34,7 +34,7 @@ export interface GiveFeedbackParams {
   tag2?: string
 }
 
-export interface UseGiveFeedbackReturn {
+interface UseGiveFeedbackReturn {
   txHash: Hex | undefined
   isConfirming: boolean
   isConfirmed: boolean
@@ -57,7 +57,7 @@ function toAgentId(value: number | string | bigint): bigint | null {
 }
 
 /** 纯计算：把 1–5 星映射为合约参数（导出于测试与复用）。 */
-export function buildFeedbackArgs(params: GiveFeedbackParams, origin: string) {
+function buildFeedbackArgs(params: GiveFeedbackParams, origin: string) {
   const agentId = toAgentId(params.agentId)
   if (agentId === null) throw new Error('invalidAgentId')
   if (!Number.isInteger(params.rating) || params.rating < 1 || params.rating > 5) {
@@ -80,9 +80,8 @@ export function buildFeedbackArgs(params: GiveFeedbackParams, origin: string) {
 }
 
 export function useGiveFeedback(params: GiveFeedbackParams): UseGiveFeedbackReturn {
-  const chainId = CHAIN_ID_BY_CHAIN[params.chain]
-  const { address, isConnected, chainId: walletChainId } = useAccount()
-  const { writeContractAsync } = useWriteContract()
+  const { address, isConnected } = useAccount()
+  const { write: chainWrite } = useChainWrite()
   const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
   const [error, setError] = useState<string | null>(null)
 
@@ -92,10 +91,6 @@ export function useGiveFeedback(params: GiveFeedbackParams): UseGiveFeedbackRetu
     if (!isConnected || !address) {
       setError('walletNotConnected')
       throw new Error('walletNotConnected')
-    }
-    if (walletChainId !== chainId) {
-      setError('wrongChain')
-      throw new Error('wrongChain')
     }
 
     let args: ReturnType<typeof buildFeedbackArgs>
@@ -109,7 +104,10 @@ export function useGiveFeedback(params: GiveFeedbackParams): UseGiveFeedbackRetu
     }
 
     try {
-      const hash = await writeContractAsync({
+      // 评价交易必须落在 agent 所在链：切链由 useChainWrite 统一处理
+      // （钱包错链时先切一次；拒绝切链则抛 ChainWriteError，下面按 reason 映射）。
+      const hash = await chainWrite({
+        chain: params.chain,
         address: canonicalReputationRegistryFor(params.chain),
         abi: REPUTATION_REGISTRY_CANONICAL_ABI,
         functionName: 'giveFeedback',
@@ -123,22 +121,21 @@ export function useGiveFeedback(params: GiveFeedbackParams): UseGiveFeedbackRetu
           args.feedbackURI,
           args.feedbackHash,
         ],
-        chainId,
       })
       setTransactionHash(hash)
       return hash
     } catch (err) {
-      const code = isUserRejected(err) ? 'userRejected' : 'txFailed'
+      const code = err instanceof ChainWriteError
+        ? (err.reason === 'switch_rejected' ? 'userRejected' : 'wrongChain')
+        : (isUserRejected(err) ? 'userRejected' : 'txFailed')
       setError(code)
       throw new Error(code)
     }
   }, [
     isConnected,
     address,
-    walletChainId,
-    chainId,
     params,
-    writeContractAsync,
+    chainWrite,
     setTransactionHash,
   ])
 

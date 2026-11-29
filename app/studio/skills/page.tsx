@@ -8,7 +8,7 @@ import { StepNav } from '@/components/studio/StepNav'
 
 export default function SkillsPage() {
   const { t } = useTranslation()
-  const { form, fieldErrors, addSkill, updateSkill, removeSkill } = useStudio()
+  const { form, fieldErrors, clearFieldError, addSkill, updateSkill, removeSkill } = useStudio()
 
   return (
     <>
@@ -32,13 +32,14 @@ export default function SkillsPage() {
             {form.skills.map((skill, i) => (
               <div key={i} className="flex gap-3 items-start p-3 rounded-xl bg-white/3 border border-white/5">
                 <div className="flex-1 space-y-2">
-                  <input value={skill.name} onChange={e => updateSkill(i, 'name', e.target.value)} placeholder={t('studio.skillNamePlaceholder')}
+                  <input value={skill.name} onChange={e => { updateSkill(i, 'name', e.target.value); clearFieldError(`skill_${i}_name`) }} placeholder={t('studio.skillNamePlaceholder')}
                     className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40 transition-colors" />
                   {fieldErrors[`skill_${i}_name`] && <p className="text-xs text-red-400">{fieldErrors[`skill_${i}_name`]}</p>}
                   <input value={skill.description} onChange={e => updateSkill(i, 'description', e.target.value)} placeholder={t('studio.skillDescPlaceholder')}
                     className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40 transition-colors" />
-                  <input value={skill.endpoint} onChange={e => updateSkill(i, 'endpoint', e.target.value)} placeholder={t('studio.skillUrlPlaceholder')}
+                  <input value={skill.endpoint} onChange={e => { updateSkill(i, 'endpoint', e.target.value); clearFieldError(`skill_${i}_endpoint`) }} placeholder={t('studio.skillUrlPlaceholder')}
                     className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm focus:outline-none focus:border-accent-cyan/40 transition-colors" />
+                  {fieldErrors[`skill_${i}_endpoint`] && <p className="text-xs text-red-400">{fieldErrors[`skill_${i}_endpoint`]}</p>}
                 </div>
                 <button onClick={() => removeSkill(i)} className="text-red-400/60 hover:text-red-400 text-sm transition-colors">{t('studio.remove')}</button>
               </div>

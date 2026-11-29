@@ -1,261 +1,48 @@
 // ---------------------------------------------------------------------------
-// Actora — useGatewayAuth Hook
+// Actora — useGatewayAuth（兼容封装）
 // ---------------------------------------------------------------------------
-// EIP-191 wallet auth → Gateway JWT.
-// 签名来源：
-//   1) wagmi 钱包（EOA，MetaMask 等浏览器钱包）—— 默认路径
-//   2) 外部签名器 —— 第三个参数 externalSigner 传入（如 partner 侧签名器）
-// Auto-requests challenge, signs, fetches token, handles renewal.
+// 登录实现已收敛到 AuthProvider（见 hooks/useAuth.ts、components/providers/
+// AuthProvider.tsx）。本 Hook 只保留旧的对外形状，避免调用点大改；新代码请直接
+// 使用 useAuth。
 // ---------------------------------------------------------------------------
 
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { useWalletClient, useAccount } from 'wagmi'
-import { gatewayFetchAuthed } from '@/lib/gateway'
+import { useCallback, useEffect } from 'react'
+import { useAccount } from 'wagmi'
+import { useAuth, type AuthContextData } from '@/hooks/useAuth'
 
-// 认证 token 持久化（按地址区分）：刷新页面时复用，避免每次重新签名
-const C_TOKEN_KEY = (addr: string) => `actora_gateway_token_c_${addr.toLowerCase()}`
-
-function getStoredCToken(addr: string): string | null {
-  try {
-    return window.localStorage.getItem(C_TOKEN_KEY(addr))
-  } catch {
-    return null
-  }
-}
-
-function storeCToken(addr: string, token: string) {
-  try {
-    window.localStorage.setItem(C_TOKEN_KEY(addr), token)
-  } catch {
-    /* ignore */
-  }
-}
-
-/** 外部签名器契约（非 wagmi 签名来源） */
-export interface ExternalSigner {
-  address: string | null
-  signMessage: ((message: string) => Promise<string>) | null
-}
-
-interface GatewayAuthState {
-  accessToken: string | null
-  isLoading: boolean
-  error: string | null
-  isAuthenticated: boolean
-}
-
-interface TenantInfo {
-  id: string
-  wallet_address: string
-  status: string
-}
-
-interface PlanInfo {
-  name: string
-  slug: string
-  quota_daily: number
-  quota_used: number
-  platform_models: { provider: string; model: string }[]
-  byok_enabled: boolean
-  rate_limit_rpm: number
-  max_concurrent: number
-}
-
-interface OwnKeyInfo {
-  id: string
-  provider: string
-  model: string
-  label: string | null
-  endpoint?: string | null
-  is_active: boolean
-  last_validated?: string | null
-}
-
-export interface GatewayContext {
+interface GatewayContext extends AuthContextData {
   accessToken: string
-  tenant: TenantInfo
-  plan: PlanInfo | null
-  ownKeys: OwnKeyInfo[]
-  usageToday: {
-    total_tokens: number
-    total_tool_calls: number
-  }
 }
 
+/**
+ * @param _gatewayUrl 兼容旧签名（实际请求地址统一由 lib/gateway 的 GATEWAY_URL 决定）
+ * @param opts.lazy    true → 不自动登录，由调用方显式 `authenticate()`
+ */
 export function useGatewayAuth(
-  gatewayUrl?: string,
+  _gatewayUrl?: string,
   opts?: { lazy?: boolean },
-  externalSigner?: ExternalSigner
 ) {
-  const { address: wagmiAddress, isConnected: wagmiConnected } = useAccount()
-  const { data: walletClient } = useWalletClient()
+  const { address, isConnected } = useAccount()
+  const { status, token, error, context, signIn, refreshContext } = useAuth()
 
-  // 签名来源优先级：显式 externalSigner > wagmi（已连接）
-  const hasExternal = !!(externalSigner && externalSigner.address)
-  const useExternal = hasExternal
-
-  const signerAddress = hasExternal ? externalSigner!.address : wagmiAddress
-  const signMessage = hasExternal ? externalSigner!.signMessage : null
-  const signerConnected = useExternal ? !!signerAddress : wagmiConnected
-
-  const [state, setState] = useState<GatewayAuthState>({
-    accessToken: null,
-    isLoading: false,
-    error: null,
-    isAuthenticated: false,
-  })
-  const [context, setContext] = useState<GatewayContext | null>(null)
-  const tokenRef = useRef<string | null>(null)
-  const expiringRef = useRef(false)
-  const authInFlightRef = useRef(false)
-
-  /**
-   * 登录并返回可用的 JWT。
-   * 返回 null 表示当前无法登录（未连接钱包 / 签名失败 / 已有登录在途）。
-   * 调用方可直接 `const token = accessToken ?? await authenticate()` 后发请求。
-   */
-  const authenticate = useCallback(async (force = false): Promise<string | null> => {
-    // wagmi 路径需要 walletClient；外部签名器路径需要 signMessage
-    if (!gatewayUrl || !signerConnected || !signerAddress || (useExternal ? !signMessage : !walletClient)) {
-      setState({ accessToken: null, isLoading: false, error: null, isAuthenticated: false })
-      setContext(null)
-      return null
-    }
-
-    // Coalesce concurrent authenticate() runs. isConnected/address/walletClient settle in
-    // rapid succession after connect, so the mount effect can invoke authenticate twice in
-    // flight. Each call fetches its own challenge; the second overwrites the first's nonce
-    // on the gateway, so the first verify returns 401 and whichever call resolves last wins
-    // the state — leaving isAuthenticated=false even though a later verify succeeded.
-    // Only the first in-flight attempt runs; later calls during that window are no-ops.
-    if (authInFlightRef.current) return tokenRef.current
-    authInFlightRef.current = true
-
-    // 复用已持久化 token（同一钱包地址）：校验通过则直接恢复会话，不再弹签名
-    if (!force) {
-      const stored = getStoredCToken(signerAddress)
-      if (stored) {
-        try {
-          const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
-            token: stored,
-          })
-          if (detailRes.ok) {
-            const detail = await detailRes.json() as {
-              tenant: TenantInfo
-              plan: PlanInfo | null
-              own_keys: OwnKeyInfo[]
-              usage_today: { total_tokens: number; total_tool_calls: number }
-            }
-            tokenRef.current = stored
-            setContext({
-              accessToken: stored,
-              tenant: detail.tenant,
-              plan: detail.plan,
-              ownKeys: detail.own_keys || [],
-              usageToday: detail.usage_today || { total_tokens: 0, total_tool_calls: 0 },
-            })
-            setState({ accessToken: stored, isLoading: false, error: null, isAuthenticated: true })
-            authInFlightRef.current = false
-            return stored
-          }
-        } catch {
-          /* token 校验失败则走完整签名流程 */
-        }
-      }
-    }
-
-    setState(prev => ({ ...prev, isLoading: true, error: null }))
-
-    try {
-      const challengeRes = await fetch(`${gatewayUrl}/api/v1/auth/challenge?address=${signerAddress}`)
-      const { challenge, timestamp } = await challengeRes.json() as { challenge: string; timestamp: number }
-
-      const signature = useExternal
-        ? await signMessage!(challenge)
-        : await walletClient!.signMessage({
-            account: walletClient!.account!,
-            message: challenge,
-          })
-
-      const verifyRes = await fetch(`${gatewayUrl}/api/v1/auth/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          wallet_address: signerAddress,
-          signature,
-          timestamp,
-          nonce: challenge.split(':').pop(),
-        }),
-      })
-      const data = await verifyRes.json() as {
-        access_token: string
-        expires_in: number
-        tenant: TenantInfo
-      }
-
-      if (!verifyRes.ok) throw new Error((data as unknown as { error: string }).error)
-
-      tokenRef.current = data.access_token
-      storeCToken(signerAddress, data.access_token)
-
-      const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
-        token: data.access_token,
-      })
-      const detail = await detailRes.json() as {
-        plan: PlanInfo | null
-        own_keys: OwnKeyInfo[]
-        usage_today: { total_tokens: number; total_tool_calls: number }
-      }
-
-      setContext({
-        accessToken: data.access_token,
-        tenant: data.tenant,
-        plan: detail.plan,
-        ownKeys: detail.own_keys || [],
-        usageToday: detail.usage_today || { total_tokens: 0, total_tool_calls: 0 },
-      })
-      setState({ accessToken: data.access_token, isLoading: false, error: null, isAuthenticated: true })
-      return data.access_token
-    } catch (err) {
-      setState({
-        accessToken: null,
-        isLoading: false,
-        error: err instanceof Error ? err.message : 'Authentication failed',
-        isAuthenticated: false,
-      })
-      setContext(null)
-      return null
-    } finally {
-      authInFlightRef.current = false
-    }
-  }, [gatewayUrl, signerConnected, signerAddress, signMessage, useExternal, walletClient])
+  const authenticate = useCallback(
+    (force = false) => signIn({ intent: 'user', force }),
+    [signIn],
+  )
 
   useEffect(() => {
-    if (!opts?.lazy) authenticate()
-  }, [authenticate, opts?.lazy])
+    if (!opts?.lazy) void authenticate()
+  }, [authenticate, opts?.lazy, address, isConnected])
 
-  const refreshContext = useCallback(async () => {
-    if (!tokenRef.current || !gatewayUrl) return
-    try {
-      const detailRes = await gatewayFetchAuthed('/api/v1/tenant/me', {
-        token: tokenRef.current,
-      })
-      if (detailRes.ok) {
-        const detail = await detailRes.json() as {
-          plan: PlanInfo | null
-          own_keys: OwnKeyInfo[]
-          usage_today: { total_tokens: number; total_tool_calls: number }
-        }
-        setContext(prev => prev ? { ...prev, plan: detail.plan, ownKeys: detail.own_keys, usageToday: detail.usage_today } : prev)
-      } else if (detailRes.status === 401 && !expiringRef.current) {
-        expiringRef.current = true
-        authenticate()
-        expiringRef.current = false
-      }
-    } catch { /* ignore */ }
-  }, [gatewayUrl, authenticate])
-
-  return { ...state, context, authenticate, refreshContext }
+  return {
+    accessToken: token,
+    isLoading: status === 'authenticating',
+    error,
+    isAuthenticated: status === 'authenticated',
+    context: context ? ({ ...context, accessToken: token ?? '' } as GatewayContext) : null,
+    authenticate,
+    refreshContext,
+  }
 }

@@ -2,7 +2,7 @@ import { cookieToInitialState } from 'wagmi'
 import { config, DEFAULT_CHAIN } from '@/lib/wagmi/config'
 
 /** 没有可用 cookie（新访客 / 首访的老用户）时的首屏状态：未连接 + 默认链。 */
-export const defaultState = () => ({
+const defaultState = () => ({
   chainId: DEFAULT_CHAIN.id,
   connections: new Map(),
   current: null,

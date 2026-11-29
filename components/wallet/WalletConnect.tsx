@@ -1,14 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from 'wagmi'
+import { useState } from 'react'
+import { useAccount, useConnect, useConnectors, useDisconnect } from 'wagmi'
 import { Wallet, LogOut, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { supportedChains, DEFAULT_CHAIN } from '@/lib/wagmi/config'
 import { shortAddress } from '@/lib/format'
 import type { Connector } from 'wagmi'
-
-const DEFAULT_CHAIN_ID = DEFAULT_CHAIN.id
 
 // 连接器品牌显示名映射（wagmi 注入连接器在部分环境 name 为空，用 id 兜底）
 const WALLET_NAMES: Record<string, string> = {
@@ -27,28 +24,13 @@ const walletName = (c: Connector) => {
 export function WalletConnect() {
   const { t } = useTranslation()
   const [showConnectors, setShowConnectors] = useState(false)
-  const [isSwitching, setIsSwitching] = useState(false)
   const { address, isConnected } = useAccount()
-  const { connect, connectors, error, isPending } = useConnect()
-  const { disconnect } = useDisconnect()
-  const chainId = useChainId()
-  const { switchChain } = useSwitchChain()
+  const { mutate: connect, error, isPending } = useConnect()
+  const connectors = useConnectors()
+  const { mutate: disconnect } = useDisconnect()
 
-  // 对外市场链（BSC/Ethereum/Base）均为合法网络；仅当钱包停留在未支持的链
-  // 时才回落到默认链（BSC）
-  const currentChain = supportedChains.find(c => c.id === chainId)
-  const isCorrectChain = !!currentChain
-
-  // 钱包处于未支持网络时自动切换至默认链
-  useEffect(() => {
-    if (isConnected && !isCorrectChain && !isSwitching) {
-      setIsSwitching(true)
-      switchChain({ chainId: DEFAULT_CHAIN_ID }, {
-        onSuccess: () => setIsSwitching(false),
-        onError: () => setIsSwitching(false),
-      })
-    }
-  }, [isConnected, isCorrectChain, isSwitching, switchChain])
+  // 连接钱包不改变用户当前网络：错链提示与切换统一由 NetworkSwitcher 承担，
+  // 由用户在写操作前显式触发（见 useEnsureChain）。
 
   if (isConnected && address) {
     return (

@@ -2,7 +2,7 @@
 // 服务端代理：上传文件到 Pinata（legacy pinning API，无需客户端 JWT）。
 // 不依赖 pinata SDK，理由见 upload-json/route.ts（v3 API 拒绝 legacy scoped key）。
 import { NextRequest, NextResponse } from 'next/server'
-import i18n from '@/lib/i18n'
+import i18n from '@/lib/i18n/server'
 
 const PINATA_PIN_FILE = 'https://api.pinata.cloud/pinning/pinFileToIPFS'
 

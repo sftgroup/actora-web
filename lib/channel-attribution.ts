@@ -26,7 +26,7 @@ export function captureChannelRef(): string | null {
   }
 }
 
-export interface ChannelAttribution {
+interface ChannelAttribution {
   subscriber: string
   agentId: number
   planId?: number

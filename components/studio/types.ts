@@ -23,7 +23,7 @@ export const AGENT_CATEGORY_OPTIONS: { value: string; label: string }[] = [
 ]
 
 /** 市场分发配置：与「发布」解耦，发布成功后再单独点「上架」才生效。 */
-export type ListingConfig = {
+type ListingConfig = {
   /** 对外服务地址（探活与市场调用都指向它），必须 https。 */
   endpoint: string
   protocol: 'a2a' | 'mcp'
@@ -55,6 +55,23 @@ export function makeEmptyForm(): AgentForm {
   }
 }
 
+/** 按次单价换算成美元美分（与网关 `agent_listings.price_usd_cents` 同口径）。 */
+export const perCallUsdCents = (price: string): number => {
+  const n = Number(price)
+  return Number.isFinite(n) ? Math.round(n * 100) : 0
+}
+
+/** 每次调用的单价上限（美分），与网关 `MAX_PER_CALL_USD_CENTS` 一致。 */
+const MAX_PER_CALL_USD_CENTS = 10_000_000
+
+/** 按次单价必须能换算成 ≥1 美分，否则上架必然被网关 400 拒绝。 */
+const validatePerCallPrice = (form: AgentForm, errors: Record<string, string>) => {
+  if (form.pricingType !== 'per-use') return
+  const cents = perCallUsdCents(form.price)
+  if (cents < 1) errors.price = i18n.t('studioTypes.priceMinUsdCents')
+  else if (cents > MAX_PER_CALL_USD_CENTS) errors.price = i18n.t('studioTypes.priceMaxUsdCents')
+}
+
 /** 上架前的配置校验（只在点「上架」时使用，不阻断发布）。 */
 export const validateListing = (form: AgentForm): Record<string, string> => {
   const errors: Record<string, string> = {}
@@ -69,6 +86,7 @@ export const validateListing = (form: AgentForm): Record<string, string> => {
   if (secret && (secret.length < 16 || secret.length > 200)) {
     errors.paymentWebhookSecret = i18n.t('studioTypes.listingWebhookSecretLength')
   }
+  validatePerCallPrice(form, errors)
   return errors
 }
 
@@ -90,6 +108,11 @@ export const validateSkills = (form: AgentForm): Record<string, string> => {
   form.skills.forEach((s, i) => {
     if (!s.name.trim()) errors[`skill_${i}_name`] = i18n.t('studioTypes.skillNameRequired', { index: i + 1 })
     // description is optional — only validate name
+    // endpoint 可选；填了就必须是可远程调用的 https 地址（会写入加密载荷的 execution）。
+    const endpoint = (s.endpoint ?? '').trim()
+    if (endpoint && !/^https:\/\/\S+$/i.test(endpoint)) {
+      errors[`skill_${i}_endpoint`] = i18n.t('studioTypes.skillEndpointHttps', { index: i + 1 })
+    }
   })
   return errors
 }
@@ -97,5 +120,6 @@ export const validateSkills = (form: AgentForm): Record<string, string> => {
 export const validatePublish = (form: AgentForm): Record<string, string> => {
   const errors: Record<string, string> = {}
   if (!form.price || Number(form.price) <= 0) errors.price = i18n.t('studioTypes.pricePositive')
+  else validatePerCallPrice(form, errors)
   return errors
 }

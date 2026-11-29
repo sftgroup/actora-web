@@ -1,3 +1,7 @@
+// ERC-8004 canonical IdentityRegistry（0x8004A169FB4a3325136EB29fA0ceB6D2e539a432，三链同址）
+// register 三个重载全部 nonpayable、零费用；合约是标准 ERC-721（非 Enumerable），
+// 因此没有 getAgentsByOwner / getCurrentAgentId / agentExists —— 自有 Agent 列表改由
+// 网关（/api/v1/agents?owner=）提供，存在性判断用 ownerOf。
 export const IDENTITY_REGISTRY_ABI = [
   // 注册函数 - 三个重载版本
   {
@@ -5,64 +9,58 @@ export const IDENTITY_REGISTRY_ABI = [
     type: 'function',
     inputs: [],
     outputs: [{ name: 'agentId', type: 'uint256' }],
-    stateMutability: 'payable'
+    stateMutability: 'nonpayable'
   },
   {
     name: 'register',
     type: 'function',
-    inputs: [{ name: 'tokenURI', type: 'string' }],
+    inputs: [{ name: 'agentURI', type: 'string' }],
     outputs: [{ name: 'agentId', type: 'uint256' }],
-    stateMutability: 'payable'
+    stateMutability: 'nonpayable'
   },
   {
-    name: 'registerWithMetadata',
+    // canonical ERC-8004 的带元数据注册重载（旧自研合约的 registerWithMetadata 已废弃）
+    name: 'register',
     type: 'function',
     inputs: [
-      { name: 'tokenURI', type: 'string' },
-      { 
-        name: 'metadata', 
+      { name: 'agentURI', type: 'string' },
+      {
+        name: 'metadata',
         type: 'tuple[]',
         components: [
-          { name: 'key', type: 'string' },
-          { name: 'value', type: 'bytes' }
+          { name: 'metadataKey', type: 'string' },
+          { name: 'metadataValue', type: 'bytes' }
         ]
       }
     ],
     outputs: [{ name: 'agentId', type: 'uint256' }],
-    stateMutability: 'payable'
+    stateMutability: 'nonpayable'
   },
-  
-  // 查询函数
+
+  // ERC-721 查询（不存在的 token 会 revert）
   {
-    name: 'getAgentsByOwner',
+    name: 'ownerOf',
     type: 'function',
-    inputs: [{ name: 'owner', type: 'address' }],
-    outputs: [{ name: '', type: 'uint256[]' }],
+    inputs: [{ name: 'tokenId', type: 'uint256' }],
+    outputs: [{ name: '', type: 'address' }],
     stateMutability: 'view'
   },
   {
-    name: 'getCurrentAgentId',
+    name: 'balanceOf',
     type: 'function',
-    inputs: [],
+    inputs: [{ name: 'owner', type: 'address' }],
     outputs: [{ name: '', type: 'uint256' }],
     stateMutability: 'view'
   },
-  {
-    name: 'agentExists',
-    type: 'function',
-    inputs: [{ name: 'agentId', type: 'uint256' }],
-    outputs: [{ name: '', type: 'bool' }],
-    stateMutability: 'view'
-  },
-  
+
   // 元数据函数
   {
     name: 'setMetadata',
     type: 'function',
     inputs: [
       { name: 'agentId', type: 'uint256' },
-      { name: 'key', type: 'string' },
-      { name: 'value', type: 'bytes' }
+      { name: 'metadataKey', type: 'string' },
+      { name: 'metadataValue', type: 'bytes' }
     ],
     outputs: [],
     stateMutability: 'nonpayable'
@@ -72,35 +70,19 @@ export const IDENTITY_REGISTRY_ABI = [
     type: 'function',
     inputs: [
       { name: 'agentId', type: 'uint256' },
-      { name: 'key', type: 'string' }
+      { name: 'metadataKey', type: 'string' }
     ],
-    outputs: [{ name: 'value', type: 'bytes' }],
+    outputs: [{ name: '', type: 'bytes' }],
     stateMutability: 'view'
   },
-  
-  // 管理函数
-  {
-    name: 'setRegistrationFee',
-    type: 'function',
-    inputs: [{ name: 'fee', type: 'uint256' }],
-    outputs: [],
-    stateMutability: 'nonpayable'
-  },
-  {
-    name: 'withdrawFees',
-    type: 'function',
-    inputs: [],
-    outputs: [],
-    stateMutability: 'nonpayable'
-  },
-  
-  // 事件定义
+
+  // 事件定义（canonical）
   {
     name: 'Registered',
     type: 'event',
     inputs: [
       { name: 'agentId', type: 'uint256', indexed: true },
-      { name: 'tokenURI', type: 'string', indexed: false },
+      { name: 'agentURI', type: 'string', indexed: false },
       { name: 'owner', type: 'address', indexed: true }
     ]
   },
@@ -109,9 +91,9 @@ export const IDENTITY_REGISTRY_ABI = [
     type: 'event',
     inputs: [
       { name: 'agentId', type: 'uint256', indexed: true },
-      { name: 'indexedKey', type: 'bytes32', indexed: true },
-      { name: 'key', type: 'string', indexed: false },
-      { name: 'value', type: 'bytes', indexed: false }
+      { name: 'indexedMetadataKey', type: 'string', indexed: true },
+      { name: 'metadataKey', type: 'string', indexed: false },
+      { name: 'metadataValue', type: 'bytes', indexed: false }
     ]
   }
 ];

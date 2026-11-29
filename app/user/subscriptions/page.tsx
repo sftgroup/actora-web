@@ -8,13 +8,13 @@ import { useUserSubscriptions } from '@/hooks/user/useUserSubscriptions'
 import { useCentralSubscriptions, fetchCentralPlan, fetchPublisherPaymentLink, type CentralSubscription } from '@/hooks/user/useCentralSubscriptions'
 import { useCentralSubscription } from '@/hooks/useCentralSubscription'
 import { useAgentRegistry } from '@/hooks/aimarket/useAgentRegistry'
-import { SmartAccountSubscriptionsCard } from '@/components/user/SmartAccountSubscriptionsCard'
 import { useState, useMemo } from 'react'
 import {
   CreditCard, Clock, AlertTriangle, CheckCircle, XCircle,
   MessageSquare, RefreshCw, BarChart3, Loader2, Brain, ExternalLink, Zap
 } from 'lucide-react'
 import Link from 'next/link'
+import { DEFAULT_CHAIN_KEY } from '@/lib/chains'
 
 type TabFilter = 'active' | 'expiring' | 'expired'
 
@@ -168,9 +168,6 @@ export default function SubscriptionsPage() {
           ))}
         </div>
 
-        {/* 智能账户订阅（自动续订产生的订阅归属智能账户，EOA 列表查不到） */}
-        <SmartAccountSubscriptionsCard />
-
         {/* List */}
         {isLoading || isLoadingCentral ? (
           <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div>
@@ -276,7 +273,7 @@ export default function SubscriptionsPage() {
                           ? (canRenewCentral(item.central)
                               ? <button onClick={() => renewCentral(item.central!)} disabled={isRenewing} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</button>
                               : null)
-                          : <Link href={`/user/subscriptions/${item.chain?.subscriptionId}`} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</Link>}
+                          : <Link href={`/user/subscriptions/${item.chain?.subscriptionId}?chain=${item.chain?.chain ?? DEFAULT_CHAIN_KEY}`} className="font-medium hover:text-yellow-400 transition-colors">{t('userSubscriptions.renew')} →</Link>}
                       </div>
                     )}
                   </div>

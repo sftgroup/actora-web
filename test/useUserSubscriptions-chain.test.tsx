@@ -4,7 +4,9 @@
 // processPayment / cancelSubscription 必须把写操作路由到订阅所在链：
 // 地址取 CHAIN_CONTRACTS[chain].subscriptionManager，且 writeContract 带 chainId，
 // 否则 BSC/ETH/Base 订阅会用错链的合约地址签名（必然失败）。
-// mock：wagmi（useAccount/usePublicClient/useWriteContract）；react-query 用真实实现 + Provider。
+// mock：wagmi（useAccount/usePublicClient/useWriteContract/useConfig）+ wagmi/actions
+// （getAccount/getChainId/switchChain，对应 useEnsureChain 的写前切链）；
+// react-query 用真实实现 + Provider。
 // ---------------------------------------------------------------------------
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
@@ -16,13 +18,22 @@ const ZERO = '0x0000000000000000000000000000000000000000'
 const state = vi.hoisted(() => ({
   address: '0x1111111111111111111111111111111111111111' as `0x${string}`,
   writeContractAsync: vi.fn(),
+  switchChain: vi.fn(),
+  chainId: 56,
   publicClient: { readContract: vi.fn() } as any,
 }))
 
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: state.address, isConnected: true }),
   usePublicClient: () => state.publicClient,
-  useWriteContract: () => ({ writeContractAsync: state.writeContractAsync }),
+  useWriteContract: () => ({ mutateAsync: state.writeContractAsync }),
+  useConfig: () => ({}),
+}))
+
+vi.mock('wagmi/actions', () => ({
+  getAccount: () => ({ address: state.address, isConnected: true }),
+  getChainId: () => state.chainId,
+  switchChain: state.switchChain,
 }))
 
 import { useUserSubscriptions } from '@/hooks/user/useUserSubscriptions'
@@ -36,6 +47,9 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 beforeEach(() => {
   state.writeContractAsync.mockReset()
   state.writeContractAsync.mockImplementation(async () => '0x' + 'ab'.repeat(32))
+  state.switchChain.mockReset()
+  state.switchChain.mockImplementation(async () => undefined)
+  state.chainId = CHAIN_ID_BY_CHAIN.bsc
   state.publicClient.readContract.mockReset()
   state.publicClient.readContract.mockImplementation(async () => [])
   // 默认拦截链下台账请求（返回 not-ok → 按空处理），避免测试里出现真实网络请求噪音。
@@ -62,6 +76,8 @@ describe('processPayment / cancelSubscription 按链路由', () => {
   it('cancelSubscription(chain="base") → Base SubscriptionManager + chainId 8453', async () => {
     const { result } = renderHook(() => useUserSubscriptions(), { wrapper })
     await result.current.cancelSubscription(7, 'base')
+    // 钱包初始在 BSC → 写前必须切到 Base 一次，交易仍显式带目标 chainId
+    expect(state.switchChain).toHaveBeenCalledWith({}, { chainId: CHAIN_ID_BY_CHAIN.base })
     expect(state.writeContractAsync).toHaveBeenCalledWith(expect.objectContaining({
       address: CHAIN_CONTRACTS.base.subscriptionManager,
       chainId: CHAIN_ID_BY_CHAIN.base,

@@ -22,7 +22,7 @@ export type ListingProtocol = 'a2a' | 'mcp'
 export type ListingVisibility = 'public' | 'unlisted'
 export type ListingPricingType = 'subscription' | 'per_call' | 'free'
 /** 可上架的链：三条链上市场 + central（平台库里的中心化 Agent，负 ID）。 */
-export type ListingChain = SubscriptionChainKey | 'central'
+type ListingChain = SubscriptionChainKey | 'central'
 
 /** 链上 ID 为正整数；中心化 Agent 的 ID 是 `agents` 负号序列。 */
 function parseListingAgentId(chain: ListingChain, input: string | number | bigint | null | undefined): number | null {
@@ -33,7 +33,7 @@ function parseListingAgentId(chain: ListingChain, input: string | number | bigin
   return Number.isSafeInteger(n) && n < 0 ? n : null
 }
 
-export interface AgentListing {
+interface AgentListing {
   chain: string
   agent_id: number
   endpoint: string
@@ -57,7 +57,7 @@ export interface AgentListing {
   updated_at: string
 }
 
-export interface AgentListingInput {
+interface AgentListingInput {
   endpoint: string
   protocol: ListingProtocol
   tags: string[]
@@ -89,7 +89,7 @@ function errorFromBody(body: unknown, status: number): AgentListingError {
   return new AgentListingError(code, status, retryAfter, b.probe ?? null)
 }
 
-export interface UseAgentListingReturn {
+interface UseAgentListingReturn {
   agentId: number | null
   listing: AgentListing | null
   isLoading: boolean

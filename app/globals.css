@@ -124,41 +124,55 @@
   --header-h: 4rem;    /* Header.tsx h-16 = 64px */
   --toc-offset: calc(var(--header-h) + 2rem); /* TOC sticky 顶部偏移 = 96px */
 }
-.markdown-body { @apply text-[15px] leading-relaxed text-text-secondary; }
+.markdown-body {
+  @apply text-[15px] leading-relaxed text-text-secondary;
+  /* 正文/列表里的斜杠长 token（如 a/b/c/d）在窄屏可断行，避免整页横向溢出 */
+  overflow-wrap: anywhere;
+}
+.markdown-body > *:first-child { margin-top: 0; }
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,
 .markdown-body h4 { scroll-margin-top: var(--toc-offset); }
-.markdown-body h1 { @apply text-2xl font-semibold text-text-primary mb-4 pt-2; }
+.markdown-body h1 { @apply text-2xl font-semibold text-text-primary mb-4; }
 .markdown-body h2 {
-  @apply text-xl font-semibold text-text-primary mt-10 mb-3 pb-2 border-b border-border/60;
+  @apply text-xl font-semibold text-text-primary mt-12 mb-4 pb-2 border-b border-border/60;
 }
-.markdown-body h3 { @apply text-lg font-semibold text-text-primary mt-6 mb-2; }
-.markdown-body h4 { @apply text-base font-semibold text-text-primary mt-4 mb-2; }
-.markdown-body p { @apply mb-4 leading-relaxed; }
-.markdown-body ul { @apply list-disc ml-5 mb-4 space-y-1; }
-.markdown-body ol { @apply list-decimal ml-5 mb-4 space-y-1; }
-.markdown-body li { @apply leading-relaxed; }
+.markdown-body h3 { @apply text-lg font-semibold text-text-primary mt-8 mb-3; }
+.markdown-body h4 { @apply text-base font-semibold text-text-primary mt-6 mb-2; }
+.markdown-body p { @apply mb-4 leading-7; }
+.markdown-body ul { @apply list-disc ml-5 mb-4 space-y-2; }
+.markdown-body ol { @apply list-decimal ml-5 mb-4 space-y-2; }
+.markdown-body li { @apply leading-7; }
+.markdown-body li > ul,
+.markdown-body li > ol { @apply mt-2 mb-0 space-y-1; }
 .markdown-body a { @apply text-accent-cyan hover:underline; }
 .markdown-body code {
   @apply bg-bg-card px-1.5 py-0.5 rounded text-[13px] font-mono text-text-primary;
+  /* 长地址 / 长命令在行内可断，避免撑破正文列压到相邻内容 */
+  overflow-wrap: anywhere;
 }
 .markdown-body pre {
-  @apply bg-bg-card rounded-lg p-4 overflow-x-auto text-[13px] leading-relaxed mb-4 font-mono;
+  @apply bg-bg-card/70 border border-white/5 rounded-lg p-4 overflow-x-auto text-[13px] leading-6 mb-4 font-mono;
 }
-.markdown-body pre code { @apply bg-transparent p-0; }
+.markdown-body pre code { @apply bg-transparent border-0 p-0; overflow-wrap: normal; }
 .markdown-body blockquote {
-  @apply border-l-4 border-accent-cyan/40 pl-4 my-4 italic text-text-secondary;
+  @apply border-l-4 border-accent-cyan/40 bg-white/[0.03] rounded-r-lg pl-4 pr-3 py-3 my-4 italic text-text-secondary;
 }
-/* 宽表格在自身容器内横向滚动，避免 intrinsic 宽度溢出卡片压到右侧目录 */
-.markdown-body .table-wrap { @apply mb-4 overflow-x-auto; }
-.markdown-body table { @apply w-full text-sm border-collapse; }
+/* 宽表格在自身容器内横向滚动；单元格允许换行，长地址不再压到相邻列 */
+.markdown-body .table-wrap { @apply mb-5 overflow-x-auto rounded-lg border border-border/60; }
+.markdown-body table { @apply w-full min-w-[36rem] text-sm border-collapse; }
+.markdown-body thead { @apply bg-white/5; }
 .markdown-body th {
-  @apply py-2 px-3 font-semibold text-text-primary text-left whitespace-nowrap border-b border-border;
+  @apply py-2.5 px-3 font-semibold text-text-primary text-left align-top border-b border-border/60 whitespace-nowrap;
+  min-width: 6rem;
 }
 .markdown-body td {
-  @apply py-2 px-3 border-b border-border/50 align-top;
+  @apply py-2.5 px-3 align-top border-b border-border/30;
+  overflow-wrap: anywhere;
+  min-width: 6rem;
 }
-.markdown-body hr { @apply my-8 border-border/60; }
+.markdown-body tr:last-child td { border-bottom-width: 0; }
+.markdown-body hr { @apply my-10 border-border/60; }
 .markdown-body strong { @apply font-semibold text-text-primary; }
 .markdown-body img { @apply max-w-full rounded-lg my-4; }

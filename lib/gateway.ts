@@ -24,7 +24,7 @@ export function gatewayFetch(path: string, init?: RequestInit): Promise<Response
 }
 
 /** Options accepted by {@link gatewayFetchAuthed}. */
-export interface GatewayFetchOptions {
+interface GatewayFetchOptions {
   method?: string
   /** Gateway JWT; when truthy adds `Authorization: Bearer <token>`. */
   token?: string | null
@@ -42,6 +42,24 @@ const RAW_BODY_TYPES = [FormData, URLSearchParams, Blob, ArrayBuffer] as const
 function isRawBody(body: unknown): body is BodyInit {
   if (typeof body === 'string') return true
   return RAW_BODY_TYPES.some((t) => body instanceof t)
+}
+
+/**
+ * 带身份的 GET 串行队列。
+ *
+ * 免费套餐的租户并发上限是 1（`maxConcurrent`）。一个页面同时挂载多张卡片时会
+ * 并发发起多个 authed GET，直接撞出 429「Too many concurrent requests」。
+ * 这里把 authed GET 排队执行（不合并、不丢弃），从根本上避免并发冲突。
+ */
+let authedGetTail: Promise<unknown> = Promise.resolve()
+
+function enqueueAuthedGet<T>(run: () => Promise<T>): Promise<T> {
+  const next = authedGetTail.then(run, run)
+  authedGetTail = next.then(
+    () => undefined,
+    () => undefined,
+  )
+  return next
 }
 
 /**
@@ -65,12 +83,16 @@ export function gatewayFetchAuthed(path: string, opts: GatewayFetchOptions = {})
   }
 
   const url = path.startsWith('/') ? path : `/${path}`
-  return fetch(`${GATEWAY_URL}${url}`, {
-    method,
-    headers: mergedHeaders,
-    body: payload,
-    signal,
-    cache,
-    credentials,
-  })
+  const send = () =>
+    fetch(`${GATEWAY_URL}${url}`, {
+      method,
+      headers: mergedHeaders,
+      body: payload,
+      signal,
+      cache,
+      credentials,
+    })
+
+  const isRead = !method || method.toUpperCase() === 'GET'
+  return isRead && token ? enqueueAuthedGet(send) : send()
 }

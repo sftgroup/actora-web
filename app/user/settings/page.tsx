@@ -5,9 +5,10 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { Settings, Plus, Trash2, Check, X, Zap, Key, Copy, Eye, EyeOff, Loader2, ShieldCheck, AlertTriangle } from 'lucide-react'
+import { Settings, Plus, Trash2, Check, X, Zap, Key, Copy, Eye, EyeOff, Loader2, ShieldCheck, AlertTriangle, RefreshCw } from 'lucide-react'
 import { useAccount } from 'wagmi'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
+import { useAuth } from '@/hooks/useAuth'
 import { useTranslation } from 'react-i18next'
 import { GATEWAY_URL_OPTIONAL, gatewayFetchAuthed } from '@/lib/gateway'
 
@@ -35,7 +36,8 @@ const GATEWAY = GATEWAY_URL_OPTIONAL
 export default function SettingsPage() {
   const { t } = useTranslation()
   const { isConnected } = useAccount()
-  const { accessToken, isAuthenticated, context, refreshContext } = useGatewayAuth(GATEWAY)
+  const { accessToken, isAuthenticated, context, refreshContext, error: authError, isLoading: authLoading } = useGatewayAuth(GATEWAY)
+  const { apiKey: liveApiKey } = useAuth()
 
   const [showForm, setShowForm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -67,6 +69,18 @@ export default function SettingsPage() {
     finally { setBusy(false) }
   }
 
+  const setDefaultKey = async (id: string) => {
+    setBusy(true); setError(null)
+    try {
+      const r = await gatewayFetchAuthed(`/api/v1/tenant/keys/${id}/default`, {
+        method: 'POST', token: accessToken,
+      })
+      if (!r.ok) throw new Error((await r.json()).error || t('userSettings.setDefaultFailed'))
+      await refreshContext()
+    } catch (e: any) { setError(e.message) }
+    finally { setBusy(false) }
+  }
+
   const addKey = async (input: { provider: string; endpoint: string; api_key: string; model: string; label?: string }) => {
     setBusy(true); setError(null)
     try {
@@ -86,6 +100,8 @@ export default function SettingsPage() {
   }
 
   const ownKeys = context?.ownKeys || []
+  // 游客 / x402 调用只使用开发者显式设为默认的 Key。
+  const guestCallKeyId = ownKeys.find(k => k.is_default)?.id
 
   return (
     <AppLayout>
@@ -115,6 +131,19 @@ export default function SettingsPage() {
           </div>
         )}
 
+        {isConnected && !isAuthenticated && authLoading && (
+          <div className="glass-card p-4 text-sm text-text-muted flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" /> {t('userSettings.signingIn')}
+          </div>
+        )}
+
+        {isConnected && !isAuthenticated && !authLoading && authError && (
+          <div className="glass-card p-4 text-sm text-red-400 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{t('userSettings.signInFailed')}: {authError}</span>
+          </div>
+        )}
+
         {error && (
           <div className="glass-card p-4 text-sm text-red-400 flex items-center justify-between">
             <span>{error}</span>
@@ -123,7 +152,7 @@ export default function SettingsPage() {
         )}
 
         {/* ── Platform API Key ─────────────────────────────────────── */}
-        <PlatformApiKey accessToken={accessToken} />
+        <PlatformApiKey accessToken={accessToken} liveApiKey={liveApiKey} />
 
         {/* ── Own LLM Keys (server-stored BYOK) ───────────────────── */}
         <div className="space-y-3">
@@ -131,6 +160,7 @@ export default function SettingsPage() {
             <ShieldCheck className="w-4 h-4 text-accent-cyan" /> {t('userSettings.ownKeys')}
             <span className="text-xs font-normal text-text-muted">{t('userSettings.ownKeysHint')}</span>
           </div>
+          <p className="text-xs text-text-muted">{t('userSettings.guestCallHint')}</p>
 
           {ownKeys.length === 0 && !showForm ? (
             <div className="glass-card p-8 text-center">
@@ -153,12 +183,27 @@ export default function SettingsPage() {
                         >
                           {k.is_active ? t('userSettings.active') : t('userSettings.inactive')}
                         </span>
+                        {k.is_default && (
+                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-accent-purple/10 text-accent-purple">
+                            {t('userSettings.defaultKey')}
+                          </span>
+                        )}
+                        {k.id === guestCallKeyId && (
+                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-accent-cyan/10 text-accent-cyan">
+                            {t('userSettings.guestCallActive')}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-text-muted truncate">{k.provider} · {k.model} · {k.endpoint?.replace(/^https?:\/\//, '')}</div>
                       {k.last_validated && <div className="text-[11px] text-text-muted">{t('userSettings.validated', { date: new Date(k.last_validated).toLocaleString() })}</div>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    {!k.is_default && (
+                      <button onClick={() => setDefaultKey(k.id)} disabled={busy || !k.is_active} className="text-xs px-2 py-1 rounded-lg bg-white/5 text-text-muted hover:text-accent-purple transition-colors disabled:opacity-30">
+                        {t('userSettings.setDefault')}
+                      </button>
+                    )}
                     <button onClick={() => validateKey(k.id)} disabled={busy} className="text-xs px-2 py-1 rounded-lg bg-white/5 text-text-muted hover:text-accent-cyan transition-colors disabled:opacity-30">
                       {t('userSettings.validate')}
                     </button>
@@ -296,20 +341,30 @@ function KeyForm({ busy, onSubmit, onCancel }: {
   )
 }
 
-// ── Platform API Key (existing) ────────────────────────────────────────────
+// ── Platform API Key ───────────────────────────────────────────────────────
+// 展示优先级：本次会话新签发（含首次登录 / 轮换）> 旧租户的明文 Key。
+// 哈希存储的 Key 无法再次读取，因此提供「重新生成」（POST /tenant/rotate-key）。
 
-function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
+function PlatformApiKey({ accessToken, liveApiKey }: { accessToken: string | null; liveApiKey: string | null }) {
   const { t } = useTranslation()
-  const [apiKey, setApiKey] = useState<string | null>(null)
+  const [legacyKey, setLegacyKey] = useState<string | null>(null)
+  const [rotatedKey, setRotatedKey] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** 已哈希存储 / 从未签发：没有可展示的明文 Key。 */
+  const [missing, setMissing] = useState(false)
+  const [rotating, setRotating] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [showKey, setShowKey] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const gatewayUrl = GATEWAY_URL_OPTIONAL
+  const oneTimeKey = liveApiKey ?? rotatedKey
+  const apiKey = oneTimeKey ?? legacyKey
 
-  const fetchApiKey = useCallback(async () => {
-    if (!gatewayUrl || !accessToken) return
+  const fetchLegacyKey = useCallback(async () => {
+    if (!gatewayUrl) { setMissing(true); return }
+    if (!accessToken) return
     setLoading(true)
     setError(null)
     try {
@@ -320,10 +375,16 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
       const keyRes = await gatewayFetchAuthed('/api/v1/auth/api-key', {
         token: accessToken,
       })
+      if (keyRes.status === 404) {
+        // R19.1：新租户只存哈希，明文仅在签发时返回过一次。
+        setMissing(true)
+        return
+      }
       const keyData = await keyRes.json()
       if (!keyRes.ok) throw new Error(keyData.error || t('userSettings.fetchKeyFailed'))
 
-      setApiKey(keyData.api_key)
+      setLegacyKey(keyData.api_key)
+      setMissing(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('userSettings.loadKeyFailed'))
     } finally {
@@ -332,14 +393,47 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
   }, [gatewayUrl, accessToken, t])
 
   useEffect(() => {
-    if (accessToken && !apiKey) fetchApiKey()
-  }, [accessToken, fetchApiKey, apiKey])
+    if (!accessToken || liveApiKey || rotatedKey || legacyKey || missing || error) return
+    void fetchLegacyKey()
+  }, [accessToken, liveApiKey, rotatedKey, legacyKey, missing, error, fetchLegacyKey])
+
+  // 新签发 / 轮换的 Key 默认明文展示（本就只有这一次）。
+  useEffect(() => {
+    if (oneTimeKey) setShowKey(true)
+  }, [oneTimeKey])
+
+  const rotateKey = async () => {
+    if (!gatewayUrl || !accessToken) return
+    setRotating(true)
+    setError(null)
+    try {
+      const res = await gatewayFetchAuthed('/api/v1/tenant/rotate-key', {
+        method: 'POST',
+        token: accessToken,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || t('userSettings.rotateKeyFailed'))
+      setRotatedKey(data.api_key)
+      setLegacyKey(null)
+      setMissing(false)
+      setConfirming(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('userSettings.rotateKeyFailed'))
+      setConfirming(false)
+    } finally {
+      setRotating(false)
+    }
+  }
 
   const copyToClipboard = async () => {
     if (!apiKey) return
-    await navigator.clipboard.writeText(apiKey)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(apiKey)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      /* 剪贴板不可用时保持静默，用户仍可手动选中复制 */
+    }
   }
 
   if (!accessToken) {
@@ -357,6 +451,21 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
     )
   }
 
+  const confirmBlock = (
+    <div className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 space-y-2">
+      <p className="text-xs text-amber-400">{t('userSettings.rotateWarning')}</p>
+      <div className="flex items-center gap-2">
+        <button onClick={rotateKey} disabled={rotating} className="btn-primary text-xs py-1.5 px-3">
+          {rotating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+          {t('userSettings.rotateConfirm')}
+        </button>
+        <button onClick={() => setConfirming(false)} disabled={rotating} className="btn-secondary text-xs py-1.5 px-3">
+          {t('userSettings.cancel')}
+        </button>
+      </div>
+    </div>
+  )
+
   return (
     <div className="glass-card p-6 space-y-4">
       <div className="flex items-center gap-3">
@@ -367,17 +476,13 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
         </div>
       </div>
 
-      {loading ? (
+      {loading && !apiKey ? (
         <div className="flex items-center gap-2 text-sm text-text-muted py-2">
           <Loader2 className="w-4 h-4 animate-spin" /> {t('userSettings.loadingKey')}
         </div>
-      ) : error ? (
-        <div className="space-y-3">
-          <p className="text-sm text-red-400">{error}</p>
-          <button onClick={fetchApiKey} className="btn-secondary text-sm py-1.5">{t('userSettings.retry')}</button>
-        </div>
       ) : apiKey ? (
         <div className="space-y-3">
+          {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex items-center gap-2">
             <code className="flex-1 px-3 py-2.5 bg-white/5 border border-white/5 rounded-lg text-sm font-mono select-all break-all">
               {showKey ? apiKey : apiKey.slice(0, 12) + '•'.repeat(28)}
@@ -397,13 +502,42 @@ function PlatformApiKey({ accessToken }: { accessToken: string | null }) {
               {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
             </button>
           </div>
+          {oneTimeKey && (
+            <p className="text-[11px] text-amber-400 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5" /> {t('userSettings.keyOnceWarning')}
+            </p>
+          )}
           <div className="text-xs text-text-muted bg-white/3 rounded-lg p-3 space-y-1">
             <p className="font-medium text-text-secondary mb-1">{t('userSettings.usage')}</p>
             <code className="block">curl -H &quot;X-Api-Key: {apiKey.slice(0, 12)}...&quot; {gatewayUrl}/api/v1/agent/runs</code>
           </div>
+          {confirming ? confirmBlock : (
+            <button
+              onClick={() => setConfirming(true)}
+              className="text-xs text-text-muted hover:text-text-secondary inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> {t('userSettings.rotateKey')}
+            </button>
+          )}
+        </div>
+      ) : error ? (
+        <div className="space-y-3">
+          <p className="text-sm text-red-400">{error}</p>
+          <button onClick={fetchLegacyKey} className="btn-secondary text-sm py-1.5">{t('userSettings.retry')}</button>
+        </div>
+      ) : missing ? (
+        <div className="space-y-3">
+          <p className="text-sm text-text-muted">{t('userSettings.keyHashedHint')}</p>
+          {confirming ? confirmBlock : (
+            <button onClick={() => setConfirming(true)} className="btn-primary text-sm py-2">
+              <Key className="w-4 h-4" /> {t('userSettings.generateKey')}
+            </button>
+          )}
         </div>
       ) : (
-        <button onClick={fetchApiKey} className="btn-primary text-sm py-2"><Key className="w-4 h-4" /> {t('userSettings.generateKey')}</button>
+        <div className="flex items-center gap-2 text-sm text-text-muted py-2">
+          <Loader2 className="w-4 h-4 animate-spin" /> {t('userSettings.loadingKey')}
+        </div>
       )}
     </div>
   )

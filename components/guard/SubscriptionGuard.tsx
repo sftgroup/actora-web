@@ -19,7 +19,7 @@
 
 'use client'
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccount } from 'wagmi'
 import { AlertCircle, Lock, Loader2, ExternalLink } from 'lucide-react'
@@ -51,19 +51,9 @@ interface SubscriptionGuardContext {
   checkAgain: () => void
 }
 
-const GuardCtx = createContext<SubscriptionGuardContext>({
-  agentId: 0,
-  isValid: false,
-  isLoading: true,
-  error: null,
-  checkAgain: () => {},
-})
-
-export const useSubscriptionGuard = () => useContext(GuardCtx)
-
 // ── Props ──────────────────────────────────────────────────────────────────
 
-export interface SubscriptionGuardProps {
+interface SubscriptionGuardProps {
   agentId: number
   children: React.ReactNode | ((ctx: SubscriptionGuardContext) => React.ReactNode)
   /** Fallback UI when no subscription (overrides built-in gate screen) */

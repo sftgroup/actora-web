@@ -13,9 +13,11 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft, FlaskConical, Loader2, Play, RefreshCw } from 'lucide-react'
 import { useStudio } from '@/components/studio/StudioContext'
 import { useGatewayAuth } from '@/hooks/useGatewayAuth'
+import { CHAINS as CHAIN_META, PUBLIC_CHAINS } from '@/lib/chains'
 import { GATEWAY_URL, gatewayFetchAuthed } from '@/lib/gateway'
 
-const CHAINS = ['central', 'bsc', 'ethereum', 'base'] as const
+/** 可测试的 Agent 链：三条市场链（元数据来自链注册表）+ 平台库（central，负 ID）。 */
+const TEST_CHAINS = ['central', ...PUBLIC_CHAINS] as const
 
 interface ToolDef {
   name: string
@@ -69,7 +71,7 @@ export default function TestAgentPage() {
     const q = new URLSearchParams(window.location.search)
     const qChain = q.get('chain')
     const qAgentId = q.get('agentId')
-    if (qChain && (CHAINS as readonly string[]).includes(qChain)) setChain(qChain)
+    if (qChain && (TEST_CHAINS as readonly string[]).includes(qChain)) setChain(qChain)
     else if (publishedChain) setChain(publishedChain)
     if (qAgentId) setAgentId(qAgentId)
     else if (publishedAgentId !== null) setAgentId(String(publishedAgentId))
@@ -151,7 +153,11 @@ export default function TestAgentPage() {
               onChange={(e) => setChain(e.target.value)}
               className="w-full px-3 py-2 bg-white/5 border border-white/5 rounded-lg text-sm text-text-primary focus:outline-none focus:border-accent-cyan/40"
             >
-              {CHAINS.map((c) => <option key={c} value={c}>{c}</option>)}
+              {TEST_CHAINS.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'central' ? t('studio.testChainCentral') : CHAIN_META[c].label}
+                </option>
+              ))}
             </select>
           </label>
           <label className="space-y-1 text-xs text-text-muted">

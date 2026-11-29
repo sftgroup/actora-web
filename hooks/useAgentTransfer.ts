@@ -4,7 +4,7 @@
 // canonical IdentityRegistry 是标准 ERC-721，agent NFT 可直接转让（O1）。
 // 语义要点：
 //   - 转移后 `agentWallet` 由合约自动清空 → 新 owner 必须重新走 EIP-712 重绑
-//     （/user/agent-wallets），否则上架与自动续订都会被拒；
+//     （/user/agent-wallets），否则上架与订阅收款地址解析都会被拒；
 //   - 声誉、订阅、A2A 任务都绑 agentId，随 NFT 一并转移；
 //   - 用 `safeTransferFrom`：接收方若是合约但未实现 IERC721Receiver 会 revert，
 //     避免误转到不支持 NFT 的合约而永久锁死。
@@ -14,7 +14,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi'
+import { useAccount, usePublicClient } from 'wagmi'
 import { isAddress, type Address, type Hex } from 'viem'
 import { IDENTITY_REGISTRY_CANONICAL_ABI } from '@/abis/IdentityRegistryCanonical'
 import {
@@ -22,10 +22,11 @@ import {
   canonicalIdentityRegistryFor,
   type SubscriptionChainKey,
 } from '@/lib/contract-addresses'
+import { useChainWrite } from '@/hooks/useChainWrite'
 import { useContractTx } from './useContractTx'
 import { parseAgentId } from './useAgentWalletRebind'
 
-export interface AgentTransferState {
+interface AgentTransferState {
   agentId: bigint | null
   registry: Address
   chainId: number
@@ -52,7 +53,7 @@ export function useAgentTransfer(
 
   const { address } = useAccount()
   const publicClient = usePublicClient({ chainId })
-  const { writeContractAsync } = useWriteContract()
+  const { write } = useChainWrite()
   const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
   const [owner, setOwner] = useState<Address | null>(null)
@@ -114,12 +115,12 @@ export function useAgentTransfer(
         if (currentOwner.toLowerCase() !== address.toLowerCase()) throw new Error('notOwner')
         if (to.toLowerCase() === currentOwner.toLowerCase()) throw new Error('selfTransfer')
 
-        const hash = await writeContractAsync({
+        const hash = await write({
+          chain,
           address: registry,
           abi: IDENTITY_REGISTRY_CANONICAL_ABI,
           functionName: 'safeTransferFrom',
           args: [currentOwner, to as Address, agentId],
-          chainId,
         })
         setTransactionHash(hash)
         return hash
@@ -130,7 +131,7 @@ export function useAgentTransfer(
         setIsTransferring(false)
       }
     },
-    [agentId, publicClient, address, registry, writeContractAsync, chainId, setTransactionHash],
+    [agentId, publicClient, address, registry, write, chain, setTransactionHash],
   )
 
   return {

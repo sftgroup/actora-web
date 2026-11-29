@@ -7,8 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { useState, useEffect } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { useAccount, useChainId, useSwitchChain, useWalletClient, usePublicClient } from 'wagmi'
-import { formatUnits } from 'viem'
+import { useAccount, usePublicClient, useConfig } from 'wagmi'
+import { getWalletClient } from 'wagmi/actions'
 import { Loader2, AlertCircle, CheckCircle, Clock, CreditCard, ArrowLeft, Brain, Wallet, Zap } from 'lucide-react'
 import Link from 'next/link'
 import { SubscriptionManager, SubscriptionPayments } from '@actora/sdk'
@@ -16,10 +16,13 @@ import { GATEWAY_URL } from '@/lib/gateway'
 import {
   CHAIN_CONTRACTS,
   CHAIN_ID_BY_CHAIN,
-  parseSubscriptionChain,
-  resolvePayTokenMeta,
 } from '@/lib/contract-addresses'
-import { AutoRenewCard } from '@/components/user/AutoRenewCard'
+import {
+  parseChainParam,
+  type PublicChainKey,
+} from '@/lib/chains'
+import { InvalidChainNotice } from '@/components/chain/InvalidChainNotice'
+import { useEnsureChain } from '@/hooks/useEnsureChain'
 import { ONCHAIN_PERIODS } from '@/lib/billing-periods'
 import {
   useSubscriptionDetail,
@@ -35,6 +38,7 @@ const resolvePeriod = (p: string): Period => (PERIODS.includes(p) ? (p as Period
 
 export default function SubscriptionDetailPage() {
   const params = useParams()
+  const searchParams = useSearchParams()
   const { isConnected, address } = useAccount()
   const subscriptionId = Number(params.subscriptionId)
 
@@ -42,33 +46,45 @@ export default function SubscriptionDetailPage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
 
+  // 业务链只来自 URL；非法 / 缺失时直接给终止态，不挂载任何数据 hook（I3）。
+  const rawChain = searchParams?.get('chain')
+  const chain = parseChainParam(rawChain)
+
   if (!mounted) return <AppLayout><div className="flex items-center justify-center py-32"><Loader2 className="w-8 h-8 text-text-muted animate-spin" /></div></AppLayout>
+  if (!chain) {
+    return (
+      <AppLayout>
+        <InvalidChainNotice raw={rawChain} basePath={`/user/subscriptions/${subscriptionId}`} />
+      </AppLayout>
+    )
+  }
 
   return (
     <AppLayout>
-      <SubscriptionContent subscriptionId={subscriptionId} isConnected={isConnected} address={address} />
+      <SubscriptionContent subscriptionId={subscriptionId} isConnected={isConnected} address={address} chain={chain} />
     </AppLayout>
   )
 }
 
-function SubscriptionContent({ subscriptionId, isConnected, address }: { subscriptionId: number; isConnected: boolean; address?: `0x${string}` }) {
+function SubscriptionContent({ subscriptionId, isConnected, address, chain }: { subscriptionId: number; isConnected: boolean; address?: `0x${string}`; chain: PublicChainKey }) {
   const { t } = useTranslation()
-  const searchParams = useSearchParams()
-  // 多链：?chain=bsc → 详情 / 续费 / 自动续订都按订阅所在链路由。
+  // 多链：`?chain=bsc` 由外层严格解析后传入，详情 / 续费都按订阅所在链路由。
   // subscriptionId 与 planId 都只在链内唯一，不带链会串到别的链的同号对象上。
-  const chain = parseSubscriptionChain(searchParams?.get('chain'))
   const chainId = CHAIN_ID_BY_CHAIN[chain]
   // 这三个写操作（续费 / 取消 / 读计划）是 useUserSubscriptions() 的返回值，不在模块顶层
   // —— 早前用 require() 解构模块顶层导出会恒为 undefined，续费 / 取消按钮必崩。
   const { processPayment, cancelSubscription, getPlanDetails } = useUserSubscriptions()
-  const { data: walletClient } = useWalletClient()
-  const activeChainId = useChainId()
-  const { switchChainAsync } = useSwitchChain()
+  const config = useConfig()
+  const ensureChain = useEnsureChain()
   // 按订阅所在链读链上数据（计划 / 详情 / 续费）；用默认链的 client 读别链必然读空
   const publicClient = usePublicClient({ chainId })
 
-  // 写操作（续费 / 取消）前先切到订阅所在链：钱包停在其它链时向该链合约签名会被 provider 拒绝
-  const ensureChain = async () => { if (activeChainId !== chainId) await switchChainAsync({ chainId }) }
+  // x402 直付由 SDK 直接用 wallet client 签名，需在提交前显式切到订阅所在链；
+  // chain 轨道的 processPayment / cancelSubscription 内部已统一走 useChainWrite。
+  const ensureSubscriptionChain = async () => {
+    const res = await ensureChain(chain)
+    if (!res.ok) throw new Error(t('common.switchFailed'))
+  }
 
   // hook 必须无条件调用（rules-of-hooks）；无条件传值由 hook 内部兜底
   // （useSubscriptionDetail 对 falsy subscriptionId 返回 null，useAgentDetail 对 agentId===0 关停查询）。
@@ -79,11 +95,9 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   const [isProcessing, setIsProcessing] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
   const [message, setMessage] = useState('')
-  const [planPriceWei, setPlanPriceWei] = useState('')
-  const [planPeriod, setPlanPeriod] = useState(2) // BillingPeriod: 0 Daily … 4 Yearly
   // v3 `Subscription` 结构体无 planId（`subscribe(planId)` 未落库），由链上 (period, amountPaid)
   // 在该 agent 的计划集合里反查派生。派生失败（计划已下架 / 索引未同步）就置 null，
-  // 续费与自动续订入口都不渲染 —— 不能拿 planId=0 去猜。
+  // 续费入口不渲染 —— 不能拿 planId=0 去猜。
   const [planId, setPlanId] = useState<number | null>(null)
 
   useEffect(() => { if (subscriptionId && isConnected) refetch?.() }, [subscriptionId, isConnected, refetch])
@@ -105,19 +119,6 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
     return () => { cancelled = true }
   }, [chain, subscription])
 
-  // 加载计划价格（自动续订的 session 限额需要）
-  useEffect(() => {
-    if (!planId) { setPlanPriceWei(''); return }
-    getPlanDetails(planId, chain)
-      .then((p: any) => {
-        if (p && p.price > BigInt(0)) {
-          setPlanPriceWei(p.price.toString())
-          setPlanPeriod(Number(p.billingPeriod))
-        }
-      })
-      .catch(() => {})
-  }, [planId, chain, getPlanDetails])
-
   if (!isConnected) {
     return <div className="max-w-4xl mx-auto text-center py-20"><AlertCircle className="w-16 h-16 text-accent-purple/40 mx-auto mb-4" /><h2 className="heading-md mb-3">{t('common.connectWallet')}</h2><p className="body text-text-muted">{t('userSubscriptionDetail.connectDesc')}</p></div>
   }
@@ -131,23 +132,18 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   const startDate = new Date(Number(subscription.startDate) * 1000)
   const isErrorMsg = /fail|error|not connected|not configured|失败/i.test(message)
 
-  // 计价币展示元数据：token 计划（轨 A，USDC/USDT）按 6/18 位精度，原生币计划按 18 位。
-  const payMeta = resolvePayTokenMeta(subscription.payToken, chain)
-  const priceDecimals = payMeta?.decimals ?? 18
-  const priceSymbol = payMeta?.symbol ?? 'BNB'
-
   // Renew via the selected payment rail.
   const handleRenew = async () => {
     if (!address) { setMessage(t('userSubscriptionDetail.connectWalletFirst')); return }
-    if (!walletClient || !publicClient) { setMessage(t('userSubscriptionDetail.walletClientNotReady')); return }
+    if (!publicClient) { setMessage(t('userSubscriptionDetail.walletClientNotReady')); return }
     if (!planId) { setMessage(t('userSubscriptionDetail.renewalFailed')); return }
     setIsProcessing(true); setMessage('')
     try {
       const agentId = Number(subscription.agentId)
 
       // Chain rail — renew the existing subscription via the contract (wagmi).
+      // 写前切链由 processPayment 内部的 useChainWrite 统一处理。
       if (payMethod === 'chain') {
-        await ensureChain()
         const plan = await getPlanDetails(planId, chain)
         const hash = await processPayment(Number(subscription.subscriptionId), plan ?? undefined, chain)
         setMessage(hash ? t('userSubscriptionDetail.renewalSubmitted') : t('userSubscriptionDetail.renewalFailed'))
@@ -156,6 +152,9 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
       }
 
       // x402 rail — the unified SDK payment client (native-token period payment).
+      await ensureSubscriptionChain()
+      const walletClient = await getWalletClient(config, { chainId })
+      if (!walletClient) throw new Error(t('userSubscriptionDetail.walletClientNotReady'))
       const sm = new SubscriptionManager({
         contractAddress: CHAIN_CONTRACTS[chain].subscriptionManager,
         publicClient,
@@ -184,7 +183,7 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-8 px-6 space-y-6">
+    <div className="max-w-5xl mx-auto py-8 px-6 space-y-6">
       <Link href="/user/dashboard" className="flex items-center gap-2 text-sm text-text-muted hover:text-text-secondary transition-colors w-fit"><ArrowLeft className="w-4 h-4" /> {t('userSubscriptionDetail.backToDashboard')}</Link>
 
       <div className="glass-card p-8">
@@ -241,25 +240,11 @@ function SubscriptionContent({ subscriptionId, isConnected, address }: { subscri
             </button>
           )}
           {isActive && (
-            <button onClick={async () => { if (!confirm(t('userSubscriptionDetail.confirmCancel'))) return; setIsCancelling(true); try { await ensureChain(); await cancelSubscription(Number(subscription.subscriptionId), chain); setMessage(t('userSubscriptionDetail.cancelled')); refetch?.() } catch(e: any) { setMessage(t('userSubscriptionDetail.failed', { message: e.message })) } finally { setIsCancelling(false) } }} disabled={isCancelling} className="btn-secondary text-sm px-6 py-2 disabled:opacity-40 text-red-400/80">{isCancelling ? t('userSubscriptionDetail.cancelling') : t('userSubscriptionDetail.cancel')}</button>
+            <button onClick={async () => { if (!confirm(t('userSubscriptionDetail.confirmCancel'))) return; setIsCancelling(true); try { await cancelSubscription(Number(subscription.subscriptionId), chain); setMessage(t('userSubscriptionDetail.cancelled')); refetch?.() } catch(e: any) { setMessage(t('userSubscriptionDetail.failed', { message: e.message })) } finally { setIsCancelling(false) } }} disabled={isCancelling} className="btn-secondary text-sm px-6 py-2 disabled:opacity-40 text-red-400/80">{isCancelling ? t('userSubscriptionDetail.cancelling') : t('userSubscriptionDetail.cancel')}</button>
           )}
           <Link href={`/user/chat/${subscription.agentId}`} className="btn-secondary text-sm px-6 py-2">{t('userSubscriptionDetail.chat')}</Link>
         </div>
       </div>
-
-      {isActive && planId && planPriceWei && (
-        <AutoRenewCard
-          agentId={Number(subscription.agentId)}
-          planId={planId}
-          subscriptionId={Number(subscription.subscriptionId)}
-          planPriceWei={planPriceWei}
-          priceDisplay={`${formatUnits(BigInt(planPriceWei), priceDecimals)} ${priceSymbol} / ${['day', 'week', 'month', 'quarter', 'year'][planPeriod] ?? 'period'}`}
-          isActive={isActive}
-          expiresAt={subscription.endDate}
-          chain={chain}
-          payToken={subscription.payToken}
-        />
-      )}
     </div>
   )
 }

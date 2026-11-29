@@ -10,7 +10,7 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ConversationTask } from '@actora/sdk/conversation'
 
-export const TASK_STATUS_STYLE: Record<string, string> = {
+const TASK_STATUS_STYLE: Record<string, string> = {
   queued: 'bg-white/5 text-text-muted',
   running: 'bg-accent-cyan/10 text-accent-cyan',
   done: 'bg-green-400/10 text-green-400',

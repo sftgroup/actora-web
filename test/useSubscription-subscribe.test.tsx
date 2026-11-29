@@ -20,6 +20,11 @@ const state = vi.hoisted(() => ({
   writeContractAsync: vi.fn(),
   readContract: vi.fn(),
   subscribe: vi.fn(),
+  switchChain: vi.fn(),
+  walletClient: {
+    getAddresses: async () => ['0x1111111111111111111111111111111111111111'],
+    writeContract: vi.fn(),
+  },
 }))
 
 vi.mock('wagmi', () => ({
@@ -28,14 +33,18 @@ vi.mock('wagmi', () => ({
     readContract: state.readContract,
     waitForTransactionReceipt: async () => ({ status: 'success' }),
   }),
-  useWalletClient: () => ({
-    data: {
-      getAddresses: async () => ['0x1111111111111111111111111111111111111111'],
-      writeContract: vi.fn(),
-    },
-  }),
-  useWriteContract: () => ({ writeContractAsync: state.writeContractAsync, isPending: false, error: null }),
+  useWalletClient: () => ({ data: state.walletClient }),
+  useWriteContract: () => ({ mutateAsync: state.writeContractAsync, isPending: false, error: null }),
   useWaitForTransactionReceipt: () => ({ isLoading: false, isSuccess: false, data: undefined }),
+  useConfig: () => ({}),
+}))
+
+vi.mock('wagmi/actions', () => ({
+  getAccount: () => ({ address: '0x1111111111111111111111111111111111111111', isConnected: true }),
+  getChainId: () => 56,
+  switchChain: state.switchChain,
+  // 订阅走目标链的 wallet client（写前已由 useEnsureChain 校正网络）
+  getWalletClient: async () => state.walletClient,
 }))
 
 vi.mock('@actora/sdk', () => ({
@@ -56,6 +65,8 @@ beforeEach(() => {
   state.writeContractAsync.mockImplementation(async () => TX)
   state.readContract.mockReset()
   state.readContract.mockImplementation(async () => BigInt(0))
+  state.switchChain.mockReset()
+  state.switchChain.mockImplementation(async () => undefined)
   state.subscribe.mockReset()
   state.subscribe.mockImplementation(async (planId: number) => ({
     txHash: TX,

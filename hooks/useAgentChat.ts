@@ -32,7 +32,7 @@ export interface ChatMessage {
 }
 
 /** Rail: onchain — the user's wallet must create the A2A task (they pay the gas). */
-export type OnChainApprovalPayload = OnChainApprovalRequest
+type OnChainApprovalPayload = OnChainApprovalRequest
 
 interface AgentChatOptions {
   agentId: number
@@ -201,8 +201,8 @@ export function useAgentChat() {
     setIsStreaming(true)
     setThinkingText('')
 
-    // 若上一条完全相同的消息触发了花费审批，重发时沿用同一个幂等键，
-    // 让网关消费已批准的审批而不是新建一条。
+    // 若上一条完全相同的消息收到 402（需订阅 / 按次直付），重发时沿用同一个幂等键，
+    // 让网关把重试关联到同一次请求。
     const priorApproval = approvalRef.current
     const reuseKey = priorApproval != null && priorApproval.message === userInput
     const idempotencyKey = reuseKey
@@ -373,16 +373,16 @@ export function useAgentChat() {
     } catch (err: any) {
       if (err.name === 'AbortError') return
       let errorMsg = err.message || 'Unknown error'
-      // 402 = 花费策略要求审批。已发布的 SDK 只抛普通 Error（无 code），
-      // 因此同时按 HTTP 状态文本兜底。
+      // 402 = 未订阅该 Agent（需订阅，或按次直付 USDC 后重试）。已发布的 SDK 只抛
+      // 普通 Error（无 code），因此同时按 HTTP 状态文本兜底。
       const isApproval = err?.code === 'APPROVAL_REQUIRED'
         || err?.code === 'APPROVAL_PENDING'
         || err?.status === 402
         || /\(HTTP 402\)/.test(errorMsg)
-      // 保留幂等键，用户批准后重发同一条消息即可消费审批。
+      // 保留幂等键，用户订阅 / 付款后重发同一条消息即可。
       if (isApproval) {
         approvalRef.current = { message: userInput, key: idempotencyKey }
-        errorMsg += ' — approve it in Billing → Pending approvals, then resend the same message.'
+        errorMsg += ' — subscribe to this agent or pay the per-call fee, then resend the same message.'
       }
       setMessages(prev => [...prev, {
         id: `err-${Date.now()}`,

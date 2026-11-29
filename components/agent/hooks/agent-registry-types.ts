@@ -2,8 +2,10 @@
 // P5 拆分：useAgentRegistry 的类型真源（链类型 + 返回接口，纯类型无副作用）。
 // 对外仍由 components/agent/hooks/useAgentRegistry.ts 作为公开入口 re-export（AgentChain）。
 
-/** 受支持的市场链（与网关 chain 白名单 / 前端 wagmi supportedChains 同构） */
-export type AgentChain = 'bsc' | 'ethereum' | 'base'
+import type { PublicChainKey } from '@/lib/chains'
+
+/** 受支持的市场链（与前端链注册表 / 网关 chain 白名单同构） */
+export type AgentChain = PublicChainKey
 
 // TypeScript 接口定义
 export interface UseAgentRegistryReturn {
@@ -14,10 +16,8 @@ export interface UseAgentRegistryReturn {
 
   // 查询功能
   userAgents: number[]
-  currentAgentId: number
   checkAgentExists: (agentId: number) => Promise<boolean>
   refetchAgents: () => Promise<void>
-  refetchCurrentAgentId: () => Promise<void>
 
   // 元数据功能
   setMetadata: (agentId: number, key: string, value: string) => Promise<`0x${string}` | undefined>

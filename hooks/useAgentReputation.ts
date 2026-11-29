@@ -31,7 +31,7 @@ interface ReputationLensResponse {
   updatedAt: string
 }
 
-export interface AgentReputation {
+interface AgentReputation {
   objective: number | null
   subjective: number | null
   composite: number | null
@@ -42,7 +42,7 @@ export interface AgentReputation {
   updatedAt: string | null
 }
 
-export interface UseAgentReputationReturn {
+interface UseAgentReputationReturn {
   data: AgentReputation | null
   isLoading: boolean
   error: string | null

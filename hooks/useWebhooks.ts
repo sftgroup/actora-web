@@ -5,22 +5,32 @@
 //   POST   /api/v1/webhooks       新建（secret 仅本次响应返回）
 //   DELETE /api/v1/webhooks/:id   撤销（软删 active=false）
 //
-// 事件：receipt.created（默认）/ endpoint.down / endpoint.recovered / '*'
+// 事件：receipt.created（默认）/ endpoint.down / endpoint.recovered
+//       order.grant_failed（订单已付款但发放失败）/ x402.commit_failed /
+//       x402.loop_detected（用户级异常，2026-11-16）
 // ---------------------------------------------------------------------------
-'use client'
 
 import { useCallback, useEffect, useState } from 'react'
 import { gatewayFetchAuthed } from '@/lib/gateway'
 
-export type WebhookEventName = 'receipt.created' | 'endpoint.down' | 'endpoint.recovered'
+export type WebhookEventName =
+  | 'receipt.created'
+  | 'endpoint.down'
+  | 'endpoint.recovered'
+  | 'order.grant_failed'
+  | 'x402.commit_failed'
+  | 'x402.loop_detected'
 
 export const WEBHOOK_EVENT_OPTIONS: WebhookEventName[] = [
   'receipt.created',
   'endpoint.down',
   'endpoint.recovered',
+  'order.grant_failed',
+  'x402.commit_failed',
+  'x402.loop_detected',
 ]
 
-export interface WebhookEndpoint {
+interface WebhookEndpoint {
   id: string
   owner: string
   chain: string
@@ -34,7 +44,7 @@ export interface WebhookEndpoint {
   createdAt: string
 }
 
-export interface CreateWebhookInput {
+interface CreateWebhookInput {
   url: string
   events?: string[]
   chain?: string
@@ -69,7 +79,7 @@ function mapEndpoint(raw: any): WebhookEndpoint {
   }
 }
 
-export interface UseWebhooksReturn {
+interface UseWebhooksReturn {
   endpoints: WebhookEndpoint[]
   isLoading: boolean
   isSubmitting: boolean

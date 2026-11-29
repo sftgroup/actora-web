@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { gatewayFetch } from '@/lib/gateway'
 import type { SubscriptionChainKey } from '@/lib/contract-addresses'
 
-export interface AgentReview {
+interface AgentReview {
   /** 提交反馈的钱包地址 */
   client: string
   /** 该 client 下的反馈索引（canonical 0-based） */
@@ -20,7 +20,7 @@ export interface AgentReview {
   createdAt: string
 }
 
-export interface UseAgentReviewsOptions {
+interface UseAgentReviewsOptions {
   /** 最多返回的反馈条数，默认 50（网关上限 200）。 */
   limit?: number
 }

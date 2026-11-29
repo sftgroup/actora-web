@@ -2,9 +2,12 @@
 // Keeps the stable surface API used by existing callers while aligning to the current contract.
 'use client'
 
-import { useWriteContract, useAccount, usePublicClient, useWalletClient } from 'wagmi'
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useAccount, usePublicClient, useWalletClient, useConfig } from 'wagmi'
+import { getWalletClient } from 'wagmi/actions'
+import { useState, useCallback, useMemo, useRef } from 'react'
 import { useContractTx } from '@/hooks/useContractTx'
+import { useEnsureChain } from '@/hooks/useEnsureChain'
+import { useChainWrite } from '@/hooks/useChainWrite'
 import { SubscriptionManager } from '@actora/sdk'
 import { SUBSCRIPTION_MANAGER_ABI, PRICE_ORACLE_ABI } from '@/abis/SubscriptionManager'
 import { ERC20_ABI } from '@/abis/ERC20'
@@ -12,26 +15,18 @@ import type { Address } from 'viem'
 
 import { ZERO_ADDRESS } from './contract-address'
 import {
+  CHAIN_CONTRACTS,
   SUBSCRIPTION_MANAGER_ADDRESS as CONTRACT_ADDR,
-  SUBSCRIPTION_MANAGER_BSC_ADDRESS,
-  SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS,
-  SUBSCRIPTION_MANAGER_BASE_ADDRESS,
   CHAIN_ID_BY_CHAIN,
   DEFAULT_CHAIN_KEY,
   normalizePayToken,
+  type PublicChainKey,
 } from '@/lib/contract-addresses'
 import { GATEWAY_URL } from '@/lib/gateway'
 import { reportChannelAttribution } from '@/lib/channel-attribution'
 
-/** 订阅链 → SubscriptionManager 合约地址（与前端 contract-addresses / 网关对齐） */
-const SM_ADDRESS_BY_CHAIN: Record<SubscriptionChain, `0x${string}`> = {
-  bsc: SUBSCRIPTION_MANAGER_BSC_ADDRESS,
-  ethereum: SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS,
-  base: SUBSCRIPTION_MANAGER_BASE_ADDRESS,
-}
-
-/** 订阅链（与网关 chain 白名单一致） */
-export type SubscriptionChain = 'bsc' | 'ethereum' | 'base'
+/** 订阅链（与网关 chain 白名单 / 前端链注册表一致） */
+export type SubscriptionChain = PublicChainKey
 
 // ── Types (stable v1 surface + v2 additions) ─────────────────────────────
 export interface Subscription {
@@ -48,11 +43,11 @@ export interface SubscriptionPlan {
   /** v1 dashboard-only fields (not on-chain for v2 plans) */
   token?: string; billingPeriod?: BillingPeriod; maxUsage?: number; createdAt?: number
 }
-export interface SubscriptionStats {
+interface SubscriptionStats {
   totalSubscriptions: bigint; activeSubscriptions: bigint
   totalRevenue: bigint; monthlyRecurringRevenue: bigint
 }
-export interface SubscriptionDetailV2 {
+interface SubscriptionDetailV2 {
   subscriptionId: number; planId: number; subscriber: string; agentId: number
   status: number; planType: number
   startedAt: number; nextBillingDate: number; endDate: number
@@ -77,13 +72,13 @@ const BILLING_PERIOD_NAMES = ['day', 'week', 'month', 'quarter', 'year'] as cons
 /** 合约 gracePeriod 默认值（3 天） */
 const GRACE_PERIOD_SECONDS = 3 * 24 * 60 * 60
 
-export interface UseSubscriptionReturn {
+interface UseSubscriptionReturn {
   createSubscriptionPlan: (agentId:number,name:string,desc:string,token:string,price:bigint,period:BillingPeriod,maxUsage:number,chain?:SubscriptionChain) => Promise<`0x${string}`|undefined>
   getPlan: (planId:number) => Promise<SubscriptionPlan|null>
   getAgentPlans: (agentId:number, chain?:string) => Promise<SubscriptionPlan[]>
   getAgentSubscriptionStats: (agentId:number, chain?:string) => Promise<SubscriptionStats|null>
   subscribe: (planId:number,value?:bigint,chain?:SubscriptionChain,payToken?:string) => Promise<`0x${string}`|undefined>
-  cancelSubscription: (subscriptionId:number) => Promise<`0x${string}`|undefined>
+  cancelSubscription: (subscriptionId:number, chain?:SubscriptionChain) => Promise<`0x${string}`|undefined>
   getSubscription: (subscriptionId:number) => Promise<Subscription|null>
   getUserSubscriptions: () => Promise<Subscription[]>
   isSubscriptionActive: (subscriptionId:number) => Promise<boolean>
@@ -114,9 +109,11 @@ export function useSubscription(): UseSubscriptionReturn {
   const lastAgentQuery = useRef<{ agentId: number; chain: string } | null>(null)
 
   const [isSubbing, setIsSubbing] = useState(false)
-  const { writeContractAsync: cancelAsync, isPending: isCanceling, error: cancelErr } = useWriteContract()
-  const { writeContractAsync: createAsync, isPending: isCreating } = useWriteContract()
-  const { writeContractAsync: approveAsync } = useWriteContract() // ERC20 approve（稳定币订阅）
+  const [isCanceling, setIsCanceling] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
+  const ensureChain = useEnsureChain()
+  const { write } = useChainWrite()
+  const config = useConfig()
   // 统一的交易确认状态（公共 hook：transactionHash state + waitForTransactionReceipt）
   const { transactionHash: txHash, setTransactionHash: setTxHash, isConfirming, isConfirmed } = useContractTx()
 
@@ -131,43 +128,12 @@ export function useSubscription(): UseSubscriptionReturn {
     [publicClient, walletClient.data]
   )
 
-  // BSC 主网订阅管理器（2026-09-17 开通）：订阅 BSC agent 时使用该实例，
-  // 合约地址为 BSC 部署的 SubscriptionManager，读走 BSC public client。
+  // 各链 public client（读操作按链路由）；写操作的 wallet client 在切链后按目标链
+  // 即时获取（见 subscribe），避免复用一个属于别的链的 wallet client。
   const publicClientBsc = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.bsc })
-  const managerBsc = useMemo(
-    () => (publicClientBsc && walletClient.data
-      ? new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_BSC_ADDRESS, publicClient: publicClientBsc, walletClient: walletClient.data })
-      : null),
-    [publicClientBsc, walletClient.data]
-  )
-
-  // Ethereum 主网订阅管理器（2026-09-17 开通）
   const publicClientEth = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.ethereum })
-  const managerEth = useMemo(
-    () => (publicClientEth && walletClient.data
-      ? new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS, publicClient: publicClientEth, walletClient: walletClient.data })
-      : null),
-    [publicClientEth, walletClient.data]
-  )
-
-  // Base 主网订阅管理器（2026-09-17 开通）
   const publicClientBase = usePublicClient({ chainId: CHAIN_ID_BY_CHAIN.base })
-  const managerBase = useMemo(
-    () => (publicClientBase && walletClient.data
-      ? new SubscriptionManager({ contractAddress: SUBSCRIPTION_MANAGER_BASE_ADDRESS, publicClient: publicClientBase, walletClient: walletClient.data })
-      : null),
-    [publicClientBase, walletClient.data]
-  )
 
-  // 链 → 订阅管理器 / public client 路由（网关 chain 白名单同构）
-  const managerForChain = useCallback((chain: SubscriptionChain) => {
-    switch (chain) {
-      case 'bsc': return managerBsc
-      case 'ethereum': return managerEth
-      case 'base': return managerBase
-      default: return manager
-    }
-  }, [manager, managerBsc, managerEth, managerBase])
   const publicForChain = useCallback((chain: SubscriptionChain) => {
     switch (chain) {
       case 'bsc': return publicClientBsc
@@ -176,8 +142,6 @@ export function useSubscription(): UseSubscriptionReturn {
       default: return publicClient
     }
   }, [publicClient, publicClientBsc, publicClientEth, publicClientBase])
-
-  useEffect(() => { if (cancelErr) setError(cancelErr) }, [cancelErr])
 
   // ── 平台费率 / 计价币白名单 ───────────────────────────────────────────
   const getPlatformFeeBps = useCallback(async () => {
@@ -195,22 +159,28 @@ export function useSubscription(): UseSubscriptionReturn {
   }, [publicClient])
 
   // ── Subscribe (SDK — event-parsed subscriptionId/expiresAt) ─────────────
-  // chain: 缺省默认对外链 BSC / 'bsc' / 'ethereum' / 'base'。各链使用各自部署的
-  // SubscriptionManager + 对应 public client（钱包会被引导切换网络）。
+  // chain: 目标订阅链（默认对外链 BSC）。写操作前由 useEnsureChain 保证钱包已切到
+  // 该链；随后按目标链即时获取 wallet client，避免把别的链的 client 传给 SDK。
   // payToken：计划的白名单稳定币地址；传非零地址时先 ERC20 approve 再订阅
   // （合约 require msg.value == 0 for ERC20 plans，订阅本身不带 value）。
   const subscribe = useCallback(async (planId:number, value?:bigint, chain: SubscriptionChain = DEFAULT_CHAIN_KEY, payToken?: string) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
-    const mgr = managerForChain(chain)
     const pc = publicForChain(chain)
-    if (!mgr || !pc) throw new Error('Wallet client not ready')
-    const smAddress = SM_ADDRESS_BY_CHAIN[chain]
+    if (!pc) throw new Error('Wallet client not ready')
+    const smAddress = CHAIN_CONTRACTS[chain].subscriptionManager
     // payToken 有三种表示：链上原生币 = ZERO_ADDRESS、网关对计划的对外表示 = 'native'、
     // 以及稳定币地址。必须先归一，否则 'native' 会被当成 ERC-20 地址去读 allowance（非法地址）。
     const normalizedToken = normalizePayToken(payToken)
     const isErc20 = normalizedToken !== 'native'
     setError(null); setIsSubbing(true)
     try {
+      const guard = await ensureChain(chain)
+      if (!guard.ok) throw new Error(guard.message)
+
+      const wc = await getWalletClient(config, { chainId: CHAIN_ID_BY_CHAIN[chain] })
+      if (!wc) throw new Error('Wallet client not ready')
+      const mgr = new SubscriptionManager({ contractAddress: smAddress, publicClient: pc, walletClient: wc })
+
       if (isErc20) {
         const tokenAddress = normalizedToken as Address
         const need = value ?? BigInt(0)
@@ -219,8 +189,11 @@ export function useSubscription(): UseSubscriptionReturn {
           args: [address, smAddress],
         }) as bigint
         if (allowance < need) {
-          const approveHash = await approveAsync({
-            address: tokenAddress, abi: ERC20_ABI, functionName: 'approve',
+          const approveHash = await write({
+            chain,
+            address: tokenAddress,
+            abi: ERC20_ABI,
+            functionName: 'approve',
             args: [smAddress, need],
           })
           setTxHash(approveHash)
@@ -251,22 +224,29 @@ export function useSubscription(): UseSubscriptionReturn {
       return result.txHash
     } catch(e) { setError(e as Error); return undefined }
     finally { setIsSubbing(false) }
-  }, [isConnected,address,managerForChain,publicForChain,approveAsync,setTxHash])
+  }, [isConnected,address,publicForChain,ensureChain,config,write,setTxHash])
 
-  const cancelSubscription = useCallback(async (sid:number) => {
+  const cancelSubscription = useCallback(async (sid:number, chain: SubscriptionChain = DEFAULT_CHAIN_KEY) => {
     if (!isConnected||!address) throw new Error('Wallet not connected')
+    setIsCanceling(true)
     setError(null)
     try {
-      const h = await cancelAsync({ address:CONTRACT_ADDR, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'cancelSubscription', args:[BigInt(sid)] })
+      const h = await write({
+        chain,
+        address: CHAIN_CONTRACTS[chain].subscriptionManager,
+        abi: SUBSCRIPTION_MANAGER_ABI,
+        functionName: 'cancelSubscription',
+        args: [BigInt(sid)],
+      })
       setTxHash(h); return h
     } catch(e) { setError(e as Error); return undefined }
-  }, [isConnected,address,cancelAsync,setTxHash])
+    finally { setIsCanceling(false) }
+  }, [isConnected,address,write,setTxHash])
 
   // ── Create plan (ERC8004SubscriptionManager 10-arg signature) ──────────
   // payToken 由调用方传入：ZERO_ADDRESS（原生币）或白名单稳定币地址
   // （如 BSC/ETH/Base 的 USDT/USDC）。非白名单 ERC20 会被合约 revert。
-  // chain：目标链（默认对外链 BSC）。建计划写入对应链的 SubscriptionManager，
-  // 钱包未连接该链时 wagmi 会先触发 switchChain。
+  // chain：目标链（默认对外链 BSC）。写操作统一走 useChainWrite（写前保证钱包已在目标链）。
   const createSubscriptionPlan = useCallback(async (
     agentId:number, name:string, desc:string, _token:string, price:bigint, period:BillingPeriod, maxUsage:number,
     chain: SubscriptionChain = DEFAULT_CHAIN_KEY
@@ -275,11 +255,14 @@ export function useSubscription(): UseSubscriptionReturn {
     const billingPeriod = BILLING_PERIOD_TO_ONCHAIN[period]
     if (billingPeriod === undefined) throw new Error('Unsupported billing period')
     const payToken = (_token as Address) || ZERO_ADDRESS
-    const smAddress = SM_ADDRESS_BY_CHAIN[chain]
-    const chainId = CHAIN_ID_BY_CHAIN[chain] ?? CHAIN_ID_BY_CHAIN[DEFAULT_CHAIN_KEY]
+    const smAddress = CHAIN_CONTRACTS[chain].subscriptionManager
+    setIsCreating(true)
     try {
-      const h = await createAsync({
-        address: smAddress, chainId, abi:SUBSCRIPTION_MANAGER_ABI, functionName:'createPlan',
+      const h = await write({
+        chain,
+        address: smAddress,
+        abi: SUBSCRIPTION_MANAGER_ABI,
+        functionName: 'createPlan',
         args: [
           BigInt(agentId),
           name?.trim() || `Plan ${agentId}`, // 合约要求 name 非空
@@ -295,7 +278,8 @@ export function useSubscription(): UseSubscriptionReturn {
       })
       setTxHash(h); return h
     } catch(e) { setError(e as Error); return undefined }
-  }, [isConnected,address,createAsync,setTxHash])
+    finally { setIsCreating(false) }
+  }, [isConnected,address,write,setTxHash])
 
   // ── Queries ─────────────────────────────────────────────────────────────
   // getPlan via SDK — correct struct (tuple components) decoding, same fix

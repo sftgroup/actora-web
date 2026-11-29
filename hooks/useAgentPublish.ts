@@ -16,9 +16,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { gatewayFetch } from '@/lib/gateway'
 import type { SubscriptionChainKey } from '@/lib/contract-addresses'
 
-export type PublishTargetId = 'a2a' | 'mcp' | 'cursor' | 'x402' | 'openai' | 'claude' | 'virtuals'
-export type PublishMode = 'auto' | 'manual'
-export type PublishStatus = 'ready' | 'blocked'
+type PublishTargetId = 'a2a' | 'mcp' | 'cursor' | 'x402' | 'openai' | 'claude' | 'virtuals'
+type PublishMode = 'auto' | 'manual'
+type PublishStatus = 'ready' | 'blocked'
 
 export interface PublishTarget {
   id: PublishTargetId
@@ -30,7 +30,7 @@ export interface PublishTarget {
   notes: string
 }
 
-export interface PublishPlan {
+interface PublishPlan {
   chain: string
   agentId: number
   agent: { name: string; description: string; owner: string; tags: string[]; origin: string }
@@ -39,7 +39,7 @@ export interface PublishPlan {
   generatedAt: string
 }
 
-export interface UseAgentPublishReturn {
+interface UseAgentPublishReturn {
   plan: PublishPlan | null
   isLoading: boolean
   /** null = 无错误；'AGENT_NOT_FOUND' / 'NETWORK' 等。 */
@@ -48,7 +48,7 @@ export interface UseAgentPublishReturn {
 }
 
 export function useAgentPublish(
-  chain: SubscriptionChainKey | '' | null | undefined,
+  chain: SubscriptionChainKey | 'central' | '' | null | undefined,
   agentId: number | null | undefined,
 ): UseAgentPublishReturn {
   const [plan, setPlan] = useState<PublishPlan | null>(null)

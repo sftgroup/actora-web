@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import {
   ShoppingBag, BarChart3,
-  Settings, ChevronLeft, ChevronRight, Sparkles, MessageSquare, BookOpen, CreditCard, Bot,
+  Settings, ChevronLeft, ChevronRight, Sparkles, MessageSquare, BookOpen, CreditCard, Bot, FlaskConical, Tag,
 } from 'lucide-react'
 import { WalletStatus } from '@/components/wallet/WalletStatus'
 
@@ -18,16 +18,19 @@ export function Sidebar() {
   const navigation = [
     { name: t('sidebar.marketplace'), href: '/marketplace', icon: ShoppingBag },
     { name: t('sidebar.studio'), href: '/studio', icon: Sparkles, highlight: true },
+    { name: t('sidebar.sandbox'), href: '/sandbox', icon: FlaskConical },
     { name: t('sidebar.agent'), href: '/user/agents', icon: Bot },
     { name: t('sidebar.chat'), href: '/user/chat', icon: MessageSquare, description: t('sidebar.chatDesc') },
     { name: t('sidebar.dashboard'), href: '/user/dashboard', icon: BarChart3, description: t('sidebar.dashboardDesc') },
     { name: t('sidebar.docs'), href: '/docs/sdk', icon: BookOpen },
     { name: t('sidebar.billing'), href: '/user/billing', icon: CreditCard },
+    { name: t('sidebar.plans'), href: '/plans', icon: Tag },
   ]
 
   return (
     <aside className={`
-      border-r border-white/5 bg-bg/80 transition-all duration-300
+      sticky top-0 h-screen shrink-0 overflow-hidden
+      border-r border-white/5 bg-bg transition-all duration-300
       ${isCollapsed ? 'w-16' : 'w-60'}
       hidden md:block
     `}>
@@ -42,7 +45,7 @@ export function Sidebar() {
           </button>
         </div>
 
-        <nav className="flex-1 p-3">
+        <nav className="flex-1 overflow-y-auto p-3">
           <ul className="space-y-1">
             {navigation.map((item) => {
               const isActive = pathname === item.href

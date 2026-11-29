@@ -13,14 +13,15 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { PlanPickerCard } from '@/components/billing/PlanPickerCard'
 import { KeyManageCard } from '@/components/billing/KeyManageCard'
 import { X402WalletCard } from '@/components/billing/X402WalletCard'
+import { X402QuotaCard } from '@/components/billing/X402QuotaCard'
+import { X402PayeeCard } from '@/components/billing/X402PayeeCard'
 import { UsageStatsCard } from '@/components/billing/UsageStatsCard'
-import { SpendApprovalsCard } from '@/components/billing/SpendApprovalsCard'
 import { usePartnerGatewayAuth } from '@/hooks/usePartnerGatewayAuth'
 import { WalletConnect } from '@/components/wallet/WalletConnect'
 
 export default function UserBillingPage() {
   const { t } = useTranslation()
-  const { isConnected, isLoading, error, context, authenticate } = usePartnerGatewayAuth({ intent: 'user' })
+  const { isConnected, isLoading, error, context, refreshContext } = usePartnerGatewayAuth({ intent: 'user' })
   const { data: walletClient } = useWalletClient()
   const [showPlans, setShowPlans] = useState(false)
 
@@ -32,10 +33,10 @@ export default function UserBillingPage() {
 
   return (
     <AppLayout>
-      <div className="max-w-3xl">
+      <div className="max-w-3xl mx-auto py-8 px-6 space-y-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="heading-lg">{t('userBilling.title')}</h1>
+            <h1 className="heading-md">{t('userBilling.title')}</h1>
             <p className="body text-text-secondary">{t('userBilling.subtitle')}</p>
           </div>
           <WalletConnect />
@@ -135,7 +136,7 @@ export default function UserBillingPage() {
                   accessToken={context.accessToken}
                   subscriber={context.tenant.wallet_address as `0x${string}`}
                   walletClient={walletClient}
-                  onPurchased={authenticate}
+                  onPurchased={refreshContext}
                 />
               )}
               <p className="text-xs text-text-muted">
@@ -144,15 +145,12 @@ export default function UserBillingPage() {
               </p>
             </div>
 
-            {/* 原 /b 控制台并入主流程：API Key 轮换 / x402 授权 / 用量统计 */}
+            {/* 原 /b 控制台并入主流程：API Key 轮换 / x402 收款信息 / 用量统计 */}
             <KeyManageCard accessToken={context.accessToken} />
-            <X402WalletCard
-              address={context.tenant.wallet_address}
-              accessToken={context.accessToken}
-              walletClient={walletClient}
-            />
+            <X402WalletCard accessToken={context.accessToken} />
+            <X402PayeeCard accessToken={context.accessToken} />
+            <X402QuotaCard accessToken={context.accessToken} />
             <UsageStatsCard accessToken={context.accessToken} />
-            <SpendApprovalsCard accessToken={context.accessToken} />
           </div>
         )}
       </div>

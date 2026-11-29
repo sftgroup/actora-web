@@ -77,7 +77,7 @@ export function AgentPublishCard({
   chain,
   agentId,
 }: {
-  chain: SubscriptionChainKey
+  chain: SubscriptionChainKey | 'central'
   agentId: number | null
 }) {
   const { t } = useTranslation()

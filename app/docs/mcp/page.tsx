@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { marked } from 'marked'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { DocToc, DocTocItem } from '@/components/docs/DocToc'
-import i18n from '@/lib/i18n'
+import en from '@/lib/i18n/en.json'
 
 // Re-read the README on every request so users always see the latest content
 export const dynamic = 'force-dynamic'
@@ -19,8 +19,13 @@ export default function McpDocsPage() {
   try {
     content = fs.readFileSync(readmePath, 'utf8')
   } catch {
-    content = i18n.t('docsMcp.readmeNotFound')
+    content = en.docsMcp.readmeNotFound
   }
+  // README 首行的一级标题与页面标题重复，去掉后改为标题旁的包名/版本徽章
+  content = content.replace(/^\uFEFF/, '')
+  const firstHeading = content.match(/^#\s+(.+?)\s*\n/)
+  const docBadge = firstHeading?.[1]?.trim()
+  if (firstHeading) content = content.slice(firstHeading[0].length)
 
   const toc: DocTocItem[] = []
   const renderer = new marked.Renderer()
@@ -43,21 +48,30 @@ export default function McpDocsPage() {
         <div className="flex gap-10">
           <article className="min-w-0 flex-1">
             <div className="mb-6">
-              <h1 className="heading-md">{i18n.t('docsMcp.title')}</h1>
-              <p className="body text-text-secondary mt-1">
-                {i18n.t('docsMcp.renderedLiveFrom')} <code className="text-[13px] bg-bg-card px-1.5 py-0.5 rounded">mcp/README.md</code> {i18n.t('docsMcp.alwaysReflects')}{' '}
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="heading-md">{en.docsMcp.title}</h1>
+                {docBadge && (
+                  <span className="text-xs font-medium px-2 py-1 rounded-md bg-white/5 border border-white/10 text-text-muted">
+                    {docBadge}
+                  </span>
+                )}
+              </div>
+              <p className="body text-text-secondary mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <span>{en.docsMcp.renderedLiveFrom}</span>
+                <code className="text-[13px] bg-bg-card px-1.5 py-0.5 rounded">mcp/README.md</code>
+                <span>{en.docsMcp.alwaysReflects}</span>
                 <a href="https://registry.modelcontextprotocol.io" className="text-accent-purple hover:underline" target="_blank" rel="noreferrer">
-                  {i18n.t('docsMcp.registry')}
+                  {en.docsMcp.registry}
                 </a>
               </p>
               <nav className="mt-4 flex gap-2 text-sm">
                 <Link href="/docs/sdk" className="px-3 py-1.5 rounded-lg border border-white/10 text-text-secondary hover:text-text-primary">
-                  {i18n.t('docsTabs.sdk')}
+                  {en.docsTabs.sdk}
                 </Link>
-                <span className="px-3 py-1.5 rounded-lg bg-accent-purple/15 text-accent-purple">{i18n.t('docsTabs.mcp')}</span>
+                <span className="px-3 py-1.5 rounded-lg bg-accent-purple/15 text-accent-purple">{en.docsTabs.mcp}</span>
               </nav>
             </div>
-            <div className="glass-card p-6 md:p-10">
+            <div className="glass-card p-5 sm:p-7 lg:p-8">
               <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </article>

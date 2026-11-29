@@ -5,13 +5,14 @@
 //   - ./subscription-plan-resolver.ts   由链上订阅反查 planId
 'use client'
 
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi'
+import { useAccount, usePublicClient } from 'wagmi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect, useCallback } from 'react'
 import i18n from '@/lib/i18n'
 import { SUBSCRIPTION_MANAGER_ABI } from '@/abis/SubscriptionManager'
 import { ZERO_ADDRESS } from '@/components/agent/hooks/contract-address'
 import { GATEWAY_URL } from '@/lib/gateway'
+import { useChainWrite } from '@/hooks/useChainWrite'
 import {
   CHAIN_CONTRACTS,
   CHAIN_ID_BY_CHAIN,
@@ -88,7 +89,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
   const queryClient = useQueryClient()
-  const { writeContractAsync } = useWriteContract()
+  const { write } = useChainWrite()
   const [error, setError] = useState<Error | null>(null)
 
   // 多链读：稳定币计价计划只在 BSC / Ethereum / Base 登记白名单，读计划必须走对应链的
@@ -274,7 +275,8 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   }, [publicForChain, address])
 
   // 处理支付（续费）。chain 缺省默认对外链 BSC；多链订阅必须传其所在链，否则会用错误的
-  // SubscriptionManager 地址去调（必然失败），且 writeContract 的 chainId 也会指错链。
+  // SubscriptionManager 地址去调（必然失败）。写操作统一走 useChainWrite：
+  // 钱包不在目标链时由它发起一次切链，用户拒绝则直接失败，不会把交易发到错链。
   const processPayment = useCallback(async (
     subscriptionId: number,
     planDetails?: SubscriptionPlan,
@@ -289,20 +291,11 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     try {
       setError(null)
 
-      // 修复：正确构建 writeContract 参数
-      const contractConfig: any = {
-        address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
-        abi: SUBSCRIPTION_MANAGER_ABI,
-        functionName: 'processPayment',
-        args: [BigInt(subscriptionId)],
-        chainId: CHAIN_ID_BY_CHAIN[chainKey],
-      }
-
-      // 如果提供了计划详情且使用原生代币支付，添加 value 参数
+      let value: bigint | undefined
       if (planDetails) {
         // 如果代币地址是零地址，表示使用原生代币（ETH）
         if (planDetails.token === ZERO_ADDRESS) {
-          contractConfig.value = planDetails.price
+          value = planDetails.price
         } else if (planDetails.price > BigInt(0)) {
           // ERC-20 计划：合约用 transferFrom 扣款，续费前需先 approve 到 SubscriptionManager
           const pc = publicForChain(chainKey)
@@ -313,10 +306,12 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
               args: [address as `0x${string}`, smAddress],
             }) as bigint
             if (allowance < planDetails.price) {
-              const approveHash = await writeContractAsync({
-                address: planDetails.token, abi: ERC20_ABI, functionName: 'approve',
+              const approveHash = await write({
+                chain: chainKey,
+                address: planDetails.token as `0x${string}`,
+                abi: ERC20_ABI,
+                functionName: 'approve',
                 args: [smAddress, planDetails.price],
-                chainId: CHAIN_ID_BY_CHAIN[chainKey],
               })
               await pc.waitForTransactionReceipt({ hash: approveHash })
             }
@@ -324,7 +319,14 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
         }
       }
 
-      const hash = await writeContractAsync(contractConfig)
+      const hash = await write({
+        chain: chainKey,
+        address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
+        abi: SUBSCRIPTION_MANAGER_ABI,
+        functionName: 'processPayment',
+        args: [BigInt(subscriptionId)],
+        value,
+      })
 
       // 等待交易确认后刷新数据
       setTimeout(() => {
@@ -338,7 +340,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
       setError(error)
       return undefined
     }
-  }, [address, writeContractAsync, refetch, publicForChain])
+  }, [address, write, refetch, publicForChain])
 
   // 取消订阅。chain 缺省默认对外链 BSC；多链订阅必须传其所在链（同 processPayment 的理由）。
   const cancelSubscription = useCallback(async (subscriptionId: number, chain: string = DEFAULT_CHAIN_KEY): Promise<`0x${string}` | undefined> => {
@@ -351,12 +353,12 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     try {
       setError(null)
 
-      const hash = await writeContractAsync({
+      const hash = await write({
+        chain: chainKey,
         address: CHAIN_CONTRACTS[chainKey].subscriptionManager,
         abi: SUBSCRIPTION_MANAGER_ABI,
         functionName: 'cancelSubscription',
         args: [BigInt(subscriptionId)],
-        chainId: CHAIN_ID_BY_CHAIN[chainKey],
       })
 
       // 等待交易确认后刷新数据
@@ -371,7 +373,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
       setError(error)
       return undefined
     }
-  }, [address, writeContractAsync, refetch])
+  }, [address, write, refetch])
 
   return {
     subscriptions: subscriptions || null,
@@ -383,20 +385,5 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     cancelSubscription,
     checkSubscriptionActive,
     getPlanDetails
-  }
-}
-
-export function useActiveSubscriptions() {
-  const { subscriptions, isLoading, isError, error } = useUserSubscriptions()
-
-  const activeSubscriptions = subscriptions?.filter(sub =>
-    sub.isActive === true
-  ) || []
-
-  return {
-    activeSubscriptions,
-    isLoading,
-    isError,
-    error
   }
 }

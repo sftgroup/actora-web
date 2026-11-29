@@ -16,7 +16,7 @@ const PRESET_TAGS = [
 
 export default function BasicsPage() {
   const { t } = useTranslation()
-  const { form, setForm, fieldErrors } = useStudio()
+  const { form, setForm, fieldErrors, clearFieldError } = useStudio()
 
   const PERIOD_LABELS: Record<string, string> = {
     day: t('studioBasics.periodDay'), week: t('studioBasics.periodWeek'),
@@ -65,21 +65,21 @@ export default function BasicsPage() {
         <div className="space-y-4">
           <div>
             <label className="text-sm text-text-secondary mb-1.5 block">{t('studio.nameLabel')}</label>
-            <input value={form.name} onChange={e => setForm({...form, name: e.target.value})}
+            <input value={form.name} onChange={e => { setForm({...form, name: e.target.value}); clearFieldError('name') }}
               placeholder={t('studio.namePlaceholder')}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none focus:bg-white/8 transition-colors ${fieldErrors.name ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`} />
             {fieldErrors.name && <p className="text-xs text-red-400 mt-1">{fieldErrors.name}</p>}
           </div>
           <div>
             <label className="text-sm text-text-secondary mb-1.5 block">{t('studio.descLabel')} <span className="text-text-muted">{t('studio.descHint')}</span></label>
-            <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})}
+            <textarea value={form.description} onChange={e => { setForm({...form, description: e.target.value}); clearFieldError('description') }}
               placeholder={t('studio.descPlaceholder')} rows={3}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none focus:bg-white/8 transition-colors resize-none ${fieldErrors.description ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`} />
             {fieldErrors.description && <p className="text-xs text-red-400 mt-1">{fieldErrors.description}</p>}
           </div>
           <div>
             <label className="text-sm text-text-secondary mb-1.5 block">{t('studio.promptLabel')}</label>
-            <textarea value={form.prompt} onChange={e => setForm({...form, prompt: e.target.value})}
+            <textarea value={form.prompt} onChange={e => { setForm({...form, prompt: e.target.value}); clearFieldError('prompt') }}
               placeholder={t('studio.promptPlaceholder')} rows={4}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none focus:bg-white/8 transition-colors resize-none font-mono ${fieldErrors.prompt ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`} />
             {fieldErrors.prompt && <p className="text-xs text-red-400 mt-1">{fieldErrors.prompt}</p>}
@@ -118,7 +118,7 @@ export default function BasicsPage() {
             </label>
             <select
               value={form.category}
-              onChange={e => setForm({ ...form, category: e.target.value })}
+              onChange={e => { setForm({ ...form, category: e.target.value }); clearFieldError('category') }}
               className={`w-full px-4 py-2.5 bg-white/5 border rounded-xl text-sm focus:outline-none focus:bg-white/8 transition-colors ${fieldErrors.category ? 'border-red-400/40' : 'border-white/5 focus:border-accent-purple/40'}`}
             >
               <option value="">{t('studioBasics.selectCategory')}</option>

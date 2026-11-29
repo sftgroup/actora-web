@@ -13,7 +13,7 @@ import { gatewayFetchAuthed } from '@/lib/gateway'
 
 export type TenantEndpointStatus = 'pending' | 'live' | 'failed' | 'delisted'
 
-export interface TenantEndpoint {
+interface TenantEndpoint {
   chain: string
   agentId: number
   agentName: string
@@ -29,7 +29,7 @@ export interface TenantEndpoint {
   retryAfter: string | null
 }
 
-export interface TenantEndpointSummary {
+interface TenantEndpointSummary {
   total: number
   live: number
   failed: number
@@ -38,7 +38,7 @@ export interface TenantEndpointSummary {
   lastProbeAt: string | null
 }
 
-export interface UseTenantEndpointsReturn {
+interface UseTenantEndpointsReturn {
   summary: TenantEndpointSummary
   endpoints: TenantEndpoint[]
   isLoading: boolean

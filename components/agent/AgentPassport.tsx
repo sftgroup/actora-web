@@ -40,7 +40,7 @@ function formatTime(value: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString()
 }
 
-export interface AgentPassportProps {
+interface AgentPassportProps {
   chain: string
   agentId: number
   owner?: string
@@ -203,7 +203,7 @@ export function AgentPassport({
   )
 }
 
-export interface AgentReceiptsCardProps {
+interface AgentReceiptsCardProps {
   chain: string
   agentId: number
   limit?: number

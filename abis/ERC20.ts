@@ -1,8 +1,8 @@
 // abis/ERC20.ts — Minimal ERC-20 ABI (canonical)
 //
 // Only the methods the frontend needs: allowance / approve (订阅前授权稳定币),
-// balanceOf / transfer (给智能账户充入稳定币余额，自动续订的 pull 扣款来源),
-// symbol / decimals (价格展示)。所有调用方 MUST 从此处导入。
+// balanceOf / transfer (余额展示与普通转账), symbol / decimals (价格展示)。
+// 所有调用方 MUST 从此处导入。
 
 export const ERC20_ABI = [
   { name: 'allowance', type: 'function', stateMutability: 'view',

@@ -19,9 +19,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { gatewayFetch, gatewayFetchAuthed } from '@/lib/gateway'
 import type { SubscriptionChainKey } from '@/lib/contract-addresses'
 
-export type PayoutSource = 'configured' | 'owner' | 'platform' | null
+type PayoutSource = 'configured' | 'owner' | 'platform' | null
 
-export interface AgentPayout {
+interface AgentPayout {
   chain: string
   agentId: number
   /** null = 未配置或撤回收款意图（source='platform' 时也为 null）。 */
@@ -50,7 +50,7 @@ function errorFromBody(body: unknown, status: number): AgentPayoutError {
   return new AgentPayoutError(typeof code === 'string' && code ? code : `HTTP_${status}`, status)
 }
 
-export interface UseAgentPayoutReturn {
+interface UseAgentPayoutReturn {
   agentId: number | null
   payout: AgentPayout | null
   isLoading: boolean
@@ -63,7 +63,7 @@ export interface UseAgentPayoutReturn {
 }
 
 export function useAgentPayout(
-  chain: SubscriptionChainKey,
+  chain: SubscriptionChainKey | 'central',
   agentIdInput: string | number | null | undefined,
   accessToken: string | null,
 ): UseAgentPayoutReturn {

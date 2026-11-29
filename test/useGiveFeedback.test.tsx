@@ -5,7 +5,7 @@
 //   1) rating 1–5 → value = rating×20、valueDecimals = 0、tag1='user-review'；
 //   2) comment 参与 feedbackHash；空 comment 使用 bytes32 零哈希；
 //   3) 写交易必须带目标链 chainId；
-//   4) 未连接 / 错链 → 拒绝且不发交易。
+//   4) 未连接 → 拒绝且不发交易；错链 → 写前切链一次，拒绝切链 → userRejected。
 // ---------------------------------------------------------------------------
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   isConnected: true,
   chainId: 56 as number | undefined,
   writeContractAsync: vi.fn(),
+  switchChain: vi.fn(),
 }))
 
 vi.mock('wagmi', () => ({
@@ -28,8 +29,15 @@ vi.mock('wagmi', () => ({
     isConnected: state.isConnected,
     chainId: state.chainId,
   }),
-  useWriteContract: () => ({ writeContractAsync: state.writeContractAsync }),
+  useWriteContract: () => ({ mutateAsync: state.writeContractAsync }),
   useWaitForTransactionReceipt: () => ({ isLoading: false, isSuccess: false, data: undefined }),
+  useConfig: () => ({}),
+}))
+
+vi.mock('wagmi/actions', () => ({
+  getAccount: () => ({ address: state.address, isConnected: state.isConnected }),
+  getChainId: () => state.chainId,
+  switchChain: state.switchChain,
 }))
 
 import { useGiveFeedback } from '@/hooks/useGiveFeedback'
@@ -44,6 +52,8 @@ beforeEach(() => {
   state.chainId = CHAIN_ID_BY_CHAIN.bsc
   state.writeContractAsync.mockReset()
   state.writeContractAsync.mockImplementation(async () => TX)
+  state.switchChain.mockReset()
+  state.switchChain.mockImplementation(async () => undefined)
 })
 
 describe('useGiveFeedback', () => {
@@ -108,16 +118,35 @@ describe('useGiveFeedback', () => {
     await waitFor(() => expect(result.current.error).toBe('walletNotConnected'))
   })
 
-  it('钱包错链 → wrongChain，不发交易', async () => {
+  it('钱包错链 → 写前切到目标链一次后发交易', async () => {
     state.chainId = CHAIN_ID_BY_CHAIN.ethereum
 
     const { result } = renderHook(() =>
       useGiveFeedback({ chain: 'bsc', agentId: 7, rating: 5 }),
     )
 
-    await expect(result.current.write()).rejects.toThrow('wrongChain')
+    await act(async () => { await result.current.write() })
+
+    expect(state.switchChain).toHaveBeenCalledTimes(1)
+    expect(state.switchChain).toHaveBeenCalledWith({}, { chainId: CHAIN_ID_BY_CHAIN.bsc })
+    expect(state.writeContractAsync).toHaveBeenCalledWith(expect.objectContaining({
+      chainId: CHAIN_ID_BY_CHAIN.bsc,
+    }))
+  })
+
+  it('钱包错链且用户拒绝切链 → userRejected，不发交易', async () => {
+    state.chainId = CHAIN_ID_BY_CHAIN.ethereum
+    state.switchChain.mockRejectedValue(
+      Object.assign(new Error('User rejected the request'), { code: 4001 }),
+    )
+
+    const { result } = renderHook(() =>
+      useGiveFeedback({ chain: 'bsc', agentId: 7, rating: 5 }),
+    )
+
+    await expect(result.current.write()).rejects.toThrow('userRejected')
     expect(state.writeContractAsync).not.toHaveBeenCalled()
-    await waitFor(() => expect(result.current.error).toBe('wrongChain'))
+    await waitFor(() => expect(result.current.error).toBe('userRejected'))
   })
 
   it('rating 越界 → invalidRating', async () => {

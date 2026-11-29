@@ -15,7 +15,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useAccount, usePublicClient, useWalletClient, useWriteContract } from 'wagmi'
+import { useAccount, useConfig, usePublicClient } from 'wagmi'
+import { getWalletClient } from 'wagmi/actions'
 import type { Address, Hex } from 'viem'
 import { IDENTITY_REGISTRY_CANONICAL_ABI } from '@/abis/IdentityRegistryCanonical'
 import {
@@ -24,6 +25,8 @@ import {
   canonicalIdentityRegistryFor,
   type SubscriptionChainKey,
 } from '@/lib/contract-addresses'
+import { useEnsureChain } from '@/hooks/useEnsureChain'
+import { useChainWrite } from '@/hooks/useChainWrite'
 import { useContractTx } from './useContractTx'
 
 /** 合约硬上限 5 分钟；留 30s 余量，避免签名后排队导致 deadline 过期。 */
@@ -61,7 +64,7 @@ export function isWalletBound(owner: Address | null, agentWallet: Address | null
   return agentWallet.toLowerCase() === owner.toLowerCase()
 }
 
-export interface AgentWalletRebindState {
+interface AgentWalletRebindState {
   agentId: bigint | null
   registry: Address
   chainId: number
@@ -92,8 +95,9 @@ export function useAgentWalletRebind(
 
   const { address } = useAccount()
   const publicClient = usePublicClient({ chainId })
-  const { data: walletClient } = useWalletClient({ chainId })
-  const { writeContractAsync } = useWriteContract()
+  const ensureChain = useEnsureChain()
+  const { write } = useChainWrite()
+  const config = useConfig()
   const { transactionHash, setTransactionHash, isConfirming, isConfirmed } = useContractTx()
 
   const [owner, setOwner] = useState<Address | null>(null)
@@ -148,12 +152,24 @@ export function useAgentWalletRebind(
       setError(null)
       try {
         if (agentId === null) throw new Error('invalidAgentId')
-        if (!publicClient || !walletClient || !address) throw new Error('walletNotConnected')
+        if (!publicClient || !address) throw new Error('walletNotConnected')
         if (!owner) throw new Error('agentNotFound')
 
         // 先判 owner 再判 newWallet：否则「非 owner 用自己的地址重绑」会误报 mustSignWithNewWallet
         if (owner.toLowerCase() !== address.toLowerCase()) throw new Error('notOwner')
         if (address.toLowerCase() !== newWallet.toLowerCase()) throw new Error('mustSignWithNewWallet')
+
+        // 签名域的 chainId 必须与交易目标链一致：写前统一校正钱包网络。
+        const guard = await ensureChain(chain)
+        if (!guard.ok) {
+          throw new Error(
+            guard.reason === 'not_connected' ? 'walletNotConnected'
+              : guard.reason === 'switch_rejected' ? 'userRejected'
+                : 'wrongChain',
+          )
+        }
+        const walletClient = await getWalletClient(config, { chainId })
+        if (!walletClient) throw new Error('walletNotConnected')
 
         // deadline 以链上时间为基准：本地时钟偏移不该让交易卡在 expired / too far
         const block = await publicClient.getBlock()
@@ -172,12 +188,12 @@ export function useAgentWalletRebind(
           message: { agentId, newWallet, owner: address, deadline },
         })
 
-        const hash = await writeContractAsync({
+        const hash = await write({
+          chain,
           address: registry,
           abi: IDENTITY_REGISTRY_CANONICAL_ABI,
           functionName: 'setAgentWallet',
           args: [agentId, newWallet, deadline, signature],
-          chainId,
         })
         setTransactionHash(hash)
         return hash
@@ -189,7 +205,7 @@ export function useAgentWalletRebind(
         setIsBinding(false)
       }
     },
-    [agentId, publicClient, walletClient, address, owner, chainId, registry, writeContractAsync, setTransactionHash],
+    [agentId, publicClient, address, owner, chain, registry, ensureChain, config, write, setTransactionHash],
   )
 
   const bindToOwner = useCallback(async (): Promise<Hex> => {

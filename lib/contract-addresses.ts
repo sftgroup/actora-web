@@ -1,177 +1,78 @@
 // ---------------------------------------------------------------------------
-// Actora — 链上合约地址唯一来源（前端）
+// Actora — 链上合约地址（兼容层）
 // ---------------------------------------------------------------------------
-// 集中管理前端使用的多链（BSC / Ethereum / Base）合约地址。默认值与
-// gateway/src/config.ts 的对应链部署值对齐；每项均支持 NEXT_PUBLIC_* env
-// 覆盖（本地测试 / 换链）。禁止在各组件/hook 中另行硬编码合约地址。
-// OxaChain（19505）已下线，不再有对应条目。
+// 链 key / chainId / explorer / 稳定币表已迁入 `lib/chains.ts`（事实源）。
+// 本文件仅保留：
+//   1) 旧导出名的 re-export（一个发布周期后删除）；
+//   2) 计价币解析等支付语义工具；
+//   3) deprecated 的 `parseSubscriptionChain`（新代码请用 `parseChainParam`）。
 // ---------------------------------------------------------------------------
 
-export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as `0x${string}`
+import {
+  CANONICAL_REPUTATION_REGISTRY_ADDRESS,
+  CHAIN_CONTRACTS,
+  DEFAULT_CHAIN_KEY,
+  NATIVE_SYMBOL,
+  PAY_TOKEN_META,
+  ZERO_ADDRESS,
+  getExplorerTxUrl as explorerTxUrl,
+  parseChainParam,
+  type PayTokenMeta,
+  type PublicChainKey,
+  type SubscriptionChainKey,
+} from './chains'
 
-/** A2AProtocolRegistry（缺省 BSC 部署；对齐 gateway a2aProtocolBsc，2026-10-24 换代） */
-export const A2A_PROTOCOL_ADDRESS =
-  (process.env.NEXT_PUBLIC_A2A_PROTOCOL_ADDRESS || '0x97cad48D250C00A394449A5E613773e82b20089D') as `0x${string}`
-
-/** SubscriptionManager（缺省 BSC 部署；对齐 gateway subscriptionManagerBsc，2026-10-24 换代） */
-export const SUBSCRIPTION_MANAGER_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ADDRESS || '0x5a36150C5865B4dA16218724a1c5668561E4d981') as `0x${string}`
-
-/** BSC 主网 SubscriptionManager（对齐 gateway subscriptionManagerBsc，2026-10-24 换代） */
-export const SUBSCRIPTION_MANAGER_BSC_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BSC_ADDRESS || '0x5a36150C5865B4dA16218724a1c5668561E4d981') as `0x${string}`
-
-/** Ethereum 主网 SubscriptionManager（对齐 gateway subscriptionManagerEthereum，2026-10-24 换代） */
-export const SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS || '0xF3D14ac4D51BC4B7354838af3137248476D540BD') as `0x${string}`
-
-/** Base 主网 SubscriptionManager（对齐 gateway subscriptionManagerBase，2026-10-24 换代） */
-export const SUBSCRIPTION_MANAGER_BASE_ADDRESS =
-  (process.env.NEXT_PUBLIC_SUBSCRIPTION_MANAGER_BASE_ADDRESS || '0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36') as `0x${string}`
-
-/** IdentityRegistry（缺省 BSC 部署；2026-10-24 起三链统一 canonical 单例） */
-export const IDENTITY_REGISTRY_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
-
-/** BSC 主网 IdentityRegistry（对齐 gateway identityRegistryBsc；2026-10-24 切 canonical） */
-export const IDENTITY_REGISTRY_BSC_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_BSC_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
-
-/** Ethereum 主网 IdentityRegistry（对齐 gateway identityRegistryEthereum；2026-10-24 切 canonical） */
-export const IDENTITY_REGISTRY_ETHEREUM_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_ETHEREUM_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
-
-/** Base 主网 IdentityRegistry（对齐 gateway identityRegistryBase；2026-10-24 切 canonical） */
-export const IDENTITY_REGISTRY_BASE_ADDRESS =
-  (process.env.NEXT_PUBLIC_IDENTITY_REGISTRY_BASE_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
-
-/**
- * 官方 ERC-8004 canonical IdentityRegistry —— 三链同址（官方 2026 部署）。
- *
- * 自 2026-10-24 身份层迁移起，上面的 `IDENTITY_REGISTRY_*` 已全部指向该单例，
- * 这里的显式别名保留给 `setAgentWallet`（EIP-712 重绑）等需要「确保是 canonical」的调用点，
- * 避免调用方误用 legacy 地址。
- */
-export const CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS =
-  (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
-
-export const CANONICAL_IDENTITY_REGISTRY_ETHEREUM_ADDRESS =
-  (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_ETHEREUM_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
-
-export const CANONICAL_IDENTITY_REGISTRY_BASE_ADDRESS =
-  (process.env.NEXT_PUBLIC_CANONICAL_IDENTITY_REGISTRY_BASE_ADDRESS || '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432') as `0x${string}`
-
-/**
- * 官方 ERC-8004 canonical ReputationRegistry —— 三链同址（官方 2026 部署）。
- * 写评价（giveFeedback）直连该地址；读侧统一走网关 reputation-lens，
- * 不要用空 clients 调 getSummary（会 revert）。
- */
-export const CANONICAL_REPUTATION_REGISTRY_ADDRESS =
-  (process.env.NEXT_PUBLIC_CANONICAL_REPUTATION_REGISTRY_ADDRESS || '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63') as `0x${string}`
+export {
+  CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS,
+  CANONICAL_REPUTATION_REGISTRY_ADDRESS,
+  CHAIN_CONTRACTS,
+  CHAIN_ID_BY_CHAIN,
+  DEFAULT_CHAIN_KEY,
+  EXPLORER_URL_BY_CHAIN,
+  IDENTITY_REGISTRY_ADDRESS,
+  NATIVE_SYMBOL,
+  PAY_TOKEN_META,
+  PUBLIC_CHAINS,
+  SUBSCRIPTION_MANAGER_ADDRESS,
+  SUBSCRIPTION_MANAGER_BASE_ADDRESS,
+  SUBSCRIPTION_MANAGER_BSC_ADDRESS,
+  SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS,
+  ZERO_ADDRESS,
+  publicChainFromChainId,
+  type PayTokenMeta,
+  type PublicChainKey,
+  type SubscriptionChainKey,
+} from './chains'
 
 /** 取指定链的 canonical ReputationRegistry（三链同址，保留按链取值以统一调用口径）。 */
 export function canonicalReputationRegistryFor(_chain: string | null | undefined): `0x${string}` {
   return CANONICAL_REPUTATION_REGISTRY_ADDRESS
 }
 
-/** 链 → canonical IdentityRegistry（agentWallet 重绑目标）。 */
-export const CANONICAL_IDENTITY_REGISTRY_BY_CHAIN: Record<string, `0x${string}`> = {
-  bsc: CANONICAL_IDENTITY_REGISTRY_BSC_ADDRESS,
-  ethereum: CANONICAL_IDENTITY_REGISTRY_ETHEREUM_ADDRESS,
-  base: CANONICAL_IDENTITY_REGISTRY_BASE_ADDRESS,
-}
-
-/** 取指定链的 canonical IdentityRegistry（未知链回退 BSC，保持与其它地址 getter 一致）。 */
+/** 链 → canonical IdentityRegistry（agentWallet 重绑目标；未知链回退默认链）。 */
 export function canonicalIdentityRegistryFor(chain: string | null | undefined): `0x${string}` {
-  return CANONICAL_IDENTITY_REGISTRY_BY_CHAIN[parseSubscriptionChain(chain)]
+  return CHAIN_CONTRACTS[parseSubscriptionChain(chain)].identityRegistry
 }
 
-/** 链 → 核心合约地址映射（订阅管理器 + IdentityRegistry），与网关 chain-config 同构 */
-export interface ChainContracts { subscriptionManager: `0x${string}`; identityRegistry: `0x${string}` }
-
-export const CHAIN_CONTRACTS: Record<string, ChainContracts> = {
-  bsc: { subscriptionManager: SUBSCRIPTION_MANAGER_BSC_ADDRESS, identityRegistry: IDENTITY_REGISTRY_BSC_ADDRESS },
-  ethereum: { subscriptionManager: SUBSCRIPTION_MANAGER_ETHEREUM_ADDRESS, identityRegistry: IDENTITY_REGISTRY_ETHEREUM_ADDRESS },
-  base: { subscriptionManager: SUBSCRIPTION_MANAGER_BASE_ADDRESS, identityRegistry: IDENTITY_REGISTRY_BASE_ADDRESS },
-}
-
-/** 链 → chainId（钱包切换网络） */
-export const CHAIN_ID_BY_CHAIN = {
-  bsc: 56,
-  ethereum: 1,
-  base: 8453,
-} as const
-
-/** 链 → 区块浏览器 base URL（唯一来源；wagmi chain 配置的 blockExplorers 由其派生） */
-export const EXPLORER_URL_BY_CHAIN: Record<string, string> = {
-  bsc: 'https://bscscan.com',
-  ethereum: 'https://etherscan.io',
-  base: 'https://basescan.org',
-}
-
-/** 交易哈希 → 对应链区块浏览器 URL（未知链回退默认链）。 */
+/** 交易哈希 → 对应链区块浏览器 URL（展示用途；未知链回退默认链）。 */
 export function getExplorerTxUrl(chain: string, hash: string): string {
-  return `${EXPLORER_URL_BY_CHAIN[parseSubscriptionChain(chain)]}/tx/${hash}`
-}
-
-/** 订阅链白名单（与网关 chain 白名单同构） */
-export const SUBSCRIPTION_CHAINS = ['bsc', 'ethereum', 'base'] as const
-export type SubscriptionChainKey = (typeof SUBSCRIPTION_CHAINS)[number]
-
-/**
- * 对外市场可见链 —— 与订阅链白名单一致。
- * 数组顺序即 UI 展示顺序，也是默认链的推导来源。
- */
-export const PUBLIC_CHAINS = ['bsc', 'ethereum', 'base'] as const
-
-/** 钱包未连接、或处于不受支持网络时的默认链。 */
-export const DEFAULT_CHAIN_KEY: SubscriptionChainKey = PUBLIC_CHAINS[0]
-
-/**
- * 钱包 chainId → 对外市场链 key。不受支持的链（未连接）返回 null，
- * 调用方必须显式提示用户切链，而不是悄悄回退到某条链上发交易。
- */
-export function publicChainFromChainId(chainId: number | undefined): SubscriptionChainKey | null {
-  if (!chainId) return null
-  return PUBLIC_CHAINS.find(c => CHAIN_ID_BY_CHAIN[c] === chainId) ?? null
-}
-
-/** 解析订阅链（来自 URL 等不可信输入）；未知值回退默认链（BSC），与「用户链为准」一致 */
-export function parseSubscriptionChain(v: unknown, fallback: SubscriptionChainKey = DEFAULT_CHAIN_KEY): SubscriptionChainKey {
-  const s = String(v ?? '').toLowerCase()
-  return (SUBSCRIPTION_CHAINS as readonly string[]).includes(s) ? (s as SubscriptionChainKey) : fallback
+  return explorerTxUrl(parseSubscriptionChain(chain), hash)
 }
 
 /**
- * 各链白名单稳定币（USDT/USDC）。地址与链上 setTokenWhitelist 登记一致，
- * 用于订阅时 approve + 价格展示。Base USDT 为官方桥接版本（6 decimals）。
+ * @deprecated 静默回退默认链，违反「非法链不猜测」约束（设计文档 I3）。
+ * 新代码请用 `parseChainParam`（非法返回 null）或 `requirePublicChain`（抛错）。
+ * 兼容期内仅供历史 URL / 展示型工具使用。
  */
-export interface PayTokenMeta { address: `0x${string}`; symbol: string; decimals: number }
-
-export const PAY_TOKEN_META: Record<string, Record<string, PayTokenMeta>> = {
-  bsc: {
-    usdt: { address: '0x55d398326f99059fF775485246999027B3197955', symbol: 'USDT', decimals: 18 },
-    usdc: { address: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', symbol: 'USDC', decimals: 18 },
-  },
-  ethereum: {
-    usdt: { address: '0xdAC17F958D2ee523a2206206994597C13D831ec7', symbol: 'USDT', decimals: 6 },
-    usdc: { address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', symbol: 'USDC', decimals: 6 },
-  },
-  base: {
-    usdt: { address: '0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2', symbol: 'USDT', decimals: 6 },
-    usdc: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', symbol: 'USDC', decimals: 6 },
-  },
-}
-
-/** 原生币符号（价格展示） */
-export const NATIVE_SYMBOL: Record<string, string> = {
-  bsc: 'BNB',
-  ethereum: 'ETH',
-  base: 'ETH',
+export function parseSubscriptionChain(
+  v: unknown,
+  fallback: SubscriptionChainKey = DEFAULT_CHAIN_KEY,
+): SubscriptionChainKey {
+  return parseChainParam(v) ?? fallback
 }
 
 /** 根据 payToken 地址 + 链解析符号与精度（返回 null 表示原生币） */
-export function resolvePayToken(payToken: string, chain: string): PayTokenMeta | null {
+function resolvePayToken(payToken: string, chain: PublicChainKey): PayTokenMeta | null {
   if (!payToken || payToken === ZERO_ADDRESS) return null
   const tokens = PAY_TOKEN_META[chain] || {}
   for (const meta of Object.values(tokens)) {
@@ -210,13 +111,5 @@ export function normalizePayToken(payToken: string | null | undefined): string {
   return !t || t === ZERO_ADDRESS || t === 'native' ? 'native' : t
 }
 
-/** InfraXEscrow — 订阅费托管金库（BSC 部署） */
-export const AA_ESCROW_ADDRESS =
-  (process.env.NEXT_PUBLIC_AA_ESCROW_ADDRESS || '0x8bf8ffee86f1d4a160f0953eb13bedcbf99eaf9e') as `0x${string}`
-
-/** ERC-4337 EntryPoint v0.7（BSC 部署） */
-export const AA_ENTRYPOINT_V07 =
-  (process.env.NEXT_PUBLIC_AA_ENTRYPOINT_V07 || '0x97e4cddcffeaf4580bc6315fee512f2b2d82798a') as `0x${string}`
-
-/** relay A-10 服务费预扣 ~0.00246 BNB/次（结算按实际退差，2026-08-19 生产实证） */
-export const AA_RELAY_SERVICE_FEE_WEI = BigInt('2460000000000000')
+// AA（ERC-4337）相关常量已于 2026-11-08 随智能账户下线一并移除：
+// 平台不再托管订阅费（escrow）、不再走 relay 代付，也不再在浏览器侧构造 UserOp。

@@ -1,17 +1,34 @@
 'use client'
 
 import { useState } from 'react'
-import { useSwitchChain, useChainId } from 'wagmi'
+import { useAccount, useSwitchChain, useChainId } from 'wagmi'
 import { useTranslation } from 'react-i18next'
 import { Globe, CheckCircle } from 'lucide-react'
 import { supportedChains } from '@/lib/wagmi/config'
+import { isUserRejectedError } from '@/hooks/useEnsureChain'
 
 export function NetworkSwitcher() {
   const { t } = useTranslation()
+  const { isConnected } = useAccount()
   const [showNetworks, setShowNetworks] = useState(false)
-  const { switchChain, isPending } = useSwitchChain()
+  const [switchError, setSwitchError] = useState<string | null>(null)
+  const { mutateAsync: switchChainAsync, isPending } = useSwitchChain()
   const chainId = useChainId()
   const currentChain = supportedChains.find(c => c.id === chainId)
+
+  // 未连接时没有可切换的钱包网络，不渲染（也避免点击触发 ConnectorNotConnectedError）。
+  if (!isConnected) return null
+
+  const handleSwitch = async (targetChainId: (typeof supportedChains)[number]['id']) => {
+    setShowNetworks(false)
+    setSwitchError(null)
+    try {
+      await switchChainAsync({ chainId: targetChainId })
+    } catch (err) {
+      // 用户主动取消不算错误；其它失败（钱包不支持 / 添加链失败）给出提示，不自动重试。
+      if (!isUserRejectedError(err)) setSwitchError(t('common.switchFailed'))
+    }
+  }
 
   return (
     <div className="relative">
@@ -21,8 +38,14 @@ export function NetworkSwitcher() {
         className="btn-ghost text-sm py-1.5"
       >
         <Globe className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">{currentChain ? currentChain.name : t('common.wrongNetwork')}</span>
+        <span>{currentChain ? currentChain.name : t('common.wrongNetwork')}</span>
       </button>
+
+      {switchError && (
+        <div className="absolute top-full right-0 mt-2 w-56 p-2 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400 z-50">
+          {switchError}
+        </div>
+      )}
 
       {showNetworks && (
         <div className="absolute top-full right-0 mt-2 w-44 glass-card p-2 z-50">
@@ -32,7 +55,7 @@ export function NetworkSwitcher() {
             return (
               <button
                 key={chain.id}
-                onClick={() => { switchChain({ chainId: chain.id }); setShowNetworks(false) }}
+                onClick={() => { void handleSwitch(chain.id) }}
                 disabled={isPending || isCurrentChain}
                 className="flex items-center justify-between w-full px-3 py-2 text-left hover:bg-white/5 rounded-lg transition-colors disabled:opacity-50"
               >

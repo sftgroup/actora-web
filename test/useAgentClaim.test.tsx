@@ -17,6 +17,8 @@ const SIG = ('0x' + 'cd'.repeat(65)) as `0x${string}`
 const state = vi.hoisted(() => ({
   address: '0x1111111111111111111111111111111111111111' as `0x${string}`,
   isConnected: true,
+  chainId: 56,
+  switchChain: vi.fn(),
   signMessage: vi.fn(),
   claimed: false,
   challengeStatus: 200,
@@ -24,7 +26,15 @@ const state = vi.hoisted(() => ({
 
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: state.address, isConnected: state.isConnected }),
-  useWalletClient: () => ({ data: { signMessage: state.signMessage } }),
+  useConfig: () => ({}),
+}))
+
+vi.mock('wagmi/actions', () => ({
+  getAccount: () => ({ address: state.address, isConnected: state.isConnected }),
+  getChainId: () => state.chainId,
+  switchChain: state.switchChain,
+  // 认领签名走目标链的 wallet client（写前已由 useEnsureChain 校正网络）
+  getWalletClient: async () => ({ signMessage: state.signMessage }),
 }))
 
 import { useAgentClaim } from '@/hooks/useAgentClaim'
@@ -74,6 +84,8 @@ beforeEach(() => {
   state.challengeStatus = 200
   state.signMessage.mockReset()
   state.signMessage.mockImplementation(async () => SIG)
+  state.switchChain.mockReset()
+  state.switchChain.mockImplementation(async () => undefined)
   fetchMock.mockClear()
   global.fetch = fetchMock as unknown as typeof fetch
 })

@@ -28,7 +28,7 @@ export function AgentPayoutCard({
   agentId,
   accessToken,
 }: {
-  chain: SubscriptionChainKey
+  chain: SubscriptionChainKey | 'central'
   agentId: number | null
   accessToken: string | null
 }) {

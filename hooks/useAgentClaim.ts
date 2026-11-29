@@ -14,11 +14,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useAccount, useWalletClient } from 'wagmi'
+import { useAccount, useConfig } from 'wagmi'
+import { getWalletClient } from 'wagmi/actions'
 import { CHAIN_ID_BY_CHAIN, type SubscriptionChainKey } from '@/lib/contract-addresses'
+import { useEnsureChain } from '@/hooks/useEnsureChain'
 import { gatewayFetch } from '@/lib/gateway'
 
-export interface AgentClaimStatus {
+interface AgentClaimStatus {
   chain: string
   agentId: number
   claimed: boolean
@@ -27,18 +29,18 @@ export interface AgentClaimStatus {
   source: string | null
 }
 
-export interface AgentClaimChallenge {
+interface AgentClaimChallenge {
   nonce: string
   message: string
   expiresAt: string
 }
 
-export interface AgentClaimResult {
+interface AgentClaimResult {
   nonce: string
   signature: `0x${string}`
 }
 
-export interface UseAgentClaimReturn {
+interface UseAgentClaimReturn {
   chain: SubscriptionChainKey
   agentId: number | null
   address: `0x${string}` | undefined
@@ -84,7 +86,8 @@ export function useAgentClaim(
   const agentId = parseClaimAgentId(agentIdInput)
   const chainId = CHAIN_ID_BY_CHAIN[chain]
   const { address, isConnected } = useAccount()
-  const { data: walletClient } = useWalletClient({ chainId })
+  const ensureChain = useEnsureChain()
+  const config = useConfig()
 
   const [status, setStatus] = useState<AgentClaimStatus | null>(null)
   const [isLoadingStatus, setIsLoadingStatus] = useState(false)
@@ -129,14 +132,27 @@ export function useAgentClaim(
       setError('WALLET_NOT_CONNECTED')
       throw new Error('WALLET_NOT_CONNECTED')
     }
-    if (!walletClient) {
-      // 钱包在其它网络时 wagmi 不会给出目标链 walletClient。
-      setError('WRONG_CHAIN')
-      throw new Error('WRONG_CHAIN')
-    }
 
     setIsClaiming(true)
     try {
+      // 认领挑战按 chain 维度签发：签名前先把钱包切到目标链，
+      // 避免「签的是 BSC 身份、claim 却落在别的链」或直接拿不到 wallet client。
+      const guard = await ensureChain(chain)
+      if (!guard.ok) {
+        throw new Error(
+          guard.reason === 'not_connected' ? 'WALLET_NOT_CONNECTED'
+            : guard.reason === 'switch_rejected' ? 'USER_REJECTED'
+              : 'WRONG_CHAIN',
+        )
+      }
+      let walletClient
+      try {
+        walletClient = await getWalletClient(config, { chainId })
+      } catch {
+        throw new Error('WRONG_CHAIN')
+      }
+      if (!walletClient) throw new Error('WRONG_CHAIN')
+
       const challengeRes = await gatewayFetch('/api/v1/agent-claims/challenge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -179,7 +195,7 @@ export function useAgentClaim(
     } finally {
       setIsClaiming(false)
     }
-  }, [agentId, isConnected, address, walletClient, chain, refetchStatus])
+  }, [agentId, isConnected, address, ensureChain, config, chainId, chain, refetchStatus])
 
   const clearError = useCallback(() => setError(null), [])
 
