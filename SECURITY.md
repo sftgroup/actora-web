@@ -84,11 +84,12 @@ gitleaks dir -c .gitleaks.toml --no-banner --redact --exit-code 0 .
 
 **What is real:**
 
-- `agentx-platform/.env` in commits `10b130263a` and `888158da08` (2026-07-16)
-  contains a Pinata API key (20 chars), secret (64 chars) and JWT (687 chars).
+- The upstream private repository's `.env` in commits `10b130263a` and
+  `888158da08` (2026-07-16) contains a Pinata API key (20 chars), secret
+  (64 chars) and JWT (687 chars).
 - `frontend/.env.production` in commit `880c72d7d6` (2026-07-15) contains the
-  same JWT. That commit **is an ancestor of `main` and `origin/main`**
-  (`git merge-base --is-ancestor 880c72d7d6 origin/main` → true).
+  same JWT. That commit **is an ancestor of the upstream `main`**, so the
+  exposure is reachable by reading old commits.
 - The JWT was verified **still valid** against
   `POST https://api.pinata.cloud/data/testAuthentication` (HTTP 200).
 - `CONVERSATION_SERVICE.md` shows `actora-conv-internal-token-2026`; its
