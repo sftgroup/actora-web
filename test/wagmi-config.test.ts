@@ -2,6 +2,11 @@
 // walletConnect 连接器，避免占位值触发 relay 握手失败。
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+// 每个用例都会动态 import 整条 wagmi/config 依赖链（含 WalletConnect SDK）。
+// 在 CI 受限 runner（cgroup 2.7G）冷启动时可能超过默认 5s（实测 5.7s），
+// 属环境抖动而非逻辑失败；放宽本文件超时避免 flaky。
+vi.setConfig({ testTimeout: 20_000 })
+
 const WC_PROJECT_ID_ENV = 'NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID'
 
 const loadConnectorIds = async () => {
