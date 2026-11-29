@@ -3,7 +3,8 @@
 # Actora 前端部署入口
 # ---------------------------------------------------------------------------
 # 实际流程全在 gateway/deploy/fe_deploy.py（与网关部署脚本同目录、同一套凭证约定）：
-#   生产 pull → 构建机 76 同步源码 + next build → .next 回传（剔 cache）→ pm2 重启
+#   生产 pull → 构建机（ACTORA_BUILD_HOST，当前 .114）同步源码 + next build
+#   → .next 回传（剔 cache）→ pm2 重启
 #
 # 为什么不在本机/生产机构建：
 #   - 生产机仅 3.6 GiB 内存，2026-09-19 有 next build OOM 事故前科（DEPLOYMENT.md §3.1）；
