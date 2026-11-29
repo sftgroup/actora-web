@@ -17,6 +17,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$ROOT/gateway/deploy/.env.deploy"
 
+# 公开分发镜像（actora-web）不含部署件 gateway/deploy/；部署仅在私有主仓执行。
+if [ ! -f "$ROOT/gateway/deploy/fe_deploy.py" ]; then
+  echo "!! 本仓为公开分发镜像，不含部署件 gateway/deploy/fe_deploy.py。" >&2
+  echo "!! 部署请在私有主仓 frontend/ 目录执行 npm run deploy（需 .env.deploy 生产凭据）。" >&2
+  exit 1
+fi
+
 if [ ! -f "$ENV_FILE" ]; then
   echo "!! 缺少 $ENV_FILE（生产/构建机凭据，已 gitignore）" >&2
   exit 1

@@ -32,8 +32,17 @@ npm run dev
 
 ## 部署
 
-`npm run build` 后用 `next start` 运行即可。仓内的 `deploy.sh` 与
-`ecosystem.config.js` 是官方实例的参考配置，可按自己的托管方式替换。
+本仓是**公开分发镜像**，只负责构建产物：
+
+```bash
+npm ci
+npm run build     # 产出 .next/
+npm start         # 以生产模式启动（或自行用 pm2 / 容器托管）
+```
+
+`npm run deploy` 与 `npm run prod*` 属于官方私有主仓的部署链路（依赖私有的
+`gateway/deploy/` 与 `ecosystem.config.js`，不随本仓分发），在本仓执行会明确报错退出。
+自建部署请直接用上面的 `next build` + `next start`，按自己的托管方式配置。
 
 ## 许可
 

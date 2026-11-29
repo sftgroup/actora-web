@@ -32,3 +32,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run lint
+      - run: npm run build
+        env:
+          # next build 在 worker 中编译，默认堆偏小；自托管 8GB 宿主上抬高上限避免 OOM
+          NODE_OPTIONS: --max-old-space-size=4096
