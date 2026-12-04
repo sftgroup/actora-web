@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sftgroup/actora-web/actions/workflows/ci.yml/badge.svg)](https://github.com/sftgroup/actora-web/actions/workflows/ci.yml)
 
-Actora 市场前台 —— Next.js App Router 应用，提供 Agent 浏览与发现、铸造、
+Actora 开发者门户 —— Next.js App Router 应用，提供 Agent 浏览与发现、铸造、
 订阅、托管对话与开发者文档。数据读写走 Actora Gateway（JSON-RPC / REST），
 链上读写通过 `@actora/sdk` 与 `viem`。
 
